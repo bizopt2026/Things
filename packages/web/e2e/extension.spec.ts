@@ -8,6 +8,7 @@ declare const chrome: { storage: { sync: { set(v: object): Promise<void> } } };
 const EXT = resolve(process.cwd(), '../../apps/chrome-extension');
 
 test('the extension opens /add for the current page and saving makes a todo with the link', async ({ baseURL }) => {
+  test.setTimeout(45_000); // launches its own browser with the extension; slow when the suite runs in parallel
   const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'ext-')), {
     headless: true, locale: 'ko-KR', timezoneId: 'Asia/Seoul',
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],

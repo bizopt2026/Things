@@ -15,7 +15,7 @@ test('week view shows an event on its weekday column and a todo dropped on Wed 1
   await seed(page, `
     a.createEvent(store, { title: '스터디', start: '${at(thu, '13:00')}', end: '${at(thu, '14:00')}', allDay: false, notes: '', alertMinutes: null, outlookBusy: 'auto' });
     a.createTodo(store, { title: '기획서', when: { kind: 'date', date: '${today}', evening: false } });`);
-  await page.keyboard.press('Alt+7');
+  await page.keyboard.press('Alt+4');
   await expect(page).toHaveURL(/\/week$/);
   await expect(page.getByRole('region', { name: new RegExp(`^${Number(thu.slice(5, 7))}월 ${Number(thu.slice(8))}일`) })).toContainText('스터디');
   const wedCol = page.getByRole('region', { name: new RegExp(`^${Number(wed.slice(5, 7))}월 ${Number(wed.slice(8))}일`) });

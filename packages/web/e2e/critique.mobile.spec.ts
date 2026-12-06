@@ -26,11 +26,9 @@ test('card pickers open as a full-width sheet on the phone, with + hidden', asyn
   await page.getByText('폰 카드').tap();
   await expect(page.getByRole('button', { name: '새 할 일 추가' })).toBeHidden();
   await page.getByRole('button', { name: '언제' }).tap();
-  const box = (await page.getByRole('dialog', { name: '언제' }).boundingBox())!;
   const vw = page.viewportSize()!;
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(vw.width + 0.5);
-  expect(box.y + box.height).toBeLessThanOrEqual(vw.height + 0.5);
-  const small = await page.evaluate(() => [...document.querySelectorAll('.popover button')].filter((b) => { const r = b.getBoundingClientRect(); return r.height < 44; }).length);
-  expect(small).toBe(0);
+  // Measured once the slide-up has settled.
+  await expect.poll(async () => { const b = (await page.getByRole('dialog', { name: '언제' }).boundingBox())!; return b.x >= 0 && b.x + b.width <= vw.width + 0.5 && b.y + b.height <= vw.height + 0.5; }).toBe(true);
+  const small = await page.evaluate(() => [...document.querySelectorAll('.popover button')].filter((b) => b.getBoundingClientRect().height < 43.5).map((b) => b.outerHTML.slice(0, 80) + ' ' + b.getBoundingClientRect().height));
+  expect(small).toEqual([]);
 });

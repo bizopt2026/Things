@@ -7,3 +7,5 @@ export * from './parse/dates';
 export * from './parse/times';
 export * from './parse/quickEntry';
 export * from './calendar';
+export * from './sync/hlc';
+export * from './sync/replica';

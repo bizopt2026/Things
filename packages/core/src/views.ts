@@ -1,6 +1,7 @@
 import { Temporal } from '@js-temporal/polyfill';
 import type { CalendarEvent, Ctx, ExternalEvent, State, TimeBlock, Todo } from './model';
 import { effectiveWhen, isEvening, isToday } from './lists';
+import { expandEventOccurrences, nextTodoOccurrence } from './recurrence';
 import { deadlineDate, todayIn, toZoned, type DateStr, type ZonedStr } from './time';
 
 export type TimelineItem =
@@ -25,17 +26,12 @@ export function overlapsDay(start: ZonedStr, end: ZonedStr, date: DateStr, zone:
   return s < dayEnd.epochMilliseconds && e > dayStart.epochMilliseconds;
 }
 
-/** Hook replaced in recurrence work: concrete occurrences of an event overlapping `date`. */
-export type EventExpander = (ev: CalendarEvent, from: DateStr, to: DateStr, zone: string) => { start: ZonedStr; end: ZonedStr }[];
-const noRepeat: EventExpander = (ev) => [{ start: ev.start, end: ev.end }];
-let expandEvent: EventExpander = noRepeat;
-export function setEventExpander(f: EventExpander) { expandEvent = f; }
 
 function itemsOn(state: State, date: DateStr, zone: string): TimelineItem[] {
   const items: TimelineItem[] = [];
   for (const x of state.external) if (overlapsDay(x.start, x.end, date, zone)) items.push({ kind: 'external', event: x });
   for (const ev of state.events)
-    for (const o of expandEvent(ev, date, date, zone))
+    for (const o of expandEventOccurrences(ev, date, date, zone))
       if (overlapsDay(o.start, o.end, date, zone)) items.push({ kind: 'event', event: ev, start: o.start, end: o.end });
   for (const b of state.blocks) {
     const t = state.todos.find((x) => x.id === b.todoId);
@@ -57,10 +53,11 @@ export function buildToday(state: State, ctx: Ctx): TodayView {
   };
 }
 
-/** Hook for repeating todos' next occurrence date (set by recurrence). */
-export type RepeatProjector = (t: Todo, zone: string) => DateStr | null;
-let projectRepeat: RepeatProjector = () => null;
-export function setRepeatProjector(f: RepeatProjector) { projectRepeat = f; }
+/** Date of a scheduled repeating todo's next occurrence (after-completion repeats are unknown until done). */
+export function nextRepeatDate(t: Todo, zone: string): DateStr | null {
+  if (!t.repeat || t.repeat.mode !== 'schedule' || t.when.kind !== 'date') return null;
+  return nextTodoOccurrence(t.repeat, t.when.date, t.when.date, zone).when;
+}
 
 export function buildUpcoming(state: State, ctx: Ctx, days: number): UpcomingDay[] {
   const start = Temporal.PlainDate.from(todayIn(ctx.now, ctx.zone));
@@ -74,7 +71,7 @@ export function buildUpcoming(state: State, ctx: Ctx, days: number): UpcomingDay
       timeline: itemsOn(state, date, ctx.zone),
       todos: open.filter(whenOn).sort(byOrder),
       deadlines: open.filter((t) => t.deadline && deadlineDate(t.deadline, ctx.zone) === date && !whenOn(t)).sort(byOrder),
-      repeats: open.filter((t) => t.repeat && projectRepeat(t, ctx.zone) === date).sort(byOrder),
+      repeats: open.filter((t) => t.repeat && nextRepeatDate(t, ctx.zone) === date).sort(byOrder),
     };
     if (d.timeline.length || d.todos.length || d.deadlines.length || d.repeats.length) out.push(d);
   }

@@ -59,3 +59,14 @@ test('upcoming includes events on their days', () => {
   expect(u.map((d) => d.date)).toEqual(['2026-12-12']);
   expect(u[0]!.timeline[0]!.kind).toBe('event');
 });
+
+test('upcoming lists next occurrence of a repeating todo under repeats', () => {
+  const t = todo({ when: day('2026-12-07'), repeat: { mode: 'schedule', freq: 'weekly', interval: 1 } });
+  const u = buildUpcoming(state({ todos: [t] }), ctx, 14);
+  expect(u.map((d) => d.date)).toEqual(['2026-12-14']);
+  expect(u[0]!.repeats.map((x) => x.id)).toEqual([t.id]);
+});
+test('repeating event appears in today', () => {
+  const e = ev({ start: z('2026-11-30T12:30:00'), end: z('2026-11-30T13:30:00'), repeat: { freq: 'weekly', interval: 1 } });
+  expect(buildToday(state({ events: [e] }), ctx).timeline).toHaveLength(1);
+});

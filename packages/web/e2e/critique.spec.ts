@@ -213,3 +213,22 @@ test.describe('scheduling sheets', () => {
     await expect.poll(() => page.evaluate(() => (window as any).__todo.store.replica.state.blocks[0].end)).toBe(z('15:30'));
   });
 });
+
+test.describe('settings', () => {
+  test('before sync is set up, 알림 and Outlook are shown with what to do first', async ({ page }) => {
+    await freshApp(page, '/settings');
+    await expect(page.getByRole('region', { name: '알림' })).toContainText('동기화를 먼저 연결');
+    await expect(page.getByRole('region', { name: 'Outlook' })).toContainText('동기화를 먼저 연결');
+  });
+
+  test('the sidebar sync mark speaks Korean', async ({ page }) => {
+    await freshApp(page, '/inbox');
+    await expect(page.getByRole('link', { name: /설정/ }).locator('.sync-dot')).toHaveAttribute('aria-label', '동기화: 이 기기에만 저장됨');
+  });
+
+  test('settings offers the shortcut list on a computer', async ({ page }) => {
+    await freshApp(page, '/settings');
+    await page.getByRole('button', { name: '단축키 보기' }).click();
+    await expect(page.getByRole('dialog', { name: '단축키' })).toBeVisible();
+  });
+});

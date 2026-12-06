@@ -4,9 +4,9 @@ import { connectGraph, connectIcs, disconnectOutlook, importOutlookNow, refreshO
 
 const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 const LEVEL: Record<1 | 2 | 3, string> = {
-  1: '1단계 · 읽기와 바쁨 쓰기',
-  2: '2단계 · 읽기만 (회사 계정)',
-  3: '3단계 · ICS 구독 (읽기만)',
+  1: '회사 계정 · 일정 읽기와 바쁨 쓰기',
+  2: '회사 계정 · 일정 읽기만',
+  3: 'ICS 구독 · 일정 읽기만 (몇 시간 늦을 수 있음)',
 };
 const when = (ms: number) => new Date(ms).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
@@ -23,6 +23,7 @@ export function OutlookSection({ conn }: { conn: Conn }) {
   const o = useOutlook();
   const [ics, setIcs] = useState('');
   const [err, setErr] = useState('');
+  const [icsErr, setIcsErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5]);
@@ -72,10 +73,15 @@ export function OutlookSection({ conn }: { conn: Conn }) {
       <div className="set-actions">
         <button className="set-btn" disabled={busy || !o.graphConfigured} onClick={() => graph('write')}>회사 계정 연결(읽기·쓰기)</button>
         <button className="set-btn" disabled={busy || !o.graphConfigured} onClick={() => graph('read')}>읽기만 연결</button>
-        {!o.graphConfigured && <p className="set-sub">서버에 Microsoft 앱 정보(MS_CLIENT_ID)가 없어 계정 연결은 쓸 수 없습니다. ICS 주소로 연결하세요.</p>}
+        {!o.graphConfigured && <p className="set-sub">이 서버에는 회사 계정 연결이 설정되어 있지 않습니다. 아래 ICS 주소로 연결하세요. (설정 방법: 배포 안내의 “Azure 앱 등록”)</p>}
       </div>
-      <form className="set-inline" onSubmit={(e) => { e.preventDefault(); void run(async () => { await connectIcs(conn, ics.trim()); setIcs(''); }); }}>
-        <label>ICS 주소<input value={ics} onChange={(e) => setIcs(e.target.value)} inputMode="url" placeholder="https://outlook.office365.com/…/calendar.ics" /></label>
+      <form className="set-inline" onSubmit={(e) => {
+        e.preventDefault(); setIcsErr(''); setBusy(true);
+        void connectIcs(conn, ics.trim()).then(() => setIcs(''), (x: Error) => setIcsErr(x.message || 'ICS 주소로 연결하지 못했습니다.')).finally(() => setBusy(false));
+      }}>
+        <label>ICS 주소<input value={ics} onChange={(e) => { setIcs(e.target.value); setIcsErr(''); }} inputMode="url" placeholder="https://outlook.office365.com/…/calendar.ics"
+          aria-invalid={!!icsErr} aria-describedby={icsErr ? 'ics-err' : undefined} /></label>
+        {icsErr && <p className="set-error" id="ics-err" role="alert">{icsErr}</p>}
         <button className="set-btn" type="submit" disabled={busy || !ics.trim()}>ICS 주소로 연결</button>
       </form>
 

@@ -18,7 +18,7 @@ test('settings shows outlook level and saves work hours', async ({ page }) => {
   await expect(outlook(page).getByRole('button', { name: '회사 계정 연결(읽기·쓰기)' })).toBeDisabled();
   await outlook(page).getByLabel('ICS 주소').fill('https://127.0.0.1:9/calendar.ics');
   await outlook(page).getByRole('button', { name: 'ICS 주소로 연결' }).click();
-  await expect(outlook(page)).toContainText('3단계');
+  await expect(outlook(page)).toContainText('ICS 구독');
   await expect(outlook(page)).toContainText('Outlook에 바쁨을 쓰지 않습니다');
   await outlook(page).getByRole('checkbox', { name: '토' }).check();
   await outlook(page).getByLabel('시작').fill('08:30');
@@ -33,7 +33,7 @@ test('settings shows outlook level and saves work hours', async ({ page }) => {
 
 test('event editor warns 반영 안 됨 at level 3', async ({ page }) => {
   await pair(page); // a new browser context: pair this one too (the server keeps the Outlook connection)
-  await expect(outlook(page)).toContainText('3단계');
+  await expect(outlook(page)).toContainText('ICS 구독');
   await page.goto('/today');
   await page.locator('main').waitFor();
   // A weekday 10:00 event is inside work hours, so it would be mirrored as busy — but level 3 cannot write.
@@ -69,5 +69,15 @@ test('connecting the company account opens the sign-in window and the status upd
   connected = true; // the user signed in; the callback page closes itself
   await popup.close();
   await page.bringToFront();
-  await expect(outlook(page)).toContainText('1단계');
+  await expect(outlook(page)).toContainText('읽기와 바쁨 쓰기');
+});
+
+test('an ICS error appears right under the ICS field', async ({ page }) => {
+  await pair(page);
+  const field = outlook(page).getByLabel('ICS 주소');
+  await field.fill('not a url');
+  await outlook(page).getByRole('button', { name: 'ICS 주소로 연결' }).click();
+  await expect(field).toHaveAttribute('aria-describedby', /.+/);
+  const id = await field.getAttribute('aria-describedby');
+  await expect(page.locator(`#${id}`)).toBeVisible();
 });

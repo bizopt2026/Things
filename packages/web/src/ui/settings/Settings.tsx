@@ -2,14 +2,16 @@ import { useEffect, useState } from 'react';
 import { useStoreInstance } from '../../store/useStore';
 import { loadConn, registerWithCode, registerWithSecret, requestPairCode, saveConn, type Conn } from '../../sync/connection';
 import { startSync } from '../../sync/start';
-import { getSyncClient, useSyncStatus } from '../syncStatus';
+import { getSyncClient, SYNC_TEXT, useSyncStatus } from '../syncStatus';
+import { Shortcuts } from '../Shortcuts';
+import { finePointer } from '../pickers/Popover';
 import { PageHead } from '../pages';
 import { GearIcon } from '../icons';
 import { useUi } from '../uiState';
 import { OutlookSection } from './OutlookSection';
 import './settings.css';
 
-const STATUS: Record<string, string> = { idle: '동기화됨', syncing: '동기화 중…', offline: '오프라인 — 연결되면 이어서 보냅니다', error: '동기화하지 못했습니다. 잠시 뒤 다시 시도합니다', local: '이 기기에만 저장됨' };
+const STATUS = SYNC_TEXT;
 const guessName = () => (/iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Windows/.test(navigator.userAgent) ? 'Windows PC' : '이 기기');
 const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
@@ -21,14 +23,15 @@ export function SettingsPage() {
     <div className="page settings">
       <PageHead icon={<GearIcon style={{ color: 'var(--text-2)' }} />} title="설정" />
       <SyncSection conn={conn} setConn={setConn} />
-      {conn && <NotifySection conn={conn} />}
-      {conn && <OutlookSection conn={conn} />}
+      {conn ? <NotifySection conn={conn} /> : <NeedsSync title="알림" what="마감·일정 알림을 받으려면" />}
+      {conn ? <OutlookSection conn={conn} /> : <NeedsSync title="Outlook" what="회사 일정을 가져오고 바쁨을 표시하려면" />}
       {isIos() && !isStandalone() && (
         <section className="set-card hint" aria-label="홈 화면에 추가">
           <h2>iPhone에 설치하기</h2>
           <p>Safari 아래쪽의 <strong>공유</strong> 버튼 → <strong>홈 화면에 추가</strong>를 누르면 앱처럼 열리고 알림도 받을 수 있습니다.</p>
         </section>
       )}
+      {finePointer() && <KeysSection />}
       <DataSection />
     </div>
   );
@@ -66,7 +69,7 @@ function SyncSection({ conn, setConn }: { conn: Conn | null; setConn(c: Conn | n
       {conn && last && <p className="set-sub">마지막 동기화 {hhmm(last)} · {conn.server}</p>}
       {!conn ? (
         <form onSubmit={(e) => { e.preventDefault(); void connect(); }}>
-          <div className="seg" role="tablist" aria-label="연결 방법">
+          <div className="tabs" role="tablist" aria-label="연결 방법">
             <button type="button" role="tab" aria-selected={mode === 'secret'} onClick={() => { setMode('secret'); setSecret(''); }}>비밀번호로 연결</button>
             <button type="button" role="tab" aria-selected={mode === 'code'} onClick={() => { setMode('code'); setSecret(''); }}>코드로 연결</button>
           </div>
@@ -133,6 +136,28 @@ function NotifySection({ conn }: { conn: Conn }) {
   );
 }
 
+/** A section that only works once sync is set up: say what it is for and what to do first. */
+function NeedsSync({ title, what }: { title: string; what: string }) {
+  return (
+    <section className="set-card is-off" aria-label={title}>
+      <h2>{title}</h2>
+      <p className="set-sub">{what} 위의 동기화를 먼저 연결하세요. 알림과 회사 일정은 서버를 거쳐 옵니다.</p>
+    </section>
+  );
+}
+
+function KeysSection() {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="set-card" aria-label="키보드">
+      <h2>키보드</h2>
+      <p className="set-sub">어느 화면에서든 <kbd>?</kbd>를 누르면 단축키를 봅니다.</p>
+      <button className="set-btn" onClick={() => setOpen(true)}>단축키 보기</button>
+      {open && <Shortcuts onClose={() => setOpen(false)} />}
+    </section>
+  );
+}
+
 function DataSection() {
   const store = useStoreInstance(); const ui = useUi();
   const exportAll = () => {
@@ -148,7 +173,7 @@ function DataSection() {
   return (
     <section className="set-card" aria-label="데이터">
       <h2>데이터</h2>
-      <p className="set-sub">모든 할 일·프로젝트·일정을 JSON 파일 하나로 받습니다. 화면 모양은 시스템의 밝게/어둡게 설정을 따릅니다.</p>
+      <p className="set-sub">모든 할 일·프로젝트·일정을 JSON 파일 하나로 받습니다.</p>
       <button className="set-btn" onClick={exportAll}>전체 내보내기</button>
     </section>
   );

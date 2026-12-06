@@ -6,7 +6,7 @@ import { NAV, SIDEBAR_NAV } from './nav';
 import { counts, byOrder, projectProgress } from './lists';
 import { useCtx } from './time';
 import { GearIcon, PieIcon, PlusIcon, BoxIcon, TrashIcon } from './icons';
-import { useSyncStatus } from './syncStatus';
+import { SYNC_TEXT, useSyncStatus } from './syncStatus';
 
 export function NavGroups({ large = false }: { large?: boolean }) {
   const s = useReplica().state;
@@ -63,7 +63,8 @@ export function Sidebar() {
       <div className="side-footer">
         <NewListButtons />
         <Link to="/settings" className="side-item" style={{ marginLeft: 'auto', padding: '0 8px' }} aria-label="설정">
-          <span className={`sync-dot ${status}`} aria-label={`동기화 ${status}`} /><GearIcon />
+          <span className={`sync-dot ${status}`} aria-label={`동기화: ${SYNC_TEXT[status]}`} title={`동기화: ${SYNC_TEXT[status]}`} />
+          {(status === 'offline' || status === 'error') && <span className="sync-word">{status === 'offline' ? '오프라인' : '동기화 실패'}</span>}<GearIcon />
         </Link>
       </div>
     </aside>

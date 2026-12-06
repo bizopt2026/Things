@@ -12,6 +12,7 @@ import { TodayCalendar } from './today/TodayView';
 import { UpcomingPage } from './upcoming/UpcomingView';
 import { useKeyboard } from './keyboard';
 import { TagPage } from './TagPage';
+import { SettingsPage } from './settings/Settings';
 import { WhenSheet } from './mobile/WhenSheet';
 import { SelectionBar } from './mobile/SelectionBar';
 import './mobile/mobile.css';
@@ -52,6 +53,7 @@ export function App() {
     case 'trash': page = <TrashPage />; break;
     case 'project': page = <ProjectPage id={b!} key={b} />; break;
     case 'area': page = <AreaPage id={b!} key={b} />; break;
+    case 'settings': page = <SettingsPage />; break;
     case 'tag': page = <TagPage id={b!} key={b} />; break;
     default: page = <TodayPage timeline={<TodayCalendar />} />;
   }

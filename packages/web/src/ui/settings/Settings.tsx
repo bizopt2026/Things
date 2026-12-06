@@ -1,0 +1,153 @@
+import { useEffect, useState } from 'react';
+import { useStoreInstance } from '../../store/useStore';
+import { loadConn, registerWithCode, registerWithSecret, requestPairCode, saveConn, type Conn } from '../../sync/connection';
+import { startSync } from '../../sync/start';
+import { getSyncClient, useSyncStatus } from '../syncStatus';
+import { PageHead } from '../pages';
+import { GearIcon } from '../icons';
+import { useUi } from '../uiState';
+import './settings.css';
+
+const STATUS: Record<string, string> = { idle: '동기화됨', syncing: '동기화 중…', offline: '오프라인 — 연결되면 이어서 보냅니다', error: '동기화하지 못했습니다. 잠시 뒤 다시 시도합니다', local: '이 기기에만 저장됨' };
+const guessName = () => (/iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Windows/.test(navigator.userAgent) ? 'Windows PC' : '이 기기');
+const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+const hhmm = (ms: number) => new Date(ms).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+
+export function SettingsPage() {
+  const [conn, setConn] = useState<Conn | null>(loadConn);
+  return (
+    <div className="page settings">
+      <PageHead icon={<GearIcon style={{ color: 'var(--text-2)' }} />} title="설정" />
+      <SyncSection conn={conn} setConn={setConn} />
+      {conn && <NotifySection conn={conn} />}
+      {isIos() && !isStandalone() && (
+        <section className="set-card hint" aria-label="홈 화면에 추가">
+          <h2>iPhone에 설치하기</h2>
+          <p>Safari 아래쪽의 <strong>공유</strong> 버튼 → <strong>홈 화면에 추가</strong>를 누르면 앱처럼 열리고 알림도 받을 수 있습니다.</p>
+        </section>
+      )}
+      <DataSection />
+    </div>
+  );
+}
+
+function SyncSection({ conn, setConn }: { conn: Conn | null; setConn(c: Conn | null): void }) {
+  const store = useStoreInstance();
+  const status = useSyncStatus();
+  const last = getSyncClient()?.lastSynced ?? null;
+  const shown = status === 'idle' && !last ? '연결 중…' : STATUS[status];
+  const [mode, setMode] = useState<'secret' | 'code'>('secret');
+  const [server, setServer] = useState(conn?.server ?? location.origin);
+  const [secret, setSecret] = useState('');
+  const [name, setName] = useState(guessName);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState<{ code: string; until: number } | null>(null);
+
+  const connect = async () => {
+    setErr(''); setBusy(true);
+    try {
+      const c = mode === 'secret' ? await registerWithSecret(server, secret, name) : await registerWithCode(server, secret.replace(/\D/g, ''), name);
+      saveConn(c); setConn(c); setSecret('');
+      startSync(store);
+    } catch (e) { setErr((e as Error).message || '연결하지 못했습니다.'); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <section className="set-card" aria-label="동기화">
+      <h2>동기화</h2>
+      <p className={`set-status ${conn ? status : 'local'}`} role="status" aria-label="동기화 상태">
+        <span className={`sync-dot ${conn ? status : 'local'}`} aria-hidden />{conn ? shown : STATUS.local}
+      </p>
+      {conn && last && <p className="set-sub">마지막 동기화 {hhmm(last)} · {conn.server}</p>}
+      {!conn ? (
+        <form onSubmit={(e) => { e.preventDefault(); void connect(); }}>
+          <div className="seg" role="tablist" aria-label="연결 방법">
+            <button type="button" role="tab" aria-selected={mode === 'secret'} onClick={() => { setMode('secret'); setSecret(''); }}>비밀번호로 연결</button>
+            <button type="button" role="tab" aria-selected={mode === 'code'} onClick={() => { setMode('code'); setSecret(''); }}>코드로 연결</button>
+          </div>
+          <p className="set-sub">{mode === 'secret' ? '처음 연결하는 기기는 서버의 관리자 비밀번호로 연결합니다.' : '이미 연결된 기기의 설정에서 “기기 연결 코드”를 만들어 입력하세요.'}</p>
+          <label>서버 주소<input value={server} onChange={(e) => setServer(e.target.value)} inputMode="url" autoComplete="url" /></label>
+          {mode === 'secret'
+            ? <label>관리자 비밀번호<input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="current-password" /></label>
+            : <label>연결 코드<input value={secret} onChange={(e) => setSecret(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={7} placeholder="000000" /></label>}
+          <label>기기 이름<input value={name} onChange={(e) => setName(e.target.value)} /></label>
+          {err && <p className="set-error" role="alert">{err}</p>}
+          <button className="set-primary" type="submit" disabled={busy || !secret.trim() || !server.trim()}>{busy ? '연결 중…' : '연결'}</button>
+        </form>
+      ) : (
+        <div className="set-actions">
+          {code && code.until > Date.now() ? (
+            <div className="pair">
+              <span data-testid="pair-code" className="pair-code">{code.code.slice(0, 3)} {code.code.slice(3)}</span>
+              <span className="set-sub">다른 기기의 설정 → “코드로 연결”에 10분 안에 입력하세요. 한 번만 쓸 수 있습니다.</span>
+            </div>
+          ) : (
+            <button className="set-btn" onClick={async () => { try { setCode({ code: await requestPairCode(conn), until: Date.now() + 10 * 60_000 }); } catch (e) { setErr((e as Error).message); } }}>기기 연결 코드 만들기</button>
+          )}
+          {err && <p className="set-error" role="alert">{err}</p>}
+          <button className="set-btn quiet" onClick={() => {
+            if (!window.confirm('이 기기의 동기화 연결을 끊을까요? 이 기기의 데이터는 그대로 남습니다.')) return;
+            saveConn(null); setConn(null); startSync(store);
+          }}>연결 끊기</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function NotifySection({ conn }: { conn: Conn }) {
+  const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const [state, setState] = useState<'off' | 'on' | 'denied' | 'busy' | 'error'>(() => (supported && Notification.permission === 'denied' ? 'denied' : 'off'));
+  useEffect(() => {
+    if (!supported) return;
+    void navigator.serviceWorker.getRegistration().then(async (r) => { if (r && (await r.pushManager.getSubscription())) setState('on'); });
+  }, [supported]);
+  const enable = async () => {
+    setState('busy');
+    try {
+      if ((await Notification.requestPermission()) !== 'granted') { setState('denied'); return; }
+      const { publicKey } = await (await fetch(`${conn.server}/api/push/key`)).json() as { publicKey: string };
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
+      const res = await fetch(`${conn.server}/api/push/subscribe`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${conn.token}` }, body: JSON.stringify({ subscription: sub.toJSON() }) });
+      setState(res.ok ? 'on' : 'error');
+    } catch { setState('error'); }
+  };
+  return (
+    <section className="set-card" aria-label="알림">
+      <h2>알림</h2>
+      {!supported ? <p className="set-sub">{isIos() ? '홈 화면에 추가한 앱에서 알림을 켤 수 있습니다.' : '이 브라우저는 알림을 지원하지 않습니다.'}</p>
+        : state === 'on' ? <p className="set-sub">마감·일정 알림을 이 기기로 받습니다.</p>
+        : state === 'denied' ? <p className="set-sub">알림이 차단되어 있습니다. 브라우저(또는 iPhone 설정 → 알림)에서 허용해 주세요.</p>
+        : <>
+            <p className="set-sub">앱을 닫아 두어도 마감 1시간 전, 일정 시작 전에 알려 줍니다.</p>
+            {state === 'error' && <p className="set-error" role="alert">알림을 켜지 못했습니다. 잠시 뒤 다시 해 주세요.</p>}
+            <button className="set-btn" disabled={state === 'busy'} onClick={() => void enable()}>알림 켜기</button>
+          </>}
+    </section>
+  );
+}
+
+function DataSection() {
+  const store = useStoreInstance(); const ui = useUi();
+  const exportAll = () => {
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), ...store.replica.state }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    const d = new Date();
+    a.href = URL.createObjectURL(blob);
+    a.download = `todo-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    ui.showToast('내보냈습니다');
+  };
+  return (
+    <section className="set-card" aria-label="데이터">
+      <h2>데이터</h2>
+      <p className="set-sub">모든 할 일·프로젝트·일정을 JSON 파일 하나로 받습니다. 화면 모양은 시스템의 밝게/어둡게 설정을 따릅니다.</p>
+      <button className="set-btn" onClick={exportAll}>전체 내보내기</button>
+    </section>
+  );
+}

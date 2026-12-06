@@ -9,24 +9,17 @@ import { UiProvider } from './ui/uiState';
 import { App } from './ui/App';
 import { QuickProvider } from './ui/quick/QuickEntry';
 import { CalendarProvider } from './ui/today/EventEditor';
-import { createSyncClient } from './sync/client';
-import { loadConn, saveConn } from './sync/connection';
-import { setSyncClient } from './ui/syncStatus';
+import { startSync } from './sync/start';
+import { registerSW } from 'virtual:pwa-register';
 import './ui/tokens.css';
 
-export function startSync(store: Store) {
-  const conn = loadConn();
-  if (!conn) { setSyncClient(null); return; }
-  const client = createSyncClient(store, conn, fetch, () => saveConn(null));
-  setSyncClient(client);
-  client.start();
-}
 
 const store = await Store.open(idbPersist());
 (window as unknown as { __todo: unknown }).__todo = { store, actions, resetAll: async () => { store.reset(emptyReplica(), 0); await store.flush(); } };
 window.addEventListener('pagehide', () => void store.flush());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void store.flush(); });
 startSync(store);
+if (import.meta.env.PROD && 'serviceWorker' in navigator) registerSW({ immediate: true });
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <StoreContext.Provider value={store}>

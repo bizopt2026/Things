@@ -1,0 +1,20 @@
+.settings .set-card { border-top: 1px solid var(--line); padding: 18px 0 22px; }
+.settings h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; }
+.set-status { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-weight: 500; }
+.set-sub { color: var(--text-2); font-size: 13px; margin: 4px 0 10px; line-height: 1.5; }
+.settings form { display: flex; flex-direction: column; gap: 10px; max-width: 420px; }
+.settings label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-2); }
+.settings label input { font: inherit; font-size: 15px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: 38px; }
+.seg { display: inline-flex; align-self: flex-start; background: var(--bg-hover); border-radius: 8px; padding: 2px; }
+.seg button { height: 28px; padding: 0 12px; border-radius: 6px; font-size: 13px; color: var(--text-2); }
+.seg button[aria-selected="true"] { background: var(--bg-card); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+.set-primary { align-self: flex-start; height: 36px; padding: 0 18px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; }
+.set-primary:disabled { opacity: 0.5; }
+.set-btn { height: 34px; padding: 0 14px; border-radius: 8px; background: var(--bg-hover); color: var(--text); font-size: 14px; }
+.set-btn:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.set-btn.quiet { background: transparent; color: var(--text-2); }
+.set-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.set-error { color: var(--due); font-size: 13px; margin: 0; }
+.pair { display: flex; flex-direction: column; gap: 4px; }
+.pair-code { font-size: 32px; font-weight: 700; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
+.set-card.hint p { color: var(--text-2); font-size: 14px; }

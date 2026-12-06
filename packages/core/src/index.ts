@@ -6,3 +6,4 @@ export * from './views';
 export * from './parse/dates';
 export * from './parse/times';
 export * from './parse/quickEntry';
+export * from './calendar';

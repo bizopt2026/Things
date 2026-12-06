@@ -11,6 +11,12 @@ export function useCtx(): Ctx {
 }
 export const todayStr = (ctx: Ctx) => todayIn(ctx.now, ctx.zone);
 const WD = ['월', '화', '수', '목', '금', '토', '일'];
+
+/** "12월 16일 수요일" */
+export function longDate(date: string): string {
+  const d = Temporal.PlainDate.from(date);
+  return `${d.month}월 ${d.day}일 ${WD[d.dayOfWeek - 1]}요일`;
+}
 export const hhmm = (z: Temporal.ZonedDateTime) => `${String(z.hour).padStart(2, '0')}:${String(z.minute).padStart(2, '0')}`;
 
 /** Short relative label for a date: 오늘, 내일, 금, 12월 24일, 2027년 1월 3일. */
@@ -26,5 +32,6 @@ export function dateLabel(date: string, ctx: Ctx): string {
 export function deadlineLabel(d: Deadline, ctx: Ctx): { text: string; state: ReturnType<typeof deadlineState> } {
   const state = deadlineState(d, ctx.now, ctx.zone);
   const day = dateLabel(deadlineDate(d, ctx.zone), ctx);
-  return { text: d.kind === 'at' ? `${day} ${hhmm(toZoned(d.at).withTimeZone(ctx.zone))}` : day, state };
+  const text = d.kind === 'at' ? `${day} ${hhmm(toZoned(d.at).withTimeZone(ctx.zone))}` : day;
+  return { text: state === 'overdue' ? `${text} 지남` : text, state };
 }

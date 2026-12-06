@@ -51,3 +51,11 @@
 @media (max-width: 899px) {
   input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select { font-size: 16px !important; }
 }
+
+/* Today header date sits on the title's baseline. */
+.page-date { font-size: 15px; color: var(--text-2); font-variant-numeric: tabular-nums; align-self: flex-end; padding-bottom: 5px; }
+.section-title.overdue { color: var(--due); }
+.empty-hint { font-size: 13px; color: var(--text-2); }
+.empty-hint kbd { font-size: 11px; }
+.on-touch { display: none; }
+@media (pointer: coarse) { .on-fine { display: none; } .on-touch { display: inline; } }

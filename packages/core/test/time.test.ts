@@ -14,7 +14,11 @@ test('timed deadline keeps its instant across zones', () => {
 });
 test('deadlineState thresholds', () => {
   const d = { kind: 'at', at: '2026-12-11T15:00:00+09:00[Asia/Seoul]' } as const;
-  expect(deadlineState(d, at('2026-12-11T03:00:00Z'), 'Asia/Seoul')).toBe('normal');
+  // Due later today is already urgent, like a date-only deadline due today; the day before is not.
+  expect(deadlineState(d, at('2026-12-10T14:00:00Z'), 'Asia/Seoul')).toBe('normal');
+  expect(deadlineState(d, at('2026-12-11T00:30:00Z'), 'Asia/Seoul')).toBe('soon');
+  // Within the threshold across midnight still counts as soon.
+  expect(deadlineState({ kind: 'at', at: '2026-12-12T00:30:00+09:00[Asia/Seoul]' }, at('2026-12-11T14:00:00Z'), 'Asia/Seoul')).toBe('soon');
   expect(deadlineState(d, at('2026-12-11T04:00:00Z'), 'Asia/Seoul')).toBe('soon');
   expect(deadlineState(d, at('2026-12-11T06:00:01Z'), 'Asia/Seoul')).toBe('overdue');
   const day = { kind: 'date', date: '2026-12-11' } as const;

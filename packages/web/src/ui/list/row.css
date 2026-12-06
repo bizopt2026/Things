@@ -26,3 +26,5 @@
 .row-context { color: var(--text-3); font-size: var(--fs-small); flex: none; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-action { font-size: 12px; color: var(--accent-ink); padding: 2px 8px; border-radius: 5px; }
 .row-action:hover { background: var(--bg-hover); }
+.deadline.overdue { background: color-mix(in srgb, var(--due) 12%, transparent); border-radius: 5px; padding: 0 5px; }
+.deadline.block-time .icon { color: color-mix(in srgb, var(--star) 80%, var(--text)); }

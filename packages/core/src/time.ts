@@ -27,5 +27,6 @@ export function deadlineState(d: Deadline, now: Temporal.Instant, zone: string):
   }
   const ms = toZoned(d.at).toInstant().epochMilliseconds - now.epochMilliseconds;
   if (ms < 0) return 'overdue';
+  if (deadlineDate(d, zone) === todayIn(now, zone)) return 'soon';
   return ms <= SOON_THRESHOLD_MINUTES * 60_000 ? 'soon' : 'normal';
 }

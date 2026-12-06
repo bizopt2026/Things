@@ -1,14 +1,16 @@
 import { NAV } from './nav';
 import { useMemo, type ReactNode } from 'react';
-import { buildToday, effectiveWhen, logbook, trash, type Todo, type When } from '@todo/core';
+import { buildToday, deadlineState, effectiveWhen, logbook, trash, type Todo, type When } from '@todo/core';
 import { useReplica, useStoreInstance } from '../store/useStore';
 import { createHeading, createTodo, emptyTrash, restoreTodo, updateProject } from '../store/actions';
 import { SectionedList } from './list/ListView';
 import { anytimeTodos, byOrder, contextLabel, inboxTodos, projectProgress, somedayTodos } from './lists';
-import { todayStr, useCtx } from './time';
+import { longDate, todayStr, useCtx } from './time';
+import { useCalendar } from './today/EventEditor';
+import { atMinutes } from './today/zoned';
 import { useUi } from './uiState';
 import { Link, navigate, type Route } from './Router';
-import { TrashIcon, BoxIcon, ChevronLeft, InboxIcon, LayersIcon, LogbookIcon, MoonIcon, PieIcon, StarIcon } from './icons';
+import { PlusIcon, TrashIcon, BoxIcon, ChevronLeft, InboxIcon, LayersIcon, LogbookIcon, MoonIcon, PieIcon, StarIcon } from './icons';
 
 export function PageHead({ icon, title, children }: { icon?: ReactNode; title: ReactNode; children?: ReactNode }) {
   return (
@@ -18,7 +20,12 @@ export function PageHead({ icon, title, children }: { icon?: ReactNode; title: R
     </>
   );
 }
-const Empty = ({ icon, text }: { icon: ReactNode; text: string }) => <div className="empty">{icon}<span>{text}</span></div>;
+/** Empty list: what belongs here and, where you can add, how (keys on a PC, + on a phone). */
+const Empty = ({ icon, text, add = true }: { icon: ReactNode; text: string; add?: boolean }) => (
+  <div className="empty">{icon}<span>{text}</span>
+    {add && <span className="empty-hint"><span className="on-fine"><kbd>Space</kbd>로 이 리스트에, <kbd>Alt+N</kbd>으로 어디서나 추가</span><span className="on-touch">아래 + 버튼으로 추가</span></span>}
+  </div>
+);
 
 export function InboxPage() {
   const s = useReplica().state; const ctx = useCtx();
@@ -35,15 +42,25 @@ export function TodayPage({ timeline }: { timeline?: ReactNode }) {
   const s = useReplica().state; const ctx = useCtx();
   const v = useMemo(() => buildToday(s, ctx), [s, ctx]);
   const opts = (t: Todo) => ({ context: contextLabel(t, s) });
+  const cal = useCalendar(); const today = todayStr(ctx);
   const empty = !v.todos.length && !v.evening.length && !v.timeline.length && !v.allDay.length;
+  // Past their deadline: pulled to the top so they are seen first.
+  const late = (t: Todo) => !!t.deadline && deadlineState(t.deadline, ctx.now, ctx.zone) === 'overdue';
+  const overdue = [...v.todos, ...v.evening].filter(late);
+  // New event at the next whole hour.
+  const nextHour = () => atMinutes(today, Math.min(23, ctx.now.toZonedDateTimeISO(ctx.zone).hour + 1) * 60, ctx.zone);
   return (
     <div className="page">
-      <PageHead icon={<StarIcon style={{ color: 'var(--star)' }} />} title={NAV[1]!.label} />
+      <PageHead icon={<StarIcon style={{ color: 'var(--star)' }} />} title={NAV[1]!.label}>
+        <span className="page-date">{longDate(today)}</span>
+        <button className="ghost-btn head-action" aria-label="새 일정" onClick={() => cal.openEvent(undefined, nextHour())}><PlusIcon />일정</button>
+      </PageHead>
       {timeline}
       {empty ? <Empty icon={<StarIcon />} text="오늘 할 일이 없습니다. 차분한 하루예요." /> : (
         <SectionedList sections={[
-          { key: 'today', todos: v.todos, rowOptions: opts },
-          { key: 'evening', title: <><MoonIcon style={{ color: 'var(--evening)' }} />오늘 저녁</>, className: 'evening', todos: v.evening, rowOptions: opts },
+          { key: 'overdue', title: '기한 지남', className: 'overdue', todos: overdue, rowOptions: opts },
+          { key: 'today', todos: v.todos.filter((t) => !late(t)), rowOptions: opts },
+          { key: 'evening', title: <><MoonIcon style={{ color: 'var(--evening)' }} />오늘 저녁</>, className: 'evening', todos: v.evening.filter((t) => !late(t)), rowOptions: opts },
         ]} />
       )}
     </div>
@@ -93,7 +110,7 @@ export function TrashPage() {
       </PageHead>
       <SectionedList sections={[{ key: 'trash', todos, rowOptions: (t) => ({ context: contextLabel(t, s),
         trailing: <button className="row-action" onClick={(e) => { e.stopPropagation(); restoreTodo(store, t.id); ui.showToast('되살렸습니다'); }}>되살리기</button> }) }]}
-        empty={<Empty icon={<TrashIcon />} text="휴지통이 비어 있습니다" />} />
+        empty={<Empty icon={<TrashIcon />} text="휴지통이 비어 있습니다" add={false} />} />
     </div>
   );
 }
@@ -105,7 +122,7 @@ export function LogbookPage() {
     <div className="page">
       <PageHead icon={<LogbookIcon style={{ color: '#34a853' }} />} title={NAV[5]!.label} />
       <SectionedList sections={[{ key: 'log', todos, rowOptions: (t) => ({ context: contextLabel(t, s) }) }]}
-        empty={<Empty icon={<LogbookIcon />} text="완료한 일이 여기에 기록됩니다" />} />
+        empty={<Empty icon={<LogbookIcon />} text="완료한 일이 여기에 기록됩니다" add={false} />} />
     </div>
   );
 }
@@ -128,7 +145,7 @@ export function ProjectPage({ id }: { id: string }) {
       <SectionedList sections={[
         { key: 'loose', todos: inHeading(undefined) },
         ...headings.map((h) => ({ key: h.id, title: h.title, todos: inHeading(h.id) , footer: <span /> })),
-      ]} empty={<Empty icon={<PieIcon value={0} />} text="Space를 누르거나 + 버튼으로 할 일을 추가하세요" />} />
+      ]} empty={<Empty icon={<PieIcon value={0} />} text="이 프로젝트의 할 일이 여기에 모입니다" />} />
       <div style={{ marginTop: 24, display: 'flex', gap: 8 }}>
         <button className="ghost-btn" onClick={() => { const t = window.prompt('머리글 이름'); if (t?.trim()) createHeading(store, id, t.trim()); }}>+ 머리글</button>
         <button className="ghost-btn" onClick={() => { updateProject(store, id, { status: 'done' }); navigate('/logbook'); }}>프로젝트 완료</button>

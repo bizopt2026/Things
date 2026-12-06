@@ -4,8 +4,9 @@ import { useStoreInstance, useReplica } from '../../store/useStore';
 import { deleteTodo, reopenTodo, updateTodo } from '../../store/actions';
 import { useUi } from '../uiState';
 import { TODO_MIME, setDragTodo } from '../dragState';
-import { deadlineLabel, todayStr, useCtx } from '../time';
-import { CheckIcon, ChecklistIcon, FlagIcon, MoonIcon, NoteIcon, RepeatIcon, StarIcon, LinkIcon } from '../icons';
+import { deadlineLabel, hhmm, todayStr, useCtx } from '../time';
+import { toZoned } from '@todo/core';
+import { CheckIcon, ChecklistIcon, ClockIcon, FlagIcon, MoonIcon, NoteIcon, RepeatIcon, StarIcon, LinkIcon } from '../icons';
 import './row.css';
 
 /** HTML drag-and-drop only with a mouse or pen: on touch, long-press gestures reorder instead. */
@@ -30,7 +31,7 @@ export interface RowOptions { showStar?: boolean; context?: string; trailing?: R
 
 export const TodoRow = forwardRef<HTMLDivElement, { todo: Todo } & RowOptions>(function TodoRow({ todo, showStar, context, trailing, style }, ref) {
   const store = useStoreInstance();
-  const { tags } = useReplica().state;
+  const { tags, blocks } = useReplica().state;
   const ui = useUi();
   const ctx = useCtx();
   const lingering = ui.lingering.has(todo.id);
@@ -82,6 +83,12 @@ export const TodoRow = forwardRef<HTMLDivElement, { todo: Todo } & RowOptions>(f
         {todo.checklist.length > 0 && <span className="deadline"><ChecklistIcon aria-hidden />{checklistDone}/{todo.checklist.length}</span>}
         {todo.repeat && <RepeatIcon aria-label="반복" />}
         {trailing}
+        {!closed && (() => {
+          // Today's next time block for this to-do: when it is scheduled to be worked on.
+          const b = blocks.filter((x) => x.todoId === todo.id && !x.trashedAt).map((x) => toZoned(x.start).withTimeZone(ctx.zone))
+            .filter((z) => z.toPlainDate().toString() === today).sort((x, y) => x.epochMilliseconds - y.epochMilliseconds)[0];
+          return b && <span className="deadline block-time" aria-label={`시간 블록 ${hhmm(b)}`}><ClockIcon aria-hidden />{hhmm(b)}</span>;
+        })()}
         {todo.deadline && !closed && (() => {
           const d = deadlineLabel(todo.deadline, ctx);
           return <span className={`deadline ${d.state}`} aria-label={`마감 ${d.text}`}><FlagIcon aria-hidden />{d.text}</span>;

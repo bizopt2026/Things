@@ -65,3 +65,37 @@ test('? opens the shortcut list', async ({ page }) => {
   await expect(sheet).toContainText('시간 잡기');
   await expect(sheet).toContainText('Alt+N');
 });
+
+test.describe('Today page', () => {
+  test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(new Date('2026-12-16T10:20:00+09:00')); });
+
+  test('the header shows the date, and + 일정 opens the event editor', async ({ page }) => {
+    await freshApp(page, '/today');
+    await expect(page.locator('.page-head')).toContainText('12월 16일 수요일');
+    await page.getByRole('button', { name: '새 일정' }).click();
+    await expect(page.getByRole('dialog', { name: /일정/ })).toBeVisible();
+  });
+
+  test('overdue to-dos are grouped first under 기한 지남, marked 지남', async ({ page }) => {
+    await freshApp(page, '/today');
+    await seed(page, `a.createTodo(store, { title: '먼저 할 일', when: { kind: 'date', date: '2026-12-16', evening: false } });
+      a.createTodo(store, { title: '늦은 일', when: { kind: 'date', date: '2026-12-16', evening: false }, deadline: { kind: 'date', date: '2026-12-14' } });`);
+    const first = page.locator('main section[data-section]').first();
+    await expect(first).toContainText('기한 지남');
+    await expect(first).toContainText('늦은 일');
+    await expect(first).not.toContainText('먼저 할 일');
+    await expect(page.getByRole('listitem').filter({ hasText: '늦은 일' }).getByLabel(/마감 .*지남/)).toBeVisible();
+  });
+
+  test('a to-do with a time block shows its start time on the row', async ({ page }) => {
+    await freshApp(page, '/today');
+    await seed(page, `const id = a.createTodo(store, { title: '집중 작업', when: { kind: 'date', date: '2026-12-16', evening: false } });
+      a.addBlock(store, id, '2026-12-16T14:00:00+09:00[Asia/Seoul]');`);
+    await expect(page.getByRole('listitem').filter({ hasText: '집중 작업' }).getByLabel('시간 블록 14:00')).toBeVisible();
+  });
+
+  test('an empty Today says how to add something', async ({ page }) => {
+    await freshApp(page, '/today');
+    await expect(page.locator('main .empty')).toContainText('Alt+N');
+  });
+});

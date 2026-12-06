@@ -49,7 +49,7 @@ export function NewListButtons() {
   const store = useStoreInstance();
   return (
     <>
-      <button onClick={() => { const id = createProject(store, { title: '새 프로젝트' }); navigate(`/project/${id}`); }}><PlusIcon />새 프로젝트</button>
+      <button onClick={() => { const id = createProject(store, { title: '' }); navigate(`/project/${id}`); }}><PlusIcon />새 프로젝트</button>
       <button onClick={() => { const t = window.prompt('영역 이름'); if (t?.trim()) navigate(`/area/${createArea(store, t.trim())}`); }}>영역</button>
     </>
   );

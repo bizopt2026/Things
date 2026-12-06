@@ -135,3 +135,43 @@ test('week: the to-dos to drag sit beside the grid, visible without scrolling', 
   const box = (await page.getByRole('listitem').filter({ hasText: '끌어다 놓을 일' }).boundingBox())!;
   expect(box.y + box.height).toBeLessThan(800);
 });
+
+test('an info toast offers no undo, even with earlier history', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await seed(page, `a.createTodo(store, { title: '하나' });`);
+  await page.waitForTimeout(400);
+  await seed(page, `a.createTodo(store, { title: '둘' });`);
+  await page.waitForTimeout(700);
+  expect(await page.evaluate(() => (window as any).__todo.store.canUndo)).toBe(true);
+  await page.keyboard.press('Control+z');
+  const toast = page.locator('.toast');
+  await expect(toast).toContainText('되돌렸습니다');
+  await page.waitForTimeout(300);
+  expect(await toast.locator('button', { hasText: '실행 취소' }).count()).toBe(0); // checked now: the toast itself goes away after 4s
+});
+
+test('the action that just ran offers its own undo', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await seed(page, `a.createTodo(store, { title: '지울 일' });`);
+  await page.getByText('지울 일').click();
+  await page.keyboard.press('Delete');
+  await page.getByRole('button', { name: '실행 취소' }).click();
+  await expect(page.getByText('지울 일')).toBeVisible();
+});
+
+test('blank new to-dos left behind (e.g. the app was closed) are cleared on the next start', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await seed(page, `a.createTodo(store, { title: '' }); a.createTodo(store, { title: '진짜 할 일' }); await store.flush();`);
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__todo);
+  await expect(page.getByText('진짜 할 일')).toBeVisible();
+  await expect(page.locator('li[data-todo-id]')).toHaveCount(1);
+});
+
+test('새 프로젝트 opens with its name field focused; an untitled empty project is discarded on leaving', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await page.getByRole('button', { name: '새 프로젝트' }).click();
+  await expect(page.getByLabel('프로젝트 이름')).toBeFocused();
+  await page.getByRole('link', { name: /수신함/ }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).__todo.store.replica.state.projects.filter((p: any) => !p.trashedAt && p.status === 'open').length)).toBe(0);
+});

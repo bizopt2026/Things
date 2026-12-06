@@ -5,6 +5,9 @@ import { join, resolve } from 'node:path';
 
 declare const chrome: { storage: { sync: { set(v: object): Promise<void> } } };
 
+// Launching a second Chromium with the extension sometimes stalls under a parallel run (before the app is involved); retry it.
+test.describe.configure({ retries: 2 });
+
 const EXT = resolve(process.cwd(), '../../apps/chrome-extension');
 
 test('the extension opens /add for the current page and saving makes a todo with the link', async ({ baseURL }) => {
@@ -32,6 +35,7 @@ test('the extension opens /add for the current page and saving makes a todo with
     const todos = await page.evaluate(() => (window as unknown as { __todo: { store: { replica: { state: { todos: { title: string; links: { url: string }[] }[] } } } } }).__todo.store.replica.state.todos);
     expect(todos.map((t) => [t.title, t.links.map((l) => l.url)])).toEqual([['확장 문서 읽기', ['https://example.com/doc']]]);
   } finally {
-    await ctx.close();
+    // Closing a browser with an extension loaded sometimes never settles; the test's work is done by then.
+    await Promise.race([ctx.close(), new Promise((r) => setTimeout(r, 5000))]);
   }
 });

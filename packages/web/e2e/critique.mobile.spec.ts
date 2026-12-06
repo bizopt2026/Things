@@ -49,3 +49,18 @@ test('week on the phone shows three whole days at a time, starting at today', as
   expect(r.x).toBeGreaterThan(30);
   expect(r.x + r.width).toBeLessThanOrEqual(vw + 1);
 });
+
+test('in selection mode only picked rows show a check, and completion boxes step aside', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await page.evaluate(`(async () => { const { store, actions: a } = window.__todo; a.createTodo(store, { title: '하나' }); a.createTodo(store, { title: '둘' }); })()`);
+  const cdp = await page.context().newCDPSession(page);
+  const b = (await page.locator('li[data-todo-id]').filter({ hasText: '하나' }).boundingBox())!;
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  await send('touchStart', b.x + 40, b.y + b.height / 2);
+  for (let i = 1; i <= 8; i++) await send('touchMove', b.x + 40 + 15 * i, b.y + b.height / 2);
+  await send('touchEnd');
+  await expect(page.getByRole('toolbar', { name: '선택 동작' })).toBeVisible();
+  const visibleChecks = await page.locator('li[data-todo-id] .sel-dot .icon').evaluateAll((els) => els.filter((e) => getComputedStyle(e).visibility !== 'hidden').length);
+  expect(visibleChecks).toBe(1);
+  await expect(page.locator('li[data-todo-id] [role="checkbox"]')).toHaveCount(0);
+});

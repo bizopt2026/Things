@@ -15,7 +15,7 @@ interface UiState {
   openCard: string | null; setOpenCard(id: string | null, panel?: CardPanel): void; cardPanel: CardPanel;
   editingTitle: string | null; setEditingTitle(id: string | null): void;
   lingering: Set<string>; toggleComplete(id: string): void;
-  toast: { text: string; key: number } | null; showToast(text: string): void; hideToast(): void;
+  toast: { text: string; key: number; undo: object | null } | null; showToast(text: string): void; hideToast(): void;
 }
 const Ctx = createContext<UiState | null>(null);
 export const useUi = () => { const c = useContext(Ctx); if (!c) throw new Error('UiProvider missing'); return c; };
@@ -37,10 +37,12 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const showToast = useCallback((text: string) => {
-    setToast({ text, key: Date.now() });
+    // Undo is offered only when this toast reports an action recorded a moment ago.
+    const top = store.undoTop;
+    setToast({ text, key: Date.now(), undo: top && Date.now() - store.undoPushedAt < 600 ? top : null });
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 4000);
-  }, []);
+  }, [store]);
   const hideToast = useCallback(() => setToast(null), []);
 
   /** Check → linger LINGER_MS (click again to cancel) → commit completion and offer undo. */

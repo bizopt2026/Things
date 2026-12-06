@@ -25,3 +25,4 @@ li.lifted .row { box-shadow: var(--shadow-card); border-radius: 8px; background:
 .row .sel-dot { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--text-3); flex: none; display: grid; place-items: center; }
 .row.selected .sel-dot { background: var(--accent); border-color: var(--accent); color: #fff; }
 .row .sel-dot .icon { width: 11px; height: 11px; }
+.row:not(.selected) .sel-dot .icon { visibility: hidden; }

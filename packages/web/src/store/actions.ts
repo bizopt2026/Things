@@ -98,6 +98,15 @@ export function createProject(s: Store, init: Partial<Project> & { title: string
   s.commit([put('projects', id, { ...p })], '프로젝트 추가');
   return id;
 }
+/** Only for a project that holds nothing (an untitled one left right after 새 프로젝트). */
+export const deleteProject = (s: Store, id: string) => s.commit([{ kind: 'del', collection: 'projects', id }], '프로젝트 삭제');
+
+/** New to-dos never given a title, notes or checklist (left open when the app closed): removed on start. */
+export function purgeBlankTodos(s: Store, keep?: string | null) {
+  const blank = s.replica.state.todos.filter((t) => t.id !== keep && t.status === 'open' && !t.trashedAt && !t.title.trim() && !t.notes.trim() && !t.checklist.length && !t.links.length);
+  if (blank.length) s.commit(blank.map((t) => ({ kind: 'del' as const, collection: 'todos' as const, id: t.id })), '빈 할 일 정리');
+}
+
 export const updateProject = (s: Store, id: string, patch: Partial<Project>) => {
   const f: Record<string, unknown> = {}; for (const [k, v] of Object.entries(patch)) f[k] = v ?? null;
   s.commit([put('projects', id, f)], '프로젝트 변경');

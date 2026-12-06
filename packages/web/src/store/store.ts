@@ -79,6 +79,9 @@ export class Store {
   get seq() { return this.saved.seq; }
   get deviceId() { return this.saved.deviceId; }
   get canUndo() { return this.undoStack.length > 0; }
+  /** The entry Ctrl+Z would undo now, and when it was recorded (a toast offers undo only for the action that just ran). */
+  get undoTop(): object | undefined { return this.undoStack[this.undoStack.length - 1]; }
+  undoPushedAt = 0;
 
   subscribe(fn: () => void) { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
   private emit() { for (const fn of this.listeners) fn(); }
@@ -113,6 +116,7 @@ export class Store {
       r = applyOp(r, { ...d, hlc: 'zzzzzzzzzzzzzzz' } as Op);
     }
     this.undoStack = [...this.undoStack.slice(-UNDO_LIMIT + 1), { label, forward, inverse, redoable: !inverse.some((x) => x.kind === 'del') }];
+    this.undoPushedAt = Date.now();
     this.redoStack = [];
     this.apply(drafts);
   }

@@ -1,8 +1,8 @@
 import { NAV } from './nav';
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { buildToday, deadlineState, effectiveWhen, logbook, trash, type Todo, type When } from '@todo/core';
 import { useReplica, useStoreInstance } from '../store/useStore';
-import { createHeading, createTodo, emptyTrash, restoreTodo, updateProject } from '../store/actions';
+import { createHeading, createTodo, deleteProject, emptyTrash, restoreTodo, updateProject } from '../store/actions';
 import { SectionedList } from './list/ListView';
 import { anytimeTodos, byOrder, contextLabel, inboxTodos, projectProgress, somedayTodos } from './lists';
 import { longDate, todayStr, useCtx } from './time';
@@ -131,6 +131,15 @@ export function ProjectPage({ id }: { id: string }) {
   const store = useStoreInstance();
   const s = useReplica().state;
   const p = s.projects.find((x) => x.id === id);
+  // Leaving a project that was never named and holds nothing discards it.
+  useEffect(() => () => {
+    setTimeout(() => {
+      if (location.pathname === `/project/${id}`) return; // still here (a remount, not a departure)
+      const st = store.replica.state; const cur = st.projects.find((x) => x.id === id);
+      const used = st.todos.some((t) => t.location.kind === 'project' && t.location.projectId === id) || st.headings.some((h) => h.projectId === id);
+      if (cur && !cur.title.trim() && !cur.notes.trim() && !used) deleteProject(store, id);
+    });
+  }, [id, store]);
   if (!p) return <div className="page"><PageHead title="프로젝트를 찾을 수 없습니다" /></div>;
   const mine = s.todos.filter((t) => t.location.kind === 'project' && t.location.projectId === id && t.status === 'open' && !t.trashedAt).sort(byOrder);
   const headings = s.headings.filter((h) => h.projectId === id && !h.archived).sort(byOrder);
@@ -138,7 +147,7 @@ export function ProjectPage({ id }: { id: string }) {
   return (
     <div className="page">
       <PageHead icon={<span style={{ color: 'var(--accent)' }}><PieIcon value={projectProgress(s, id)} /></span>}
-        title={<input className="row-input" aria-label="프로젝트 이름" defaultValue={p.title} style={{ fontSize: 'inherit', fontWeight: 'inherit' }}
+        title={<input key={id} className="row-input" aria-label="프로젝트 이름" placeholder="새 프로젝트" autoFocus={!p.title} defaultValue={p.title} style={{ fontSize: 'inherit', fontWeight: 'inherit' }}
           onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== p.title) updateProject(store, id, { title: v }); }}
           onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); e.stopPropagation(); }} />} />
       {p.notes && <p className="page-notes">{p.notes}</p>}

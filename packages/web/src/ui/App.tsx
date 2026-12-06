@@ -1,3 +1,4 @@
+import { purgeBlankTodos } from '../store/actions';
 import { useEffect, useState } from 'react';
 import { useRoute, navigate } from './Router';
 import { Sidebar } from './Sidebar';
@@ -41,6 +42,8 @@ export function App() {
     quick.openQuick({ title: q.get('title') ?? '', notes: q.get('notes') ?? '', url: q.get('url') ?? undefined, when: q.get('when') ?? undefined, closeAfter: q.get('close') === '1' });
   }, [route.path]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (route.path === '/' && isWide) navigate('/today', true); }, [route.path, isWide]);
+  // Blank to-dos left open when the app last closed.
+  useEffect(() => { purgeBlankTodos(store); }, [store]);
   // A failed local save is retried by the store; say so once per failure streak.
   useEffect(() => {
     let failing = false;

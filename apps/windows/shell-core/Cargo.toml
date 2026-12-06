@@ -1,0 +1,7 @@
+[package]
+name = "shell-core"
+version = "0.1.0"
+edition = "2021"
+description = "Pure helpers for the Windows shell (URL building, server address checks), testable on any host."
+
+[dependencies]

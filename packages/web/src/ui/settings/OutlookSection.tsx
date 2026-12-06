@@ -1,0 +1,125 @@
+import { ConfirmSheet } from '../manage';
+import { useEffect, useState } from 'react';
+import type { Conn } from '../../sync/connection';
+import { connectGraph, connectIcs, disconnectOutlook, importOutlookNow, refreshOutlook, saveOutlookSettings, useOutlook, type OutlookStatus } from '../../sync/outlook';
+
+const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
+const LEVEL: Record<1 | 2 | 3, string> = {
+  1: '회사 계정 · 일정 읽기와 바쁨 쓰기',
+  2: '회사 계정 · 일정 읽기만',
+  3: 'ICS 구독 · 일정 읽기만 (몇 시간 늦을 수 있음)',
+};
+const when = (ms: number) => new Date(ms).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+function statusLine(o: OutlookStatus): string {
+  if (o.level === null) return '연결 안 됨';
+  const base = LEVEL[o.level];
+  if (o.status === 'reauth') return `${base} · 다시 연결 필요`;
+  if (o.status === 'error') return `${base} · 가져오기 실패`;
+  return o.lastImport ? `${base} · 마지막 가져오기 ${when(o.lastImport)}` : base;
+}
+
+/** Company calendar: how it is connected, and the work hours that decide what is mirrored as busy. */
+export function OutlookSection({ conn }: { conn: Conn }) {
+  const o = useOutlook();
+  const [ics, setIcs] = useState('');
+  const [err, setErr] = useState('');
+  const [icsErr, setIcsErr] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5]);
+  const [start, setStart] = useState('09:00');
+  const [end, setEnd] = useState('18:00');
+  const [subject, setSubject] = useState('바쁨');
+  const loaded = o?.settings;
+  useEffect(() => {
+    if (!loaded) return;
+    setDays(loaded.workHours.days); setStart(loaded.workHours.start); setEnd(loaded.workHours.end); setSubject(loaded.busySubject);
+  }, [loaded?.workHours.days.join(), loaded?.workHours.start, loaded?.workHours.end, loaded?.busySubject]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const run = async (fn: () => Promise<unknown>) => {
+    setErr(''); setBusy(true);
+    try { await fn(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  // Open the sign-in window inside the click (Safari blocks popups opened after an await), then point it at Microsoft.
+  const graph = (access: 'write' | 'read') => {
+    const w = window.open('', 'outlook-connect', 'width=520,height=680');
+    void run(async () => {
+      try {
+        const url = await connectGraph(conn, access);
+        if (w) w.location.href = url; else window.location.href = url;
+      } catch (e) { w?.close(); throw e; }
+      // When the sign-in window closes, show the new connection level.
+      const timer = setInterval(() => { if (!w || w.closed) { clearInterval(timer); void refreshOutlook(conn).catch(() => {}); } }, 700);
+    });
+  };
+  // Coming back to this tab (e.g. after signing in elsewhere) also refreshes the status.
+  useEffect(() => {
+    const on = () => { if (document.visibilityState === 'visible') void refreshOutlook(conn).catch(() => {}); };
+    window.addEventListener('focus', on); document.addEventListener('visibilitychange', on);
+    return () => { window.removeEventListener('focus', on); document.removeEventListener('visibilitychange', on); };
+  }, [conn]);
+
+  if (!o) return <section className="set-card" aria-label="Outlook"><h2>Outlook</h2><p className="set-sub">불러오는 중…</p></section>;
+  const connected = o.level !== null;
+  return (
+    <section className="set-card" aria-label="Outlook">
+      <h2>Outlook</h2>
+      <p className="set-status" role="status" aria-label="Outlook 상태">{statusLine(o)}</p>
+      {connected && !o.canWrite && (
+        <p className="set-note">이 단계에서는 Outlook에 바쁨을 쓰지 않습니다. 업무 시간의 개인 일정은 직접 막아 두세요.</p>
+      )}
+      {o.lastError && o.status !== 'ok' && <p className="set-error" role="alert">{o.lastError}</p>}
+
+      <div className="set-actions">
+        <button className="set-btn" disabled={busy || !o.graphConfigured} onClick={() => graph('write')}>회사 계정 연결(읽기·쓰기)</button>
+        <button className="set-btn" disabled={busy || !o.graphConfigured} onClick={() => graph('read')}>읽기만 연결</button>
+        {!o.graphConfigured && <p className="set-sub">이 서버에는 회사 계정 연결이 설정되어 있지 않습니다. 아래 ICS 주소로 연결하세요. (설정 방법: 배포 안내의 “Azure 앱 등록”)</p>}
+      </div>
+      <form className="set-inline" onSubmit={(e) => {
+        e.preventDefault(); setIcsErr(''); setBusy(true);
+        void connectIcs(conn, ics.trim()).then(() => setIcs(''), (x: Error) => setIcsErr(x.message || 'ICS 주소로 연결하지 못했습니다.')).finally(() => setBusy(false));
+      }}>
+        <label>ICS 주소<input value={ics} onChange={(e) => { setIcs(e.target.value); setIcsErr(''); }} inputMode="url" placeholder="https://outlook.office365.com/…/calendar.ics"
+          aria-invalid={!!icsErr} aria-describedby={icsErr ? 'ics-err' : undefined} /></label>
+        {icsErr && <p className="set-error" id="ics-err" role="alert">{icsErr}</p>}
+        <button className="set-btn" type="submit" disabled={busy || !ics.trim()}>ICS 주소로 연결</button>
+      </form>
+
+      <form className="set-hours" onSubmit={(e) => { e.preventDefault(); setSaved(false); void run(async () => { await saveOutlookSettings(conn, { workHours: { days, start, end }, busySubject: subject }); setSaved(true); }); }}>
+        <fieldset>
+          <legend>업무 시간</legend>
+          <div className="day-toggles">
+            {DAYS.map((d, i) => (
+              <label key={d} className="day-toggle">
+                <input type="checkbox" aria-label={d} checked={days.includes(i + 1)}
+                  onChange={(e) => setDays((xs) => (e.target.checked ? [...xs, i + 1].sort() : xs.filter((x) => x !== i + 1)))} />
+                <span aria-hidden>{d}</span>
+              </label>
+            ))}
+          </div>
+          <div className="set-row">
+            <label>시작<input type="time" value={start} onChange={(e) => setStart(e.target.value)} step={900} /></label>
+            <label>끝<input type="time" value={end} onChange={(e) => setEnd(e.target.value)} step={900} /></label>
+          </div>
+        </fieldset>
+        <label>바쁨 문구<input value={subject} maxLength={40} onChange={(e) => setSubject(e.target.value)} /></label>
+        <p className="set-sub">Outlook에는 이 문구만 씁니다. 개인 일정의 제목·장소·메모는 보내지 않습니다.</p>
+        <button className="set-btn" type="submit" disabled={busy || !days.length || start >= end}>업무 시간 저장</button>
+        {saved && <span className="set-sub" role="status">저장했습니다</span>}
+      </form>
+
+      {err && <p className="set-error" role="alert">{err}</p>}
+      {connected && (
+        <div className="set-actions">
+          <button className="set-btn" disabled={busy} onClick={() => void run(() => importOutlookNow(conn))}>지금 가져오기</button>
+          <button className="set-btn quiet" disabled={busy} onClick={() => setAsking(true)}>Outlook 연결 끊기</button>
+          {asking && <ConfirmSheet label="Outlook 연결 끊기" action="연결 끊기" onClose={() => setAsking(false)} onConfirm={() => void run(() => disconnectOutlook(conn))}>
+            가져온 회사 일정이 앱에서 사라집니다. 다시 연결하면 다시 가져옵니다.
+          </ConfirmSheet>}
+        </div>
+      )}
+    </section>
+  );
+}

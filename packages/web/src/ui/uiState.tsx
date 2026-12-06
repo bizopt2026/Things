@@ -1,0 +1,68 @@
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { completeTodo } from '../store/actions';
+import { useStoreInstance } from '../store/useStore';
+
+export const LINGER_MS = 1200;
+export type CardPanel = 'when' | 'deadline' | 'tags' | 'repeat' | null;
+interface UiState {
+  selected: string | null; select(id: string | null): void;
+  /** Extra rows in a Shift/Ctrl range selection (the focus row is `selected`). */
+  multi: Set<string>; setMulti(ids: Set<string>): void;
+  /** Touch multi-select mode (entered by swiping right on a row). */
+  selecting: boolean; setSelecting(on: boolean): void;
+  /** Rows the When sheet is open for (swipe left, or the selection bar). */
+  whenSheet: string[] | null; setWhenSheet(ids: string[] | null): void;
+  openCard: string | null; setOpenCard(id: string | null, panel?: CardPanel): void; cardPanel: CardPanel;
+  editingTitle: string | null; setEditingTitle(id: string | null): void;
+  lingering: Set<string>; toggleComplete(id: string): void;
+  toast: { text: string; key: number; undo: object | null } | null; showToast(text: string): void; hideToast(): void;
+}
+const Ctx = createContext<UiState | null>(null);
+export const useUi = () => { const c = useContext(Ctx); if (!c) throw new Error('UiProvider missing'); return c; };
+
+export function UiProvider({ children }: { children: ReactNode }) {
+  const store = useStoreInstance();
+  const [selected, setSelected] = useState<string | null>(null);
+  const [multi, setMulti] = useState<Set<string>>(new Set());
+  const [selecting, setSelecting] = useState(false);
+  const [whenSheet, setWhenSheet] = useState<string[] | null>(null);
+  const select = useCallback((id: string | null) => { setSelected(id); setMulti(new Set()); }, []);
+  const [openCard, setOpenCardRaw] = useState<string | null>(null);
+  const [cardPanel, setCardPanel] = useState<CardPanel>(null);
+  const setOpenCard = useCallback((id: string | null, panel: CardPanel = null) => { setOpenCardRaw(id); setCardPanel(panel); }, []);
+  const [editingTitle, setEditingTitle] = useState<string | null>(null);
+  const [lingering, setLingering] = useState<Set<string>>(new Set());
+  const [toast, setToast] = useState<UiState['toast']>(null);
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const showToast = useCallback((text: string) => {
+    // Undo is offered only when this toast reports an action recorded a moment ago.
+    const top = store.undoTop;
+    setToast({ text, key: Date.now(), undo: top && Date.now() - store.undoPushedAt < 600 ? top : null });
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 4000);
+  }, [store]);
+  const hideToast = useCallback(() => setToast(null), []);
+
+  /** Check → linger LINGER_MS (click again to cancel) → commit completion and offer undo. */
+  const toggleComplete = useCallback((id: string) => {
+    const t = timers.current.get(id);
+    if (t) {
+      clearTimeout(t); timers.current.delete(id);
+      setLingering((s) => { const n = new Set(s); n.delete(id); return n; });
+      return;
+    }
+    setLingering((s) => new Set(s).add(id));
+    timers.current.set(id, setTimeout(() => {
+      timers.current.delete(id);
+      setLingering((s) => { const n = new Set(s); n.delete(id); return n; });
+      completeTodo(store, id);
+      showToast('완료했습니다');
+    }, LINGER_MS));
+  }, [store, showToast]);
+
+  const value = useMemo(() => ({ selected, select, multi, setMulti, selecting, setSelecting, whenSheet, setWhenSheet, openCard, setOpenCard, cardPanel, editingTitle, setEditingTitle, lingering, toggleComplete, toast, showToast, hideToast }),
+    [selected, select, multi, selecting, whenSheet, openCard, setOpenCard, cardPanel, editingTitle, lingering, toggleComplete, toast, showToast, hideToast]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}

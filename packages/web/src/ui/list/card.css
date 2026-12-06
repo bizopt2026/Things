@@ -1,0 +1,28 @@
+.card { position: relative; background: var(--bg-card); border-radius: 10px; box-shadow: var(--shadow-card); margin: 10px -12px 14px; padding: 10px 12px 8px; }
+@media (prefers-color-scheme: dark) { .card { border: 1px solid var(--line); } }
+.card-head { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.card-title { flex: 1; border: 0; outline: 0; background: transparent; font-weight: 500; padding: 2px 0; }
+.card-body { padding: 4px 0 2px 26px; }
+.notes-view, .notes-edit { display: block; width: 100%; min-height: 22px; color: var(--text-2); font-size: 14px; border: 0; outline: 0; background: transparent;
+  resize: none; padding: 2px 0; overflow: hidden; cursor: text; }
+.notes-view:empty::before { content: '메모'; color: var(--text-3); }
+.notes-view p { margin: 0 0 6px; } .notes-view a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; }
+.notes-view ul, .notes-view ol { margin: 0 0 6px; padding-left: 20px; } .notes-view code { background: var(--bg-hover); border-radius: 4px; padding: 0 4px; }
+.card-link { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--accent-ink); margin: 2px 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-link .icon { width: 13px; height: 13px; }
+.checklist { list-style: none; margin: 6px 0 2px; padding: 0; border-top: 1px solid var(--line); }
+.checklist li { display: flex; align-items: center; gap: 8px; min-height: 28px; border-bottom: 1px solid var(--line); }
+.checklist li input { flex: 1; border: 0; outline: 0; background: transparent; font-size: 14px; }
+.checklist li.done input { color: var(--text-3); text-decoration: line-through; }
+.check.small { width: 13px; height: 13px; border-radius: 50%; } .check.small svg { width: 9px; height: 9px; }
+.card-foot { display: flex; align-items: flex-end; gap: 8px; padding: 8px 0 0 26px; }
+.chips { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 6px; font-size: 13px; color: var(--text-2); background: var(--bg-hover); }
+.chip .icon { width: 13px; height: 13px; }
+.chip.deadline.soon, .chip.deadline.overdue { color: var(--due); }
+.tools { display: flex; gap: 2px; }
+.tools button { width: 28px; height: 28px; border-radius: 6px; color: var(--text-3); display: grid; place-items: center; }
+.tools button:hover { background: var(--bg-hover); color: var(--text); }
+.tools .icon { width: 16px; height: 16px; }
+.card-pop { position: absolute; right: 8px; top: calc(100% - 4px); z-index: 30; }
+@media (min-width: 900px) { .card-pop .popover { position: static; } }

@@ -52,7 +52,10 @@ const runAlerts = async () => {
 };
 void runAlerts();
 let minute = 0;
-const runOutlook = () => outlookSync.importNow().catch((e) => console.error('outlook', e));
+const runOutlook = async () => { try { await outlookSync.importNow(); await outlookSync.reconcileNow(); } catch (e) { console.error('outlook', e); } };
+// Personal events and blocks change on devices: mirror them to Outlook 30s after the last change.
+let busyTimer: ReturnType<typeof setTimeout> | undefined;
+hub.subscribe(() => { clearTimeout(busyTimer); busyTimer = setTimeout(() => void outlookSync.reconcileNow().catch((e) => console.error('outlook busy', e)), 30_000); });
 void runOutlook();
 setInterval(() => { if (++minute % 15 === 0) void runOutlook(); }, 60_000);
 setTimeout(() => { void runAlerts(); setInterval(runAlerts, 60_000); }, 60_000 - (Date.now() % 60_000));

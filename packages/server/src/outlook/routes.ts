@@ -9,6 +9,7 @@ import { openToken, sealToken } from './crypto';
 import { authorizeUrl, exchangeCode, graphClient, GraphAuthError, levelOf, pkce, refreshTokens, type Access, type GraphClient, type OAuthConfig, type Tokens } from './graph';
 import { parseIcs } from './ics';
 import { fromGraph, importExternal } from './importer';
+import { reconcileBusy, wantedBusy } from './busy';
 
 export interface OutlookDeps { db: Db; hub: Hub; adminSecret: string; cfg?: OAuthConfig; fetchImpl: typeof fetch; now: () => number; zone: string }
 export interface OutlookConn { level: 1 | 2 | 3; sealed?: string; icsUrl?: string; status: 'ok' | 'reauth' | 'error'; lastImport?: number; lastError?: string }
@@ -69,6 +70,21 @@ export function createOutlookSync(d: OutlookDeps) {
         const c = loadConn(d.db);
         if (c && c.status !== 'reauth') saveConn(d.db, { ...c, status: e instanceof GraphAuthError ? 'reauth' : 'error', lastError: String((e as Error).message) });
         return 0;
+      }
+    },
+    /** Mirror busy time to Outlook (level 1 only); null when writing is not possible. */
+    async reconcileNow(): Promise<{ created: number; updated: number; deleted: number } | null> {
+      const conn = loadConn(d.db);
+      if (conn?.level !== 1 || conn.status !== 'ok') return null;
+      const g = connectedGraph(d); if (!g) return null;
+      const { workHours, busySubject } = loadSettings(d.db);
+      const today = Temporal.Instant.fromEpochMilliseconds(d.now()).toZonedDateTimeISO(d.zone).toPlainDate();
+      try {
+        return await reconcileBusy(d.db, g, wantedBusy(d.hub.replica().state, { ...workHours, zone: d.zone }, today.toString(), today.add({ days: IMPORT_AHEAD_DAYS }).toString()), busySubject);
+      } catch (e) {
+        const c = loadConn(d.db);
+        if (c && c.status !== 'reauth') saveConn(d.db, { ...c, status: e instanceof GraphAuthError ? 'reauth' : 'error', lastError: String((e as Error).message) });
+        return null;
       }
     },
   };

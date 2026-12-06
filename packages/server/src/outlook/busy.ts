@@ -1,0 +1,62 @@
+import { Temporal } from '@js-temporal/polyfill';
+import { expandEventOccurrences, overlapsDay, shouldMarkBusy, toZoned, type CalendarEvent, type State, type WorkHours, type ZonedStr } from '@todo/core';
+import type { Db } from '../db';
+import { GraphNotFound, type GraphClient } from './graph';
+
+export interface Wanted { key: string; start: ZonedStr; end: ZonedStr }
+interface Row { source_key: string; graph_id: string; start: string; end: string; user_deleted: number }
+
+/** Busy placeholders Outlook should hold for [from, to] (dates): work-hours personal events (per occurrence) and time blocks. */
+export function wantedBusy(state: State, wh: WorkHours, from: string, to: string): Wanted[] {
+  const out: Wanted[] = [];
+  for (const ev of state.events)
+    for (const o of expandEventOccurrences(ev, from, to, wh.zone))
+      if (shouldMarkBusy({ ...ev, start: o.start, end: o.end }, wh)) out.push({ key: `event:${ev.id}:${o.start}`, start: o.start, end: o.end });
+  const inWindow = (s: ZonedStr, e: ZonedStr) => {
+    for (let d = Temporal.PlainDate.from(from); Temporal.PlainDate.compare(d, Temporal.PlainDate.from(to)) <= 0; d = d.add({ days: 1 }))
+      if (overlapsDay(s, e, d.toString(), wh.zone)) return true;
+    return false;
+  };
+  for (const b of state.blocks) {
+    const t = state.todos.find((x) => x.id === b.todoId);
+    if (!t || t.trashedAt || t.status === 'canceled' || !inWindow(b.start, b.end)) continue;
+    const asEvent: CalendarEvent = { id: b.id, title: '', start: b.start, end: b.end, allDay: false, notes: '', alertMinutes: null, outlookBusy: 'auto' };
+    if (shouldMarkBusy(asEvent, wh)) out.push({ key: `block:${b.id}`, start: b.start, end: b.end });
+  }
+  return out;
+}
+
+const utc = (z: ZonedStr) => toZoned(z).withTimeZone('UTC').toPlainDateTime().toString({ smallestUnit: 'second' });
+
+/**
+ * Make Outlook match `wanted`: create missing busy events, move changed ones, delete ones no longer wanted.
+ * An event the user deleted in Outlook (404) is remembered and never recreated.
+ */
+export async function reconcileBusy(db: Db, graph: GraphClient, wanted: Wanted[], subject: string) {
+  const rows = new Map((db.raw.prepare('select * from outlook_busy').all() as Row[]).map((r) => [r.source_key, r]));
+  const res = { created: 0, updated: 0, deleted: 0 };
+  const forgetDeleted = db.raw.prepare('update outlook_busy set user_deleted = 1 where source_key = ?');
+  for (const w of wanted) {
+    const body = { subject, start: utc(w.start), end: utc(w.end) };
+    const row = rows.get(w.key); rows.delete(w.key);
+    if (row?.user_deleted) continue;
+    if (!row) {
+      const { id } = await graph.createEvent(body);
+      db.raw.prepare('insert into outlook_busy (source_key, graph_id, start, end, user_deleted) values (?, ?, ?, ?, 0)').run(w.key, id, w.start, w.end);
+      res.created++;
+    } else if (row.start !== w.start || row.end !== w.end) {
+      try {
+        await graph.updateEvent(row.graph_id, body);
+        db.raw.prepare('update outlook_busy set start = ?, end = ? where source_key = ?').run(w.start, w.end, w.key);
+        res.updated++;
+      } catch (e) { if (e instanceof GraphNotFound) forgetDeleted.run(w.key); else throw e; }
+    }
+  }
+  for (const row of rows.values()) { // no longer wanted
+    if (!row.user_deleted) {
+      try { await graph.deleteEvent(row.graph_id); res.deleted++; } catch (e) { if (!(e instanceof GraphNotFound)) throw e; }
+    }
+    db.raw.prepare('delete from outlook_busy where source_key = ?').run(row.source_key);
+  }
+  return res;
+}

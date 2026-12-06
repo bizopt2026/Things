@@ -11,7 +11,7 @@
 .side-area .icon { color: var(--text-2); }
 .side-group.area .side-item:not(.side-area) { padding-left: 24px; }
 .side-footer { margin-top: auto; display: flex; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
-.side-footer button { height: 30px; padding: 0 10px; border-radius: 6px; color: var(--text-2); font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
+.side-footer button { white-space: nowrap; height: 30px; padding: 0 10px; border-radius: 6px; color: var(--text-2); font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
 .side-footer button:hover { background: var(--bg-hover); color: var(--text); }
 .icon { width: 18px; height: 18px; flex: none; }
 .main { flex: 1; overflow-y: auto; position: relative; }
@@ -80,3 +80,9 @@
 .heading-title:hover .icon-btn, .heading-title:focus-within .icon-btn { opacity: 1; }
 @media (pointer: coarse) { .heading-title .icon-btn { opacity: 1; width: 44px; height: 44px; } }
 .section-count { margin-left: 8px; font-weight: 400; color: var(--text-3); font-variant-numeric: tabular-nums; }
+/* Polish */
+/* Beats the phone rule that keeps fields at 16px (no zoom on focus): a title is already larger. */
+.page-head h1 input.name-input:not([type=checkbox]):not([type=radio]):not([type=range]) { font-size: var(--fs-title) !important; font-weight: 700; }
+.section-title .name-input { font-size: inherit; }
+.area-projects { margin: 0 0 12px; }
+.area-projects .side-item { font-size: var(--fs); height: var(--row-h); padding: 0 6px; margin-left: -6px; }

@@ -46,3 +46,4 @@
 }
 .week-nav button { display: inline-grid; place-items: center; }
 .week-nav .icon { width: 14px; height: 14px; }
+.page-head .week-nav .icon { width: 16px; height: 16px; }

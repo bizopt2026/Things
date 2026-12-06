@@ -63,7 +63,8 @@ export function TodayPage({ timeline }: { timeline?: ReactNode }) {
       {empty ? <Empty icon={<StarIcon />} text="오늘 할 일이 없습니다. 차분한 하루예요." /> : (
         <SectionedList sections={[
           { key: 'overdue', title: '기한 지남', className: 'overdue', todos: overdue, rowOptions: opts },
-          { key: 'today', todos: v.todos.filter((t) => !late(t)), rowOptions: opts },
+          // Under 기한 지남, the rest needs its own heading or it reads as overdue too.
+          { key: 'today', ...(overdue.length ? { title: '오늘 할 일' } : {}), todos: v.todos.filter((t) => !late(t)), rowOptions: opts },
           { key: 'evening', title: <><MoonIcon style={{ color: 'var(--evening)' }} />오늘 저녁</>, className: 'evening', todos: v.evening.filter((t) => !late(t)), rowOptions: opts },
         ]} />
       )}
@@ -178,7 +179,7 @@ export function ProjectPage({ id }: { id: string }) {
   const inHeading = (hid?: string) => mine.filter((t) => t.location.kind === 'project' && t.location.headingId === hid);
   return (
     <div className="page">
-      <PageHead icon={<span style={{ color: 'var(--accent)' }}><PieIcon value={projectProgress(s, id)} /></span>}
+      <PageHead icon={<span style={{ color: 'var(--accent-ink)' }}><PieIcon value={projectProgress(s, id)} /></span>}
         title={<NameInput label="프로젝트 이름" placeholder="새 프로젝트" value={p.title} autoFocus={!p.title} onSave={(v) => { if (v) updateProject(store, id, { title: v }); }} />}>
         <PageMenu label="프로젝트 메뉴" items={[
           { label: '프로젝트 삭제', danger: true, run: () => { trashProject(store, id); navigate('/'); ui.showToast('프로젝트를 지웠습니다'); } },
@@ -221,7 +222,7 @@ export function AreaPage({ id }: { id: string }) {
           { label: '영역 삭제', danger: true, run: () => { trashArea(store, id); navigate('/'); ui.showToast('영역을 지웠습니다. 프로젝트와 할 일은 남아 있습니다'); } },
         ]} />
       </PageHead>
-      {projects.length > 0 && <nav className="side-group" aria-label="프로젝트">{projects.map((p) => (
+      {projects.length > 0 && <nav className="side-group area-projects" aria-label="프로젝트">{projects.map((p) => (
         <Link key={p.id} to={`/project/${p.id}`} className="side-item"><PieIcon value={projectProgress(s, p.id)} /><span>{p.title}</span></Link>))}</nav>}
       <SectionedList sections={[{ key: 'todos', todos, rowOptions: (t) => ({ showStar: t.when.kind === 'date' && t.when.date <= today }) }]} />
     </div>

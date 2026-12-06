@@ -49,8 +49,8 @@ export function NewListButtons() {
   const store = useStoreInstance();
   return (
     <>
-      <button onClick={() => { const id = createProject(store, { title: '' }); navigate(`/project/${id}`); }}><PlusIcon />새 프로젝트</button>
-      <button onClick={() => navigate(`/area/${createArea(store, '')}`)}>영역</button>
+      <button onClick={() => { const id = createProject(store, { title: '' }); navigate(`/project/${id}`); }} aria-label="새 프로젝트" title="새 프로젝트"><PlusIcon />프로젝트</button>
+      <button onClick={() => navigate(`/area/${createArea(store, '')}`)} aria-label="새 영역" title="새 영역"><PlusIcon />영역</button>
     </>
   );
 }

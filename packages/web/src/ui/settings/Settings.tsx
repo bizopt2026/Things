@@ -24,8 +24,8 @@ export function SettingsPage() {
     <div className="page settings">
       <PageHead icon={<GearIcon style={{ color: 'var(--text-2)' }} />} title="설정" />
       <SyncSection conn={conn} setConn={setConn} />
-      {conn ? <NotifySection conn={conn} /> : <NeedsSync title="알림" what="마감·일정 알림을 받으려면" />}
-      {conn ? <OutlookSection conn={conn} /> : <NeedsSync title="Outlook" what="회사 일정을 가져오고 바쁨을 표시하려면" />}
+      {conn ? <NotifySection conn={conn} /> : <NeedsSync title="알림" what="마감·일정 알림은 서버가 보냅니다. 받으려면" />}
+      {conn ? <OutlookSection conn={conn} /> : <NeedsSync title="Outlook" what="회사 일정은 서버가 가져옵니다. 가져오고 바쁨을 표시하려면" />}
       {isIos() && !isStandalone() && (
         <section className="set-card hint" aria-label="홈 화면에 추가">
           <h2>iPhone에 설치하기</h2>
@@ -143,7 +143,7 @@ function NeedsSync({ title, what }: { title: string; what: string }) {
   return (
     <section className="set-card is-off" aria-label={title}>
       <h2>{title}</h2>
-      <p className="set-sub">{what} 위의 동기화를 먼저 연결하세요. 알림과 회사 일정은 서버를 거쳐 옵니다.</p>
+      <p className="set-sub">{what} 위의 동기화를 먼저 연결하세요.</p>
     </section>
   );
 }

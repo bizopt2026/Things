@@ -2,7 +2,7 @@ import { navigate } from '../Router';
 import { NAV } from '../nav';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Temporal } from '@js-temporal/polyfill';
-import { buildUpcoming, itemStart, toZoned, type TimelineItem, type UpcomingDay } from '@todo/core';
+import { buildUpcoming, deadlineDate, itemStart, toZoned, type TimelineItem, type UpcomingDay } from '@todo/core';
 import { useReplica } from '../../store/useStore';
 import { PageHead } from '../pages';
 import { TodoList } from '../list/ListView';
@@ -80,7 +80,8 @@ function Day({ d, today, opts }: { d: UpcomingDay; today: string; opts: (t: Upco
     <section className={`up-day${empty ? ' is-empty' : ''}`} data-date={d.date} aria-label={`${h.label} ${h.sub}`.trim()}>
       <h2 className="up-head"><span className="up-num">{h.num}</span><span className="up-label">{h.label}</span>{h.sub && <span className="up-sub">{h.sub}</span>}</h2>
       {(allDay.length > 0 || timed.length > 0) && <ul className="up-items">{allDay.map(item)}{timed.map(item)}</ul>}
-      {d.todos.length > 0 && <TodoList todos={d.todos} rowOptions={opts} />}
+      {/* A deadline on this same day says 이날 rather than repeating the day. */}
+      {d.todos.length > 0 && <TodoList todos={d.todos} rowOptions={(t) => ({ ...opts(t), ...(t.deadline && deadlineDate(t.deadline, ctx.zone) === d.date ? { deadlineText: '이날' } : {}) })} />}
       {d.deadlines.length > 0 && <TodoList todos={d.deadlines} rowOptions={(t) => ({ ...opts(t), deadlineText: '이날' })} />}
       {d.repeats.length > 0 && (
         <ul className="up-items">

@@ -1,0 +1,27 @@
+.ws-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ws-opt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 72px; border-radius: 10px; background: var(--bg-hover); font-size: 14px; }
+.ws-opt .icon { width: 20px; height: 20px; }
+.ws-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.ws-row input { flex: 1; font: inherit; font-size: 16px; min-height: 40px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; background: var(--bg); color: var(--text); }
+.ws-apply { height: 40px; padding: 0 14px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 15px; }
+.ws-link { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 6px; color: var(--accent); font-size: 15px; }
+.ws-link .icon { width: 16px; height: 16px; }
+.ws-link.muted { color: var(--text-2); }
+.sel-bar { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 45; display: flex; align-items: center; gap: 2px;
+  background: var(--bg-card); border-radius: 14px; box-shadow: var(--shadow-card); padding: 6px; }
+@media (prefers-color-scheme: dark) { .sel-bar { border: 1px solid var(--line); } }
+.sel-count { flex: 1; padding: 0 8px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.sel-bar button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 48px; height: 46px; justify-content: center; font-size: 11px; color: var(--accent); border-radius: 8px; }
+.sel-bar button:disabled { color: var(--text-3); }
+.sel-bar button .icon { width: 19px; height: 19px; }
+.sel-bar .sel-cancel { color: var(--text-2); font-size: 14px; }
+li.swipe-right, li.swipe-left { position: relative; }
+li.swipe-right::before, li.swipe-left::before { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 18px; font-size: 13px; font-weight: 600; color: #fff; }
+li.swipe-right::before { content: '선택'; background: var(--accent); }
+li.swipe-left::before { content: '언제'; justify-content: flex-end; background: var(--star); color: #3a2c00; }
+li.swipe-right .row, li.swipe-left .row { position: relative; background: var(--bg); }
+li.lifted .row { box-shadow: var(--shadow-card); border-radius: 8px; background: var(--bg-card); position: relative; z-index: 5; }
+.reorder-line { position: fixed; z-index: 39; height: 2px; background: var(--accent); pointer-events: none; border-radius: 1px; }
+.row .sel-dot { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--text-3); flex: none; display: grid; place-items: center; }
+.row.selected .sel-dot { background: var(--accent); border-color: var(--accent); color: #fff; }
+.row .sel-dot .icon { width: 11px; height: 11px; }

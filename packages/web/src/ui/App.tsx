@@ -12,6 +12,9 @@ import { TodayCalendar } from './today/TodayView';
 import { UpcomingPage } from './upcoming/UpcomingView';
 import { useKeyboard } from './keyboard';
 import { TagPage } from './TagPage';
+import { WhenSheet } from './mobile/WhenSheet';
+import { SelectionBar } from './mobile/SelectionBar';
+import './mobile/mobile.css';
 import './app.css';
 
 const wide = () => window.matchMedia('(min-width: 900px)').matches;
@@ -56,7 +59,9 @@ export function App() {
     <div className="app">
       {isWide && <Sidebar />}
       <main className="main" onClick={(e) => { if (e.target === e.currentTarget) { ui.select(null); ui.setOpenCard(null); } }}>{page}</main>
-      {!isWide && <MagicPlus />}
+      {!isWide && !ui.selecting && <MagicPlus />}
+      <SelectionBar />
+      {ui.whenSheet && <WhenSheet ids={ui.whenSheet} onClose={() => ui.setWhenSheet(null)} />}
       <QuickEntry />
       {overlay}
       <Toast />

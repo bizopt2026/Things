@@ -20,6 +20,11 @@ export function useKeyboard(route: Route, createHere: () => string) {
   const [finder, setFinder] = useState<{ kind: 'travel'; initial: string } | { kind: 'move'; ids: string[] } | null>(null);
 
   useEffect(() => {
+    const on = (e: Event) => setFinder({ kind: 'move', ids: (e as CustomEvent<string[]>).detail });
+    window.addEventListener('todo:move', on);
+    return () => window.removeEventListener('todo:move', on);
+  }, []);
+  useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const k = e.key, ctrl = e.ctrlKey || e.metaKey, lower = k.toLowerCase();
       if (e.code === 'KeyN' && (e.altKey || (ctrl && e.shiftKey))) { e.preventDefault(); quick.openQuick(); return; }
@@ -78,7 +83,7 @@ export function useKeyboard(route: Route, createHere: () => string) {
   const travel = useMemo(() => travelItems(s, ctx, go), [s, ctx]); // eslint-disable-line react-hooks/exhaustive-deps
   const move = useMemo(() => finder?.kind === 'move' ? moveItems(s, (loc, label) => {
     finder.ids.forEach((id) => moveTodo(store, id, loc));
-    ui.select(null);
+    ui.select(null); ui.setSelecting(false);
     ui.showToast(`${label}(으)로 옮겼습니다`);
   }) : null, [s, finder, store, ui]);
 

@@ -17,15 +17,15 @@ export function extendSelection(ui: ReturnType<typeof useUi>, id: string, range:
     const i = ids.indexOf(ui.selected), j = ids.indexOf(id);
     for (const x of ids.slice(Math.min(i, j), Math.max(i, j) + 1)) set.add(x);
   } else if (set.has(id)) set.delete(id); else set.add(id);
-  set.delete(id);
-  if (!range && !set.size && ui.selected === id) { ui.select(null); return; }
-  const keep = new Set(set);
-  ui.select(id); ui.setMulti(keep);
+  if (!set.size) { ui.select(null); return; }
+  const focus = set.has(id) ? id : [...set].pop()!;
+  set.delete(focus);
+  ui.select(focus); ui.setMulti(set);
 }
 
-export interface RowOptions { showStar?: boolean; context?: string; trailing?: React.ReactNode }
+export interface RowOptions { showStar?: boolean; context?: string; trailing?: React.ReactNode; style?: React.CSSProperties }
 
-export const TodoRow = forwardRef<HTMLDivElement, { todo: Todo } & RowOptions>(function TodoRow({ todo, showStar, context, trailing }, ref) {
+export const TodoRow = forwardRef<HTMLDivElement, { todo: Todo } & RowOptions>(function TodoRow({ todo, showStar, context, trailing, style }, ref) {
   const store = useStoreInstance();
   const { tags } = useReplica().state;
   const ui = useUi();
@@ -38,6 +38,7 @@ export const TodoRow = forwardRef<HTMLDivElement, { todo: Todo } & RowOptions>(f
   const tagNames = todo.tagIds.map((id) => tags.find((t) => t.id === id)?.title).filter(Boolean) as string[];
   const checklistDone = todo.checklist.filter((c) => c.done).length;
 
+  const lastPointer = useRef<string>('mouse');
   const onCheck = (e: React.MouseEvent | React.KeyboardEvent) => {
     e.stopPropagation();
     if (closed) { reopenTodo(store, todo.id); ui.showToast('다시 열었습니다'); return; }
@@ -49,7 +50,15 @@ export const TodoRow = forwardRef<HTMLDivElement, { todo: Todo } & RowOptions>(f
       draggable={!editing && !closed}
       onDragStart={(e) => { e.dataTransfer.setData(TODO_MIME, todo.id); e.dataTransfer.setData('text/plain', todo.title); e.dataTransfer.effectAllowed = 'move'; setDragTodo(todo.id); }}
       onDragEnd={() => setDragTodo(null)}
-      onClick={(e) => (e.shiftKey || e.metaKey || e.ctrlKey ? extendSelection(ui, todo.id, e.shiftKey) : ui.select(todo.id))} onDoubleClick={() => { ui.select(todo.id); ui.setOpenCard(todo.id); }}>
+      style={style}
+      onPointerDown={(e) => { lastPointer.current = e.pointerType; }}
+      onClick={(e) => {
+        if (ui.selecting) return extendSelection(ui, todo.id, false);
+        if (e.shiftKey || e.metaKey || e.ctrlKey) return extendSelection(ui, todo.id, e.shiftKey);
+        ui.select(todo.id);
+        if (lastPointer.current === 'touch') ui.setOpenCard(todo.id); // tap opens the card, as on iPhone
+      }} onDoubleClick={() => { ui.select(todo.id); ui.setOpenCard(todo.id); }}>
+      {ui.selecting && <span className="sel-dot" aria-hidden><CheckIcon /></span>}
       <button role="checkbox" aria-checked={checked} aria-label={`${todo.title || '새 할 일'} 완료`}
         className={`check${todo.status === 'canceled' ? ' canceled' : ''}`} onClick={onCheck} onDoubleClick={(e) => e.stopPropagation()}>
         <CheckIcon />

@@ -8,6 +8,10 @@ interface UiState {
   selected: string | null; select(id: string | null): void;
   /** Extra rows in a Shift/Ctrl range selection (the focus row is `selected`). */
   multi: Set<string>; setMulti(ids: Set<string>): void;
+  /** Touch multi-select mode (entered by swiping right on a row). */
+  selecting: boolean; setSelecting(on: boolean): void;
+  /** Rows the When sheet is open for (swipe left, or the selection bar). */
+  whenSheet: string[] | null; setWhenSheet(ids: string[] | null): void;
   openCard: string | null; setOpenCard(id: string | null, panel?: CardPanel): void; cardPanel: CardPanel;
   editingTitle: string | null; setEditingTitle(id: string | null): void;
   lingering: Set<string>; toggleComplete(id: string): void;
@@ -20,6 +24,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const store = useStoreInstance();
   const [selected, setSelected] = useState<string | null>(null);
   const [multi, setMulti] = useState<Set<string>>(new Set());
+  const [selecting, setSelecting] = useState(false);
+  const [whenSheet, setWhenSheet] = useState<string[] | null>(null);
   const select = useCallback((id: string | null) => { setSelected(id); setMulti(new Set()); }, []);
   const [openCard, setOpenCardRaw] = useState<string | null>(null);
   const [cardPanel, setCardPanel] = useState<CardPanel>(null);
@@ -54,7 +60,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
     }, LINGER_MS));
   }, [store, showToast]);
 
-  const value = useMemo(() => ({ selected, select, multi, setMulti, openCard, setOpenCard, cardPanel, editingTitle, setEditingTitle, lingering, toggleComplete, toast, showToast, hideToast }),
-    [selected, select, multi, openCard, setOpenCard, cardPanel, editingTitle, lingering, toggleComplete, toast, showToast, hideToast]);
+  const value = useMemo(() => ({ selected, select, multi, setMulti, selecting, setSelecting, whenSheet, setWhenSheet, openCard, setOpenCard, cardPanel, editingTitle, setEditingTitle, lingering, toggleComplete, toast, showToast, hideToast }),
+    [selected, select, multi, selecting, whenSheet, openCard, setOpenCard, cardPanel, editingTitle, lingering, toggleComplete, toast, showToast, hideToast]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

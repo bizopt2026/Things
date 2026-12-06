@@ -1,6 +1,9 @@
 import { Temporal } from '@js-temporal/polyfill';
 import type { DateStr } from '../time';
 
+/** Placeholder the quick-entry parser writes over an already-found time token. */
+export const TIME_MARK = '\u0001';
+
 export interface Span { start: number; end: number }
 export type DateToken =
   | { kind: 'date'; date: DateStr; evening: boolean; span: Span }
@@ -16,8 +19,8 @@ const EN_DAY = '(?:mon(?:day)?|tues?(?:day)?|wed(?:nesday)?|thu(?:rs?)?(?:day)?|
 const KO_DAY = `([${KO_DAYS}])(?:요일)?`;
 // Korean weekday after 다음주: any word end. Standalone single syllable (e.g. 일, 수 are common words):
 // only with 요일, or at text start, or after 마감, or right before a time/까지.
-const KO_AFTER = '(?=$|\\s|\\d|까지|오전|오후|아침|저녁|밤)';
-const KO_TIMEISH = '(?=\\s?(?:\\d|까지|오전|오후|아침|저녁|밤))';
+const KO_AFTER = '(?=$|\\s|\\d|\\u0001|까지|오전|오후|아침|저녁|밤)';
+const KO_TIMEISH = '(?=\\s?(?:\\d|\\u0001|까지|오전|오후|아침|저녁|밤))';
 const EN_B = '(?<![A-Za-z0-9])';
 const EN_A = '(?![A-Za-z])';
 

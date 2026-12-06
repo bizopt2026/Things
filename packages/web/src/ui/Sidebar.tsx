@@ -1,0 +1,71 @@
+import { useMemo } from 'react';
+import { useReplica, useStoreInstance } from '../store/useStore';
+import { createArea, createProject } from '../store/actions';
+import { Link, navigate } from './Router';
+import { NAV } from './nav';
+import { counts, byOrder, projectProgress } from './lists';
+import { useCtx } from './time';
+import { GearIcon, PieIcon, PlusIcon, BoxIcon } from './icons';
+import { useSyncStatus } from './syncStatus';
+
+export function NavGroups({ large = false }: { large?: boolean }) {
+  const s = useReplica().state;
+  const ctx = useCtx();
+  const c = useMemo(() => counts(s, ctx), [s, ctx]);
+  const projects = s.projects.filter((p) => p.status === 'open').sort(byOrder);
+  const areas = [...s.areas].sort(byOrder);
+  const projectLink = (p: (typeof projects)[number]) => (
+    <Link key={p.id} to={`/project/${p.id}`} className="side-item">
+      <PieIcon value={projectProgress(s, p.id)} /><span>{p.title || '새 프로젝트'}</span>
+    </Link>
+  );
+  return (
+    <>
+      <nav className="side-group" aria-label="리스트">
+        {NAV.slice(0, 2).map((n) => (
+          <Link key={n.key} to={n.path} className="side-item">{n.icon}<span>{n.label}</span>
+            {(n.key === 'inbox' ? c.inbox : c.today) > 0 && <span className="count">{n.key === 'inbox' ? c.inbox : c.today}</span>}</Link>
+        ))}
+      </nav>
+      <nav className="side-group" aria-label="일정">
+        {NAV.slice(2, 5).map((n) => <Link key={n.key} to={n.path} className="side-item">{n.icon}<span>{n.label}</span></Link>)}
+        <Link to="/logbook" className="side-item">{NAV[5]!.icon}<span>Logbook</span></Link>
+      </nav>
+      {projects.filter((p) => !p.areaId).length > 0 && (
+        <nav className="side-group" aria-label="프로젝트">{projects.filter((p) => !p.areaId).map(projectLink)}</nav>
+      )}
+      {areas.map((a) => (
+        <nav key={a.id} className="side-group" aria-label={a.title}>
+          <Link to={`/area/${a.id}`} className="side-item side-area"><BoxIcon style={{ opacity: 0.6 }} />{a.title}</Link>
+          {projects.filter((p) => p.areaId === a.id).map(projectLink)}
+        </nav>
+      ))}
+      {large && null}
+    </>
+  );
+}
+
+export function NewListButtons() {
+  const store = useStoreInstance();
+  return (
+    <>
+      <button onClick={() => { const id = createProject(store, { title: '새 프로젝트' }); navigate(`/project/${id}`); }}><PlusIcon />새 프로젝트</button>
+      <button onClick={() => { const t = window.prompt('영역 이름'); if (t?.trim()) navigate(`/area/${createArea(store, t.trim())}`); }}>영역</button>
+    </>
+  );
+}
+
+export function Sidebar() {
+  const status = useSyncStatus();
+  return (
+    <aside className="sidebar">
+      <NavGroups />
+      <div className="side-footer">
+        <NewListButtons />
+        <Link to="/settings" className="side-item" style={{ marginLeft: 'auto', padding: '0 8px' }} aria-label="설정">
+          <span className={`sync-dot ${status}`} aria-label={`동기화 ${status}`} /><GearIcon />
+        </Link>
+      </div>
+    </aside>
+  );
+}

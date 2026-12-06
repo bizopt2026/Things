@@ -1,0 +1,26 @@
+.row { position: relative; display: flex; align-items: center; gap: 10px; min-height: var(--row-h); padding: 0 10px; margin: 0 -10px; border-radius: 6px;
+  user-select: none; touch-action: pan-y; }
+.row:hover { background: var(--bg-hover); }
+.row.selected { background: var(--bg-selected); }
+.check { width: 16px; height: 16px; flex: none; border: 1.5px solid var(--line-strong); border-radius: 4px; display: grid; place-items: center;
+  transition: background .15s var(--ease), border-color .15s var(--ease); }
+.check:hover { border-color: var(--text-3); }
+.check[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+.check[aria-checked="true"].canceled { background: var(--text-3); border-color: var(--text-3); }
+.check svg { width: 11px; height: 11px; color: #fff; opacity: 0; transform: scale(.6); transition: opacity .15s, transform .2s var(--ease); }
+.check[aria-checked="true"] svg { opacity: 1; transform: none; }
+@media (max-width: 899px) { .check { width: 20px; height: 20px; border-radius: 5px; } .check svg { width: 13px; height: 13px; } }
+.row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.row-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-title.placeholder { color: var(--text-3); }
+.row.done .row-title { color: var(--text-3); }
+.row-meta { display: flex; align-items: center; gap: 6px; flex: none; color: var(--text-3); font-size: var(--fs-small); }
+.row-meta .icon { width: 13px; height: 13px; }
+.row-star { width: 13px; height: 13px; color: var(--star); flex: none; }
+.row-moon { width: 13px; height: 13px; color: var(--evening); flex: none; }
+.tag-pill { border: 1px solid var(--line-strong); color: var(--text-2); border-radius: 999px; padding: 0 7px; font-size: 12px; line-height: 18px; max-width: 110px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deadline { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
+.deadline.soon, .deadline.overdue { color: var(--due); font-weight: 600; }
+.row-input { flex: 1; border: 0; outline: 0; background: transparent; padding: 0; min-width: 0; }
+.row-context { color: var(--text-3); font-size: var(--fs-small); flex: none; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

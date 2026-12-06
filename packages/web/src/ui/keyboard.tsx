@@ -1,3 +1,4 @@
+import { withRo } from './korean';
 import { useEffect, useMemo, useState } from 'react';
 import { moveTodo, setWhen, trashTodo } from '../store/actions';
 import { useReplica, useStoreInstance } from '../store/useStore';
@@ -65,7 +66,7 @@ export function useKeyboard(route: Route, createHere: () => string) {
         if (lower === 't' || lower === 'e') {
           e.preventDefault();
           sel.forEach((id) => setWhen(store, id, { kind: 'date', date: today, evening: lower === 'e' }));
-          ui.showToast(lower === 't' ? 'Today로 옮겼습니다' : 'This Evening으로 옮겼습니다');
+          ui.showToast(lower === 't' ? '오늘로 옮겼습니다' : '오늘 저녁으로 옮겼습니다');
           return;
         }
         if (lower === 's') { e.preventDefault(); ui.setOpenCard(sel[0]!, 'when'); return; }
@@ -84,11 +85,11 @@ export function useKeyboard(route: Route, createHere: () => string) {
   const move = useMemo(() => finder?.kind === 'move' ? moveItems(s, (loc, label) => {
     finder.ids.forEach((id) => moveTodo(store, id, loc));
     ui.select(null); ui.setSelecting(false);
-    ui.showToast(`${label}(으)로 옮겼습니다`);
+    ui.showToast(`${withRo(label)} 옮겼습니다`);
   }) : null, [s, finder, store, ui]);
 
   if (!finder) return null;
   return finder.kind === 'travel'
-    ? <Finder label="Type Travel" placeholder="리스트, 프로젝트, 태그, 할 일 찾기" initial={finder.initial} items={travel} onClose={() => setFinder(null)} />
+    ? <Finder label="찾아 가기" placeholder="리스트, 프로젝트, 태그, 할 일 찾기" initial={finder.initial} items={travel} onClose={() => setFinder(null)} />
     : <Finder label="이동" placeholder="어디로 옮길까요?" items={move!} onClose={() => setFinder(null)} />;
 }

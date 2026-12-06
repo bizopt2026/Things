@@ -4,7 +4,7 @@ import './pickers.css';
 
 const WD = ['월', '화', '수', '목', '금', '토', '일'];
 /** Month grid (Monday first). Shows `months` months starting at the selected/today month. */
-export function Calendar({ value, today, onPick, months = 1 }: { value?: string; today: string; onPick(d: string): void; months?: number }) {
+export function Calendar({ value, today, onPick, months = 1, min }: { value?: string; today: string; onPick(d: string): void; months?: number; min?: string }) {
   const [start, setStart] = useState(() => Temporal.PlainDate.from(value ?? today).with({ day: 1 }));
   return (
     <div className="cal">
@@ -22,7 +22,7 @@ export function Calendar({ value, today, onPick, months = 1 }: { value?: string;
               {WD.map((w) => <span key={w} className="cal-wd">{w}</span>)}
               {cells.map((d, i) => d ? (
                 <button key={i} className={`cal-day${d.toString() === today ? ' today' : ''}${d.toString() === value ? ' sel' : ''}${Temporal.PlainDate.compare(d, Temporal.PlainDate.from(today)) < 0 ? ' past' : ''}`}
-                  aria-label={`${d.month}월 ${d.day}일`} onClick={() => onPick(d.toString())}>{d.day}</button>
+                  disabled={!!min && d.toString() < min} aria-label={`${d.month}월 ${d.day}일`} onClick={() => onPick(d.toString())}>{d.day}</button>
               ) : <span key={i} />)}
             </div>
           </div>

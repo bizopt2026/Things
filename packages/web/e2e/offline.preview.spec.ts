@@ -9,7 +9,7 @@ test('app loads offline after first visit', async ({ page, context }) => {
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await context.setOffline(true);
   await page.goto('/inbox');
-  await expect(page.getByRole('heading', { name: 'Inbox' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '수신함' })).toBeVisible();
   await context.setOffline(false);
 });
 

@@ -61,8 +61,8 @@ export function travelItems(s: State, ctx: Ctx, go: (path: string, select?: stri
   return (q: string): FinderItem[] => {
     const lists: FinderItem[] = [
       ...NAV.map((n) => ({ key: n.key, label: n.label, icon: n.icon, run: () => go(n.path) })),
-      ...s.areas.map((a) => ({ key: a.id, label: a.title, icon: <BoxIcon />, hint: 'Area', run: () => go(`/area/${a.id}`) })),
-      ...s.projects.filter((p) => p.status === 'open').map((p) => ({ key: p.id, label: p.title, icon: <PieIcon value={0} />, hint: 'Project', run: () => go(`/project/${p.id}`) })),
+      ...s.areas.map((a) => ({ key: a.id, label: a.title, icon: <BoxIcon />, hint: '영역', run: () => go(`/area/${a.id}`) })),
+      ...s.projects.filter((p) => p.status === 'open').map((p) => ({ key: p.id, label: p.title, icon: <PieIcon value={0} />, hint: '프로젝트', run: () => go(`/project/${p.id}`) })),
       ...s.tags.map((t) => ({ key: t.id, label: t.title, icon: <TagIcon />, hint: '태그', run: () => go(`/tag/${t.id}`) })),
     ].filter((i) => match(q, i.label)).sort((a, b) => rank(q, a.label) - rank(q, b.label));
     const todos: FinderItem[] = !q ? [] : s.todos.filter((t) => t.title && match(q, t.title)).slice(0, 8)
@@ -73,8 +73,8 @@ export function travelItems(s: State, ctx: Ctx, go: (path: string, select?: stri
 
 export function moveItems(s: State, move: (loc: Todo['location'], label: string) => void) {
   return (q: string): FinderItem[] => [
-    { key: 'inbox', label: 'Inbox', icon: <InboxIcon />, run: () => move({ kind: 'inbox' }, 'Inbox') },
-    ...s.areas.map((a) => ({ key: a.id, label: a.title, icon: <BoxIcon />, hint: 'Area', run: () => move({ kind: 'area', areaId: a.id }, a.title) })),
-    ...s.projects.filter((p) => p.status === 'open').map((p) => ({ key: p.id, label: p.title, icon: <PieIcon value={0} />, hint: 'Project', run: () => move({ kind: 'project', projectId: p.id }, p.title) })),
+    { key: 'inbox', label: '수신함', icon: <InboxIcon />, run: () => move({ kind: 'inbox' }, '수신함') },
+    ...s.areas.map((a) => ({ key: a.id, label: a.title, icon: <BoxIcon />, hint: '영역', run: () => move({ kind: 'area', areaId: a.id }, a.title) })),
+    ...s.projects.filter((p) => p.status === 'open').map((p) => ({ key: p.id, label: p.title, icon: <PieIcon value={0} />, hint: '프로젝트', run: () => move({ kind: 'project', projectId: p.id }, p.title) })),
   ].filter((i) => match(q, i.label)).sort((a, b) => rank(q, a.label) - rank(q, b.label));
 }

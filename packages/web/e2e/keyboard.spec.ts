@@ -41,7 +41,7 @@ test('typing "proj" with nothing selected opens type travel and Enter navigates'
   await freshApp(page, '/inbox');
   await seed(page, `a.createProject(store, { title: 'project alpha' });`);
   await page.keyboard.type('proj');
-  const box = page.getByRole('combobox', { name: 'Type Travel' });
+  const box = page.getByRole('combobox', { name: '찾아 가기' });
   await expect(box).toHaveValue('proj');
   await expect(page.getByRole('option', { name: /project alpha/ })).toBeVisible();
   await page.keyboard.press('Enter');
@@ -77,7 +77,7 @@ test('Delete moves to Trash, where it can be restored', async ({ page }) => {
   await page.getByRole('link', { name: '휴지통' }).click();
   await page.getByRole('button', { name: '되살리기' }).click();
   await expect(page.getByText('버린 일')).toBeHidden();
-  await page.getByRole('link', { name: /Inbox/ }).first().click();
+  await page.getByRole('link', { name: /수신함/ }).first().click();
   await expect(page.getByText('버린 일')).toBeVisible();
 });
 

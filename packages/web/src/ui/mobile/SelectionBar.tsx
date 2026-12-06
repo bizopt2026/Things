@@ -14,7 +14,7 @@ export function SelectionBar() {
   return (
     <div className="sel-bar" role="toolbar" aria-label="선택 동작">
       <span className="sel-count">{ids.length}개 선택</span>
-      <button disabled={!ids.length} onClick={() => ui.setWhenSheet(ids)}><CalendarIcon />When</button>
+      <button disabled={!ids.length} onClick={() => ui.setWhenSheet(ids)}><CalendarIcon />언제</button>
       <button disabled={!ids.length} onClick={() => window.dispatchEvent(new CustomEvent('todo:move', { detail: ids }))}><MoveIcon />이동</button>
       <button disabled={!ids.length} onClick={() => { ids.forEach((id) => ui.toggleComplete(id)); done(); }}><CheckIcon />완료</button>
       <button disabled={!ids.length} onClick={() => { trashTodo(store, ids); ui.showToast(`${ids.length}개를 휴지통으로 옮겼습니다`); done(); }}><TrashIcon />삭제</button>

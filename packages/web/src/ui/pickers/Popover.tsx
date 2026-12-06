@@ -1,6 +1,9 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
-/** Floating panel anchored inside its positioned parent; closes on outside pointer-down. */
+/** Mouse or trackpad (not a finger): fields may take focus on open without popping the on-screen keyboard. */
+export const finePointer = () => typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
+
+/** Floating panel anchored inside its positioned parent (a bottom sheet on narrow screens); closes on outside pointer-down. */
 export function Popover({ onClose, children, label, style }: { onClose(): void; children: ReactNode; label: string; style?: React.CSSProperties }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -8,10 +11,15 @@ export function Popover({ onClose, children, label, style }: { onClose(): void; 
     const t = setTimeout(() => document.addEventListener('pointerdown', on, true));
     return () => { clearTimeout(t); document.removeEventListener('pointerdown', on, true); };
   }, [onClose]);
+  // Keep the whole panel on screen: its time field and clear button sit at the bottom.
+  useEffect(() => { ref.current?.scrollIntoView?.({ block: 'nearest' }); }, []);
   return (
-    <div ref={ref} className="popover" role="dialog" aria-label={label} style={style}
-      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
-      {children}
-    </div>
+    <>
+      <div className="popover-scrim" aria-hidden />
+      <div ref={ref} className="popover" role="dialog" aria-label={label} style={style}
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
+        {children}
+      </div>
+    </>
   );
 }

@@ -11,7 +11,8 @@ import { TagPicker } from './TagPicker';
 import { WhenPicker, whenText } from '../pickers/WhenPicker';
 import { DeadlinePicker } from '../pickers/DeadlinePicker';
 import { RepeatPicker, repeatText } from '../pickers/RepeatPicker';
-import { CalendarIcon, CheckIcon, ChecklistIcon, FlagIcon, LinkIcon, MoonIcon, RepeatIcon, StarIcon, TagIcon, BoxIcon } from '../icons';
+import { CalendarIcon, CheckIcon, ChecklistIcon, ClockIcon, FlagIcon, LinkIcon, MoonIcon, RepeatIcon, StarIcon, TagIcon, BoxIcon } from '../icons';
+import { useCalendar } from '../today/EventEditor';
 import './card.css';
 
 type Panel = CardPanel;
@@ -20,7 +21,7 @@ export function TodoCard({ todo }: { todo: Todo }) {
   const store = useStoreInstance();
   const { tags } = useReplica().state;
   const ui = useUi();
-  const ctx = useCtx(); const today = todayStr(ctx);
+  const ctx = useCtx(); const today = todayStr(ctx); const cal = useCalendar();
   const [panel, setPanel] = useState<Panel>(ui.cardPanel);
   const [title, setTitle] = useState(todo.title);
   const [checklistKick, setChecklistKick] = useState(0);
@@ -37,7 +38,7 @@ export function TodoCard({ todo }: { todo: Todo }) {
     if (!title.trim() && !cur.notes.trim() && !cur.checklist.length && !cur.title) deleteTodo(store, todo.id); else saveTitle();
     ui.setOpenCard(null);
   };
-  useEffect(() => { if (!todo.title) titleRef.current?.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!todo.title) titleRef.current?.focus(); ref.current?.scrollIntoView?.({ block: 'nearest' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const on = (e: PointerEvent) => {
       const t = e.target as HTMLElement;
@@ -71,7 +72,7 @@ export function TodoCard({ todo }: { todo: Todo }) {
       <div className="card-foot">
         <div className="chips">
           {when && <button className="chip" onClick={() => togglePanel('when')}>
-            {todo.when.kind === 'someday' ? <BoxIcon /> : when === 'This Evening' ? <MoonIcon style={{ color: 'var(--evening)' }} /> : when === 'Today' ? <StarIcon style={{ color: 'var(--star)' }} /> : <CalendarIcon />}{when}</button>}
+            {todo.when.kind === 'someday' ? <BoxIcon style={{ color: 'var(--someday)' }} /> : when === '오늘 저녁' ? <MoonIcon style={{ color: 'var(--evening)' }} /> : when === '오늘' ? <StarIcon style={{ color: 'var(--star)' }} /> : <CalendarIcon />}{when}</button>}
           {dl && <button className={`chip deadline ${dl.state}`} onClick={() => togglePanel('deadline')}><FlagIcon />마감 {dl.text}</button>}
           {todo.repeat && <button className="chip" onClick={() => togglePanel('repeat')}><RepeatIcon />{repeatText(todo.repeat)}</button>}
           {tagNames.map((t) => <button key={t!.id} className="tag-pill" onClick={() => togglePanel('tags')}>{t!.title}</button>)}
@@ -79,13 +80,14 @@ export function TodoCard({ todo }: { todo: Todo }) {
         <div className="tools" role="toolbar" aria-label="속성">
           <button aria-label="태그" title="태그" onClick={() => togglePanel('tags')}><TagIcon /></button>
           <button aria-label="체크리스트" title="체크리스트" onClick={() => setChecklistKick((n) => n + 1)}><ChecklistIcon /></button>
-          <button aria-label="When" title="When" onClick={() => togglePanel('when')}><CalendarIcon /></button>
-          <button aria-label="마감" title="마감" onClick={() => togglePanel('deadline')}><FlagIcon /></button>
+          <button aria-label="언제" title="언제 (S)" onClick={() => togglePanel('when')}><CalendarIcon /></button>
+          <button aria-label="마감" title="마감 (D)" onClick={() => togglePanel('deadline')}><FlagIcon /></button>
           <button aria-label="반복" title="반복" onClick={() => togglePanel('repeat')}><RepeatIcon /></button>
+          <button aria-label="시간 잡기" title="시간 잡기 (B)" onClick={() => cal.openTimeSheet(todo.id)}><ClockIcon /></button>
         </div>
       </div>
       <div className="card-pop">
-        {panel === 'when' && <WhenPicker value={todo.when} onChange={(w) => setWhen(store, todo.id, w)} onClose={() => setPanel(null)} />}
+        {panel === 'when' && <WhenPicker value={todo.when} onChange={(w) => setWhen(store, todo.id, w)} onClose={() => setPanel(null)} onTimeBlock={() => cal.openTimeSheet(todo.id)} />}
         {panel === 'deadline' && <DeadlinePicker value={todo.deadline} onChange={(d) => setDeadline(store, todo.id, d)} onClose={() => setPanel(null)} />}
         {panel === 'tags' && <TagPicker value={todo.tagIds} onChange={(tagIds) => updateTodo(store, todo.id, { tagIds }, '태그 변경')} onClose={() => setPanel(null)} />}
         {panel === 'repeat' && <RepeatPicker value={todo.repeat} anchor={todo.when.kind === 'date' ? todo.when.date : today}

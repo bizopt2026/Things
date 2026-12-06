@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Temporal } from '@js-temporal/polyfill';
 import { deadlineDate, findDateToken, findTimeToken, toZoned, type Deadline } from '@todo/core';
 import { Calendar } from './Calendar';
-import { Popover } from './Popover';
+import { Popover, finePointer } from './Popover';
 import { deadlineLabel, hhmm, todayStr, useCtx } from '../time';
 
 /** "오늘 15:00", "금 3pm", "12/24" → Deadline in the local zone. */
@@ -27,13 +27,13 @@ export function DeadlinePicker({ value, onChange, onClose }: { value?: Deadline;
     : { kind: 'date', date };
   return (
     <Popover label="마감" onClose={onClose}>
-      <input autoFocus className="popover-input" placeholder="마감? 예: 오늘 15:00, 금 3pm" value={text} onChange={(e) => setText(e.target.value)}
+      <input autoFocus={finePointer()} className="popover-input" placeholder="마감? 예: 오늘 15:00, 금 3pm" value={text} onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && parsed) { e.preventDefault(); pick(parsed); } }} />
       <div className="popover-hint" aria-live="polite">{text.trim() && (parsed ? `마감 ${deadlineLabel(parsed, ctx).text}` : '알아듣지 못했어요')}</div>
       <Calendar today={today} value={curDate} onPick={(d) => pick(withTime(d, curTime))} />
       <label className="field">시각
         <input type="time" step={900} defaultValue={curTime} aria-label="마감 시각"
-          onChange={(e) => { if (curDate) onChange(withTime(curDate, e.target.value)); }} />
+          onChange={(e) => onChange(withTime(curDate ?? today, e.target.value))} />
       </label>
       <div className="popover-foot"><button onClick={() => pick(undefined)}>마감 지우기</button></div>
     </Popover>

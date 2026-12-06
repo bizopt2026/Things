@@ -1,3 +1,4 @@
+import { NAV } from '../nav';
 import { useMemo, useState } from 'react';
 import { Temporal } from '@js-temporal/polyfill';
 import { buildToday, effectiveWhen, itemsOn, type Todo } from '@todo/core';
@@ -45,7 +46,7 @@ export function WeekPage() {
   const rangeLabel = `${first.month}월 ${first.day}일 – ${last.month !== first.month ? `${last.month}월 ` : ''}${last.day}일`;
   return (
     <div className="page week-page">
-      <PageHead icon={<CalendarIcon style={{ color: '#8e6cd8' }} />} title="Week">
+      <PageHead icon={<CalendarIcon style={{ color: '#8e6cd8' }} />} title={NAV[6]!.label}>
         <div className="week-nav" role="group" aria-label="주 이동">
           <button onClick={() => setOffset((o) => o - 1)} aria-label="지난주">‹</button>
           <button onClick={() => setOffset(0)} disabled={offset === 0}>이번 주</button>

@@ -1,3 +1,4 @@
+import { NAV } from './nav';
 import { useMemo, type ReactNode } from 'react';
 import { buildToday, effectiveWhen, logbook, trash, type Todo, type When } from '@todo/core';
 import { useReplica, useStoreInstance } from '../store/useStore';
@@ -24,7 +25,7 @@ export function InboxPage() {
   const todos = useMemo(() => inboxTodos(s, ctx), [s, ctx]);
   return (
     <div className="page">
-      <PageHead icon={<InboxIcon style={{ color: '#4a90e2' }} />} title="Inbox" />
+      <PageHead icon={<InboxIcon style={{ color: '#4a90e2' }} />} title={NAV[0]!.label} />
       <SectionedList sections={[{ key: 'inbox', todos }]} empty={<Empty icon={<InboxIcon />} text="떠오르는 일을 모두 여기에 담으세요" />} />
     </div>
   );
@@ -37,12 +38,12 @@ export function TodayPage({ timeline }: { timeline?: ReactNode }) {
   const empty = !v.todos.length && !v.evening.length && !v.timeline.length && !v.allDay.length;
   return (
     <div className="page">
-      <PageHead icon={<StarIcon style={{ color: 'var(--star)' }} />} title="Today" />
+      <PageHead icon={<StarIcon style={{ color: 'var(--star)' }} />} title={NAV[1]!.label} />
       {timeline}
       {empty ? <Empty icon={<StarIcon />} text="오늘 할 일이 없습니다. 차분한 하루예요." /> : (
         <SectionedList sections={[
           { key: 'today', todos: v.todos, rowOptions: opts },
-          { key: 'evening', title: <><MoonIcon style={{ color: 'var(--evening)' }} />This Evening</>, className: 'evening', todos: v.evening, rowOptions: opts },
+          { key: 'evening', title: <><MoonIcon style={{ color: 'var(--evening)' }} />오늘 저녁</>, className: 'evening', todos: v.evening, rowOptions: opts },
         ]} />
       )}
     </div>
@@ -61,7 +62,7 @@ export function AnytimePage() {
   const star = (t: Todo) => { const w = effectiveWhen(t, s); return { showStar: w.kind === 'date' && w.date <= today }; };
   return (
     <div className="page">
-      <PageHead icon={<LayersIcon style={{ color: '#3aa99f' }} />} title="Anytime" />
+      <PageHead icon={<LayersIcon style={{ color: '#3aa99f' }} />} title={NAV[3]!.label} />
       <SectionedList sections={[...groups].map(([key, g]) => ({ key, title: g.title, todos: g.todos, rowOptions: star }))}
         empty={<Empty icon={<LayersIcon />} text="지금 시작할 수 있는 일이 여기에 모입니다" />} />
     </div>
@@ -73,7 +74,7 @@ export function SomedayPage() {
   const todos = useMemo(() => somedayTodos(s, ctx), [s, ctx]);
   return (
     <div className="page">
-      <PageHead icon={<BoxIcon style={{ color: '#c9a56a' }} />} title="Someday" />
+      <PageHead icon={<BoxIcon style={{ color: 'var(--someday)' }} />} title={NAV[4]!.label} />
       <SectionedList sections={[{ key: 'someday', todos, rowOptions: (t) => ({ context: contextLabel(t, s) }) }]}
         empty={<Empty icon={<BoxIcon />} text="언젠가 하고 싶은 일을 부담 없이 보관하세요" />} />
     </div>
@@ -102,7 +103,7 @@ export function LogbookPage() {
   const todos = useMemo(() => logbook(s), [s]);
   return (
     <div className="page">
-      <PageHead icon={<LogbookIcon style={{ color: '#34a853' }} />} title="Logbook" />
+      <PageHead icon={<LogbookIcon style={{ color: '#34a853' }} />} title={NAV[5]!.label} />
       <SectionedList sections={[{ key: 'log', todos, rowOptions: (t) => ({ context: contextLabel(t, s) }) }]}
         empty={<Empty icon={<LogbookIcon />} text="완료한 일이 여기에 기록됩니다" />} />
     </div>

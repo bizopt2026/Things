@@ -51,6 +51,7 @@ function dropAt(x: number, y: number, inProject: boolean): Drop {
 export function MagicPlus() {
   const store = useStoreInstance(); const ui = useUi(); const route = useRoute(); const ctx = useCtx(); const quick = useQuick(); const cal = useCalendar();
   const [drag, setDrag] = useState<{ x: number; y: number; drop: Drop } | null>(null);
+  const justDragged = useRef(false);
   const st = useRef<{ x: number; y: number; timer?: ReturnType<typeof setTimeout>; dragging: boolean } | null>(null);
   const [a, projectId] = route.parts;
   const inProject = a === 'project' && !!projectId;
@@ -80,6 +81,7 @@ export function MagicPlus() {
         onPointerDown={(e) => {
           // Touch: no follow-up mouse events — they would land on whatever this tap opens (and steal its focus).
           if (e.pointerType !== 'mouse') e.preventDefault();
+          justDragged.current = false;
           e.currentTarget.setPointerCapture(e.pointerId);
           const { clientX: x, clientY: y } = e;
           st.current = { x, y, dragging: false, timer: setTimeout(() => startDrag(x, y), HOLD_MS) };
@@ -92,10 +94,11 @@ export function MagicPlus() {
         onPointerUp={(e) => {
           const s = st.current; st.current = null; if (!s) return;
           clearTimeout(s.timer);
-          if (s.dragging) { const d = dropAt(e.clientX, e.clientY, inProject); setDrag(null); drop(d); } else tap();
+          // A plain tap is handled by the click that follows, so whatever it opens appears after the gesture is over.
+          if (s.dragging) { justDragged.current = true; const d = dropAt(e.clientX, e.clientY, inProject); setDrag(null); drop(d); }
         }}
         onPointerCancel={() => { if (st.current) clearTimeout(st.current.timer); st.current = null; setDrag(null); }}
-        onClick={(e) => { if (e.detail === 0) tap(); }}>
+        onClick={() => { if (justDragged.current) justDragged.current = false; else tap(); }}>
         <PlusIcon />
       </button>
       {drag && <div className="magic-ghost" style={{ left: drag.x - 26, top: drag.y - 26 }}><PlusIcon /></div>}

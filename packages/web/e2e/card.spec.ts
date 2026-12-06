@@ -16,7 +16,7 @@ test('typing 내일 in when picker sets tomorrow and the row leaves Today', asyn
   await freshApp(page, '/today');
   await seed(page, `${todayJs} a.createTodo(store, { title: '미룰 일', when: { kind: 'date', date: today, evening: false } });`);
   await page.getByText('미룰 일').dblclick();
-  await page.getByRole('button', { name: 'When' }).click();
+  await page.getByRole('button', { name: '언제' }).click();
   await page.getByPlaceholder('언제? 예: 내일, 금, 다음주 월').fill('내일');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Escape');

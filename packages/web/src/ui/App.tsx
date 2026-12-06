@@ -87,7 +87,7 @@ export function App() {
     <div className="app">
       {isWide && <Sidebar />}
       <main className="main" onClick={(e) => { if (e.target === e.currentTarget) { ui.select(null); ui.setOpenCard(null); } }}>{page}</main>
-      {!isWide && !ui.selecting && <MagicPlus />}
+      {!isWide && !ui.selecting && !ui.openCard && !ui.whenSheet && <MagicPlus />}
       <SelectionBar />
       {ui.whenSheet && <WhenSheet ids={ui.whenSheet} onClose={() => ui.setWhenSheet(null)} />}
       <QuickEntry />

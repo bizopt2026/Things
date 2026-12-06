@@ -8,7 +8,7 @@ test('creating a todo in Inbox with Space shows it', async ({ page }) => {
   await page.keyboard.press('Enter');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('listitem').filter({ hasText: '우유 사기' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Inbox/ })).toContainText('1');
+  await expect(page.getByRole('link', { name: /수신함/ })).toContainText('1');
 });
 
 test('checking a todo keeps it 1.2s then removes it; clicking again within 1.2s keeps it', async ({ page }) => {
@@ -62,8 +62,8 @@ test('sidebar counts update', async ({ page }) => {
   await seed(page, `const d = new Date(); const today = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
     a.createTodo(store, { title: 't1', when: { kind: 'date', date: today, evening: false }, location: { kind: 'area', areaId: 'x' } });
     a.createTodo(store, { title: 'i1' }); a.createTodo(store, { title: 'i2' });`);
-  await expect(page.getByRole('link', { name: /Inbox/ })).toContainText('2');
-  await expect(page.getByRole('link', { name: /Today/ })).toContainText('1');
+  await expect(page.getByRole('link', { name: /수신함/ })).toContainText('2');
+  await expect(page.getByRole('link', { name: /^오늘/ })).toContainText('1');
 });
 
 test('project progress pie reflects completed/total', async ({ page }) => {

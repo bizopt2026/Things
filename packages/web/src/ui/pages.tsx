@@ -1,13 +1,13 @@
 import { useMemo, type ReactNode } from 'react';
-import { buildToday, effectiveWhen, logbook, type Todo, type When } from '@todo/core';
+import { buildToday, effectiveWhen, logbook, trash, type Todo, type When } from '@todo/core';
 import { useReplica, useStoreInstance } from '../store/useStore';
-import { createHeading, createTodo, updateProject } from '../store/actions';
+import { createHeading, createTodo, emptyTrash, restoreTodo, updateProject } from '../store/actions';
 import { SectionedList } from './list/ListView';
 import { anytimeTodos, byOrder, contextLabel, inboxTodos, projectProgress, somedayTodos } from './lists';
 import { todayStr, useCtx } from './time';
 import { useUi } from './uiState';
 import { Link, navigate, type Route } from './Router';
-import { BoxIcon, ChevronLeft, InboxIcon, LayersIcon, LogbookIcon, MoonIcon, PieIcon, StarIcon } from './icons';
+import { TrashIcon, BoxIcon, ChevronLeft, InboxIcon, LayersIcon, LogbookIcon, MoonIcon, PieIcon, StarIcon } from './icons';
 
 export function PageHead({ icon, title, children }: { icon?: ReactNode; title: ReactNode; children?: ReactNode }) {
   return (
@@ -80,6 +80,23 @@ export function SomedayPage() {
   );
 }
 
+export function TrashPage() {
+  const s = useReplica().state; const store = useStoreInstance(); const ui = useUi();
+  const todos = useMemo(() => trash(s), [s]);
+  return (
+    <div className="page">
+      <PageHead icon={<TrashIcon style={{ color: 'var(--text-2)' }} />} title="휴지통">
+        {todos.length > 0 && <button className="ghost-btn head-action" onClick={() => {
+          if (window.confirm(`휴지통의 ${todos.length}개를 영구히 지울까요? 되돌릴 수 없습니다.`)) { emptyTrash(store); ui.showToast('휴지통을 비웠습니다'); }
+        }}>휴지통 비우기</button>}
+      </PageHead>
+      <SectionedList sections={[{ key: 'trash', todos, rowOptions: (t) => ({ context: contextLabel(t, s),
+        trailing: <button className="row-action" onClick={(e) => { e.stopPropagation(); restoreTodo(store, t.id); ui.showToast('되살렸습니다'); }}>되살리기</button> }) }]}
+        empty={<Empty icon={<TrashIcon />} text="휴지통이 비어 있습니다" />} />
+    </div>
+  );
+}
+
 export function LogbookPage() {
   const s = useReplica().state;
   const todos = useMemo(() => logbook(s), [s]);
@@ -97,7 +114,7 @@ export function ProjectPage({ id }: { id: string }) {
   const s = useReplica().state;
   const p = s.projects.find((x) => x.id === id);
   if (!p) return <div className="page"><PageHead title="프로젝트를 찾을 수 없습니다" /></div>;
-  const mine = s.todos.filter((t) => t.location.kind === 'project' && t.location.projectId === id && t.status === 'open').sort(byOrder);
+  const mine = s.todos.filter((t) => t.location.kind === 'project' && t.location.projectId === id && t.status === 'open' && !t.trashedAt).sort(byOrder);
   const headings = s.headings.filter((h) => h.projectId === id && !h.archived).sort(byOrder);
   const inHeading = (hid?: string) => mine.filter((t) => t.location.kind === 'project' && t.location.headingId === hid);
   return (
@@ -124,7 +141,7 @@ export function AreaPage({ id }: { id: string }) {
   const a = s.areas.find((x) => x.id === id);
   if (!a) return <div className="page"><PageHead title="영역을 찾을 수 없습니다" /></div>;
   const projects = s.projects.filter((p) => p.areaId === id && p.status === 'open').sort(byOrder);
-  const todos = s.todos.filter((t) => t.location.kind === 'area' && t.location.areaId === id && t.status === 'open' &&
+  const todos = s.todos.filter((t) => t.location.kind === 'area' && t.location.areaId === id && t.status === 'open' && !t.trashedAt &&
     effectiveWhen(t, s).kind !== 'someday').sort(byOrder);
   const today = todayStr(ctx);
   return (

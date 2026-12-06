@@ -1,0 +1,19 @@
+import { useReplica } from '../store/useStore';
+import { SectionedList } from './list/ListView';
+import { byOrder, contextLabel } from './lists';
+import { PageHead } from './pages';
+import { TagIcon } from './icons';
+
+/** Open to-dos carrying a tag (reached from Type Travel). */
+export function TagPage({ id }: { id: string }) {
+  const s = useReplica().state;
+  const tag = s.tags.find((t) => t.id === id);
+  const todos = s.todos.filter((t) => t.status === 'open' && !t.trashedAt && t.tagIds.includes(id)).sort(byOrder);
+  return (
+    <div className="page">
+      <PageHead icon={<TagIcon />} title={tag?.title ?? '태그'} />
+      <SectionedList sections={[{ key: 'tag', todos, rowOptions: (t) => ({ context: contextLabel(t, s), showStar: true }) }]}
+        empty={<div className="empty"><TagIcon /><span>이 태그가 붙은 할 일이 없습니다.</span></div>} />
+    </div>
+  );
+}

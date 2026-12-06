@@ -24,6 +24,8 @@ export interface Todo {
   id: Id; title: string; notes: string; location: Location; when: When; deadline?: Deadline;
   tagIds: Id[]; checklist: ChecklistItem[]; reminders: ZonedStr[]; repeat?: TodoRepeat;
   status: Status; completedAt?: ZonedStr; order: string; links: Link[];
+  /** Set when moved to Trash (a soft delete, so it syncs and can be undone). */
+  trashedAt?: ZonedStr;
 }
 export interface Tag { id: Id; title: string; parentId?: Id; shortcut?: string }
 export type OutlookBusy = 'auto' | 'on' | 'off';

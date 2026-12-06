@@ -17,7 +17,8 @@ export function effectiveWhen(todo: Todo, state: State): When {
   return todo.when;
 }
 
-const open = (t: Todo) => t.status === 'open';
+export const isTrashed = (t: Todo) => !!t.trashedAt;
+const open = (t: Todo) => t.status === 'open' && !isTrashed(t);
 
 function startedBy(w: When, today: DateStr): boolean {
   return w.kind === 'none' || (w.kind === 'date' && cmpDate(w.date, today) <= 0);
@@ -52,5 +53,11 @@ export function isSomeday(t: Todo, s: State, _ctx: Ctx): boolean {
 
 export function logbook(s: State): Todo[] {
   const ms = (t: Todo) => (t.completedAt ? Temporal.ZonedDateTime.from(t.completedAt).epochMilliseconds : 0);
-  return s.todos.filter((t) => !open(t)).sort((a, b) => ms(b) - ms(a));
+  return s.todos.filter((t) => t.status !== 'open' && !isTrashed(t)).sort((a, b) => ms(b) - ms(a));
+}
+
+/** Trashed to-dos, most recently trashed first. */
+export function trash(s: State): Todo[] {
+  const ms = (t: Todo) => (t.trashedAt ? Temporal.ZonedDateTime.from(t.trashedAt).epochMilliseconds : 0);
+  return s.todos.filter(isTrashed).sort((a, b) => ms(b) - ms(a));
 }

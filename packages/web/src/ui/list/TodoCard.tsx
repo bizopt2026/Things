@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import type { Todo } from '@todo/core';
 import { useReplica, useStoreInstance } from '../../store/useStore';
 import { deleteTodo, setDeadline, setWhen, updateTodo } from '../../store/actions';
-import { useUi } from '../uiState';
+import { useUi, type CardPanel } from '../uiState';
 import { deadlineLabel, todayStr, useCtx } from '../time';
 import { Notes } from './Notes';
 import { Checklist } from './Checklist';
@@ -14,14 +14,14 @@ import { RepeatPicker, repeatText } from '../pickers/RepeatPicker';
 import { CalendarIcon, CheckIcon, ChecklistIcon, FlagIcon, LinkIcon, MoonIcon, RepeatIcon, StarIcon, TagIcon, BoxIcon } from '../icons';
 import './card.css';
 
-type Panel = 'when' | 'deadline' | 'tags' | 'repeat' | null;
+type Panel = CardPanel;
 
 export function TodoCard({ todo }: { todo: Todo }) {
   const store = useStoreInstance();
   const { tags } = useReplica().state;
   const ui = useUi();
   const ctx = useCtx(); const today = todayStr(ctx);
-  const [panel, setPanel] = useState<Panel>(null);
+  const [panel, setPanel] = useState<Panel>(ui.cardPanel);
   const [title, setTitle] = useState(todo.title);
   const [checklistKick, setChecklistKick] = useState(0);
   const ref = useRef<HTMLDivElement>(null);

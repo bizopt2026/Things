@@ -62,7 +62,7 @@ export function nextRepeatDate(t: Todo, zone: string): DateStr | null {
 export function buildUpcoming(state: State, ctx: Ctx, days: number): UpcomingDay[] {
   const start = Temporal.PlainDate.from(todayIn(ctx.now, ctx.zone));
   const out: UpcomingDay[] = [];
-  const open = state.todos.filter((t) => t.status === 'open');
+  const open = state.todos.filter((t) => t.status === 'open' && !t.trashedAt);
   for (let i = 1; i <= days; i++) {
     const date = start.add({ days: i }).toString();
     const whenOn = (t: Todo) => { const w = effectiveWhen(t, state); return w.kind === 'date' && w.date === date; };

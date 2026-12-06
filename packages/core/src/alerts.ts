@@ -13,7 +13,7 @@ export function dueAlerts(state: State, from: Temporal.Instant, to: Temporal.Ins
   const inWindow = (ms: number) => ms > f && ms <= t;
   const out: Alert[] = [];
   for (const todo of state.todos) {
-    if (todo.status !== 'open' || !Array.isArray(todo.reminders)) continue;
+    if (todo.status !== 'open' || todo.trashedAt || !Array.isArray(todo.reminders)) continue;
     for (const r of todo.reminders) {
       if (typeof r !== 'string') continue;
       let atMs: number;

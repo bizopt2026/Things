@@ -1,0 +1,89 @@
+import { useEffect, useMemo, useState } from 'react';
+import { moveTodo, setWhen, trashTodo } from '../store/actions';
+import { useReplica, useStoreInstance } from '../store/useStore';
+import { navigate, type Route } from './Router';
+import { NAV } from './nav';
+import { todayStr, useCtx } from './time';
+import { useUi } from './uiState';
+import { useQuick } from './quick/QuickEntry';
+import { useCalendar } from './today/EventEditor';
+import { Finder, moveItems, travelItems } from './finder/Finder';
+
+export const isTyping = (e: KeyboardEvent) => { const t = e.target as HTMLElement; return t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName); };
+const rowIds = () => [...document.querySelectorAll<HTMLElement>('main li[data-todo-id]')].map((el) => el.dataset.todoId!);
+const reveal = (id: string) => document.querySelector(`main li[data-todo-id="${id}"]`)?.scrollIntoView({ block: 'nearest' });
+
+/** The app-wide keyboard table (see plan Task 7). Returns the Type Travel / Move overlay to render. */
+export function useKeyboard(route: Route, createHere: () => string) {
+  const store = useStoreInstance(); const ui = useUi(); const quick = useQuick(); const cal = useCalendar();
+  const s = useReplica().state; const ctx = useCtx();
+  const [finder, setFinder] = useState<{ kind: 'travel'; initial: string } | { kind: 'move'; ids: string[] } | null>(null);
+
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const k = e.key, ctrl = e.ctrlKey || e.metaKey, lower = k.toLowerCase();
+      if (e.code === 'KeyN' && (e.altKey || (ctrl && e.shiftKey))) { e.preventDefault(); quick.openQuick(); return; }
+      if (e.code === 'KeyK' && ctrl) { e.preventDefault(); setFinder({ kind: 'travel', initial: '' }); return; }
+      if (isTyping(e) || quick.prefill || finder || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      const sel = ui.selected ? [ui.selected, ...[...ui.multi].filter((x) => x !== ui.selected)] : [];
+      const ids = rowIds();
+
+      if (e.altKey && !ctrl && /^Digit[1-6]$/.test(e.code)) { e.preventDefault(); navigate(NAV[Number(e.code.slice(5)) - 1]!.path); return; }
+      if (ctrl && lower === 'z') { e.preventDefault(); const l = e.shiftKey ? store.redo() : store.undo(); if (l) ui.showToast(`${e.shiftKey ? '다시 실행' : '되돌렸습니다'}: ${l}`); return; }
+      if (ctrl && (k === 'Enter' || k === '.')) { if (sel.length) { e.preventDefault(); sel.forEach((id) => ui.toggleComplete(id)); } return; }
+      if (ctrl && e.shiftKey && lower === 'm') { if (sel.length) { e.preventDefault(); setFinder({ kind: 'move', ids: sel }); } return; }
+      if (ctrl || e.altKey) return;
+
+      if (k === 'ArrowDown' || k === 'ArrowUp') {
+        if (!ids.length || ui.openCard) return;
+        e.preventDefault();
+        const cur = ui.selected ? ids.indexOf(ui.selected) : -1;
+        const next = cur < 0 ? (k === 'ArrowDown' ? 0 : ids.length - 1) : Math.max(0, Math.min(ids.length - 1, cur + (k === 'ArrowDown' ? 1 : -1)));
+        const id = ids[next]!;
+        if (e.shiftKey && ui.selected) { const m = new Set(ui.multi); m.add(ui.selected); if (m.has(id)) m.delete(ui.selected); m.delete(id); ui.select(id); ui.setMulti(m); }
+        else ui.select(id);
+        reveal(id);
+        return;
+      }
+      if (k === ' ') { e.preventDefault(); createHere(); return; }
+      if (k === 'Escape') { ui.setOpenCard(null); ui.select(null); return; }
+      if (k === 'Enter' && ui.selected && !ui.openCard) { e.preventDefault(); ui.setOpenCard(ui.selected); return; }
+      if ((k === 'Delete' || k === 'Backspace') && sel.length) {
+        e.preventDefault();
+        trashTodo(store, sel);
+        ui.select(null);
+        ui.showToast(sel.length > 1 ? `${sel.length}개를 휴지통으로 옮겼습니다` : '휴지통으로 옮겼습니다');
+        return;
+      }
+      if (sel.length && !e.shiftKey) {
+        const today = todayStr(ctx);
+        if (lower === 't' || lower === 'e') {
+          e.preventDefault();
+          sel.forEach((id) => setWhen(store, id, { kind: 'date', date: today, evening: lower === 'e' }));
+          ui.showToast(lower === 't' ? 'Today로 옮겼습니다' : 'This Evening으로 옮겼습니다');
+          return;
+        }
+        if (lower === 's') { e.preventDefault(); ui.setOpenCard(sel[0]!, 'when'); return; }
+        if (lower === 'd') { e.preventDefault(); ui.setOpenCard(sel[0]!, 'deadline'); return; }
+        if (lower === 'b') { e.preventDefault(); cal.openTimeSheet(sel[0]!); return; }
+      }
+      // Type Travel: start typing anywhere with nothing selected.
+      if (!sel.length && k.length === 1 && /\S/.test(k)) { e.preventDefault(); setFinder({ kind: 'travel', initial: k }); }
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, [createHere, ui, store, quick, cal, ctx, finder]);
+
+  const go = (path: string, select?: string) => { navigate(path); if (select) { ui.select(select); setTimeout(() => reveal(select), 50); } };
+  const travel = useMemo(() => travelItems(s, ctx, go), [s, ctx]); // eslint-disable-line react-hooks/exhaustive-deps
+  const move = useMemo(() => finder?.kind === 'move' ? moveItems(s, (loc, label) => {
+    finder.ids.forEach((id) => moveTodo(store, id, loc));
+    ui.select(null);
+    ui.showToast(`${label}(으)로 옮겼습니다`);
+  }) : null, [s, finder, store, ui]);
+
+  if (!finder) return null;
+  return finder.kind === 'travel'
+    ? <Finder label="Type Travel" placeholder="리스트, 프로젝트, 태그, 할 일 찾기" initial={finder.initial} items={travel} onClose={() => setFinder(null)} />
+    : <Finder label="이동" placeholder="어디로 옮길까요?" items={move!} onClose={() => setFinder(null)} />;
+}

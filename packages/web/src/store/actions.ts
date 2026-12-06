@@ -57,7 +57,17 @@ export function completeTodo(s: Store, id: string, zone = localZone()) {
 }
 export const reopenTodo = (s: Store, id: string) => s.commit([put('todos', id, { status: 'open', completedAt: null })], '다시 열기');
 export const cancelTodo = (s: Store, id: string, zone = localZone()) => s.commit([put('todos', id, { status: 'canceled', completedAt: nowZoned(zone) })], '취소');
+/** Permanent delete (blank new rows, emptying Trash). Not undoable: tombstones win over later puts. */
 export const deleteTodo = (s: Store, id: string) => s.commit([{ kind: 'del', collection: 'todos', id }], '삭제');
+/** Move to Trash: a field put, so it syncs and Ctrl+Z restores it. */
+export const trashTodo = (s: Store, ids: string[], zone = localZone()) =>
+  s.commit(ids.map((id) => put('todos', id, { trashedAt: nowZoned(zone) })), '휴지통으로 이동');
+export const restoreTodo = (s: Store, id: string) => s.commit([put('todos', id, { trashedAt: null })], '휴지통에서 되살리기');
+export function emptyTrash(s: Store) {
+  const ids = s.replica.state.todos.filter((t) => t.trashedAt).map((t) => t.id);
+  const blocks = s.replica.state.blocks.filter((b) => ids.includes(b.todoId)).map((b) => b.id);
+  s.commit([...ids.map((id) => ({ kind: 'del' as const, collection: 'todos' as const, id })), ...blocks.map((id) => ({ kind: 'del' as const, collection: 'blocks' as const, id }))], '휴지통 비우기');
+}
 
 export const setWhen = (s: Store, id: string, when: When) => updateTodo(s, id, { when }, '날짜 변경');
 

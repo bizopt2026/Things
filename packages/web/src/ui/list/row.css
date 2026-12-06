@@ -24,3 +24,5 @@
 .deadline.soon, .deadline.overdue { color: var(--due); font-weight: 600; }
 .row-input { flex: 1; border: 0; outline: 0; background: transparent; padding: 0; min-width: 0; }
 .row-context { color: var(--text-3); font-size: var(--fs-small); flex: none; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-action { font-size: 12px; color: var(--accent); padding: 2px 8px; border-radius: 5px; }
+.row-action:hover { background: var(--bg-hover); }

@@ -1,7 +1,7 @@
 import { effectiveWhen, isAnytime, isInbox, isSomeday, isToday, type Ctx, type State, type Todo } from '@todo/core';
 
 export const byOrder = (a: { order: string }, b: { order: string }) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0);
-export const openTodosOf = (s: State, projectId: string) => s.todos.filter((t) => t.location.kind === 'project' && t.location.projectId === projectId);
+export const openTodosOf = (s: State, projectId: string) => s.todos.filter((t) => !t.trashedAt && t.location.kind === 'project' && t.location.projectId === projectId);
 
 export function projectProgress(s: State, projectId: string): number {
   const all = openTodosOf(s, projectId).filter((t) => t.status !== 'canceled');

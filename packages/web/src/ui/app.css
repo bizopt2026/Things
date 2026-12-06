@@ -44,3 +44,5 @@
 .sync-dot.idle { background: var(--done); } .sync-dot.offline { background: var(--star); } .sync-dot.error { background: var(--due); }
 .ghost-btn { color: var(--text-2); font-size: 13px; padding: 6px 10px; border-radius: 6px; }
 .ghost-btn:hover { background: var(--bg-hover); color: var(--text); }
+.head-action { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.head-action .icon { width: 14px; height: 14px; }

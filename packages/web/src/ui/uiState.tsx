@@ -3,9 +3,12 @@ import { completeTodo } from '../store/actions';
 import { useStoreInstance } from '../store/useStore';
 
 export const LINGER_MS = 1200;
+export type CardPanel = 'when' | 'deadline' | 'tags' | 'repeat' | null;
 interface UiState {
   selected: string | null; select(id: string | null): void;
-  openCard: string | null; setOpenCard(id: string | null): void;
+  /** Extra rows in a Shift/Ctrl range selection (the focus row is `selected`). */
+  multi: Set<string>; setMulti(ids: Set<string>): void;
+  openCard: string | null; setOpenCard(id: string | null, panel?: CardPanel): void; cardPanel: CardPanel;
   editingTitle: string | null; setEditingTitle(id: string | null): void;
   lingering: Set<string>; toggleComplete(id: string): void;
   toast: { text: string; key: number } | null; showToast(text: string): void; hideToast(): void;
@@ -15,8 +18,12 @@ export const useUi = () => { const c = useContext(Ctx); if (!c) throw new Error(
 
 export function UiProvider({ children }: { children: ReactNode }) {
   const store = useStoreInstance();
-  const [selected, select] = useState<string | null>(null);
-  const [openCard, setOpenCard] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [multi, setMulti] = useState<Set<string>>(new Set());
+  const select = useCallback((id: string | null) => { setSelected(id); setMulti(new Set()); }, []);
+  const [openCard, setOpenCardRaw] = useState<string | null>(null);
+  const [cardPanel, setCardPanel] = useState<CardPanel>(null);
+  const setOpenCard = useCallback((id: string | null, panel: CardPanel = null) => { setOpenCardRaw(id); setCardPanel(panel); }, []);
   const [editingTitle, setEditingTitle] = useState<string | null>(null);
   const [lingering, setLingering] = useState<Set<string>>(new Set());
   const [toast, setToast] = useState<UiState['toast']>(null);
@@ -47,7 +54,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
     }, LINGER_MS));
   }, [store, showToast]);
 
-  const value = useMemo(() => ({ selected, select, openCard, setOpenCard, editingTitle, setEditingTitle, lingering, toggleComplete, toast, showToast, hideToast }),
-    [selected, openCard, editingTitle, lingering, toggleComplete, toast, showToast, hideToast]);
+  const value = useMemo(() => ({ selected, select, multi, setMulti, openCard, setOpenCard, cardPanel, editingTitle, setEditingTitle, lingering, toggleComplete, toast, showToast, hideToast }),
+    [selected, select, multi, openCard, setOpenCard, cardPanel, editingTitle, lingering, toggleComplete, toast, showToast, hideToast]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

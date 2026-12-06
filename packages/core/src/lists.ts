@@ -61,3 +61,10 @@ export function trash(s: State): Todo[] {
   const ms = (t: Todo) => (t.trashedAt ? Temporal.ZonedDateTime.from(t.trashedAt).epochMilliseconds : 0);
   return s.todos.filter(isTrashed).sort((a, b) => ms(b) - ms(a));
 }
+
+/** The state without deleted areas, projects, headings and tags (they stay stored so a delete can be undone). */
+export function liveState(s: State): State {
+  const keep = <T extends { trashedAt?: string }>(xs: T[]) => (xs.some((x) => x.trashedAt) ? xs.filter((x) => !x.trashedAt) : xs);
+  const areas = keep(s.areas), projects = keep(s.projects), headings = keep(s.headings), tags = keep(s.tags);
+  return areas === s.areas && projects === s.projects && headings === s.headings && tags === s.tags ? s : { ...s, areas, projects, headings, tags };
+}

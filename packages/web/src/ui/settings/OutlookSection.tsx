@@ -1,3 +1,4 @@
+import { ConfirmSheet } from '../manage';
 import { useEffect, useState } from 'react';
 import type { Conn } from '../../sync/connection';
 import { connectGraph, connectIcs, disconnectOutlook, importOutlookNow, refreshOutlook, saveOutlookSettings, useOutlook, type OutlookStatus } from '../../sync/outlook';
@@ -24,6 +25,7 @@ export function OutlookSection({ conn }: { conn: Conn }) {
   const [ics, setIcs] = useState('');
   const [err, setErr] = useState('');
   const [icsErr, setIcsErr] = useState('');
+  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5]);
@@ -112,10 +114,10 @@ export function OutlookSection({ conn }: { conn: Conn }) {
       {connected && (
         <div className="set-actions">
           <button className="set-btn" disabled={busy} onClick={() => void run(() => importOutlookNow(conn))}>지금 가져오기</button>
-          <button className="set-btn quiet" disabled={busy} onClick={() => {
-            if (!window.confirm('Outlook 연결을 끊을까요? 가져온 회사 일정이 앱에서 사라집니다.')) return;
-            void run(() => disconnectOutlook(conn));
-          }}>Outlook 연결 끊기</button>
+          <button className="set-btn quiet" disabled={busy} onClick={() => setAsking(true)}>Outlook 연결 끊기</button>
+          {asking && <ConfirmSheet label="Outlook 연결 끊기" action="연결 끊기" onClose={() => setAsking(false)} onConfirm={() => void run(() => disconnectOutlook(conn))}>
+            가져온 회사 일정이 앱에서 사라집니다. 다시 연결하면 다시 가져옵니다.
+          </ConfirmSheet>}
         </div>
       )}
     </section>

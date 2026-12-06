@@ -35,8 +35,8 @@ export function NavGroups({ large = false }: { large?: boolean }) {
         <nav className="side-group" aria-label="프로젝트">{projects.filter((p) => !p.areaId).map(projectLink)}</nav>
       )}
       {areas.map((a) => (
-        <nav key={a.id} className="side-group" aria-label={a.title}>
-          <Link to={`/area/${a.id}`} className="side-item side-area"><BoxIcon style={{ opacity: 0.6 }} />{a.title}</Link>
+        <nav key={a.id} className="side-group area" aria-label={a.title || '새 영역'}>
+          <Link to={`/area/${a.id}`} className="side-item side-area"><BoxIcon /><span>{a.title || '새 영역'}</span></Link>
           {projects.filter((p) => p.areaId === a.id).map(projectLink)}
         </nav>
       ))}
@@ -50,7 +50,7 @@ export function NewListButtons() {
   return (
     <>
       <button onClick={() => { const id = createProject(store, { title: '' }); navigate(`/project/${id}`); }}><PlusIcon />새 프로젝트</button>
-      <button onClick={() => { const t = window.prompt('영역 이름'); if (t?.trim()) navigate(`/area/${createArea(store, t.trim())}`); }}>영역</button>
+      <button onClick={() => navigate(`/area/${createArea(store, '')}`)}>영역</button>
     </>
   );
 }

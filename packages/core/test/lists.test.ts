@@ -56,3 +56,13 @@ test('done and canceled todos appear only in logbook, newest first', () => {
   }
   expect(logbook(s).map((t) => t.id)).toEqual([d2.id, d1.id]);
 });
+
+test('liveState hides deleted areas, projects, headings and tags, and keeps identity when none are deleted', async () => {
+  const { liveState } = await import('../src/lists');
+  const base = { areas: [{ id: 'a', title: 'A', order: 'a', tagIds: [] }], projects: [], headings: [], tags: [{ id: 't', title: 'T', trashedAt: '2026-12-07T10:00:00+09:00[Asia/Seoul]' }], todos: [], events: [], blocks: [] } as never;
+  const live = liveState(base);
+  expect((live as { tags: unknown[] }).tags).toHaveLength(0);
+  expect((live as { areas: unknown[] }).areas).toHaveLength(1);
+  const clean = { ...(base as object), tags: [] } as never;
+  expect(liveState(clean)).toBe(clean);
+});

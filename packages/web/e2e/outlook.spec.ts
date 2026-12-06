@@ -46,8 +46,8 @@ test('event editor warns 반영 안 됨 at level 3', async ({ page }) => {
   await expect(page.getByRole('dialog')).toContainText('Outlook에 반영 안 됨');
   await page.keyboard.press('Escape');
   await page.goto('/settings');
-  page.once('dialog', (d) => d.accept());
   await outlook(page).getByRole('button', { name: 'Outlook 연결 끊기' }).click();
+  await page.getByRole('dialog', { name: 'Outlook 연결 끊기' }).getByRole('button', { name: '연결 끊기' }).click();
   await expect(outlook(page)).toContainText('연결 안 됨');
 });
 

@@ -60,7 +60,8 @@ function ListRow({ todo: t, options }: { todo: Todo; options?: RowOptions }) {
 
 export function SectionedList({ sections, empty }: { sections: Section[]; empty?: ReactNode }) {
   const total = sections.reduce((n, s) => n + s.todos.length, 0);
-  if (!total && empty) return <>{empty}</>;
+  // A section that shows even when empty (a project's heading) means the list is not empty.
+  if (!total && empty && !sections.some((s) => s.footer)) return <>{empty}</>;
   return (
     <>
       {sections.map((s) => (s.todos.length || s.footer) ? (

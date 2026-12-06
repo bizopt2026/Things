@@ -1,8 +1,11 @@
 import { NAV } from './nav';
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { buildToday, deadlineState, effectiveWhen, logbook, trash, type Todo, type When } from '@todo/core';
 import { useReplica, useStoreInstance } from '../store/useStore';
-import { createHeading, createTodo, deleteProject, emptyTrash, restoreTodo, updateProject } from '../store/actions';
+import { createHeading, createTodo, deleteArea, deleteHeading, deleteProject, emptyTrash, restoreTodo, trashArea, trashHeading, trashProject, updateArea, updateHeading, updateProject } from '../store/actions';
+import { ConfirmSheet, NameInput, PageMenu } from './manage';
+import { XIcon } from './icons';
+import type { Heading } from '@todo/core';
 import { SectionedList } from './list/ListView';
 import { anytimeTodos, byOrder, contextLabel, inboxTodos, projectProgress, somedayTodos } from './lists';
 import { longDate, todayStr, useCtx } from './time';
@@ -101,13 +104,16 @@ export function SomedayPage() {
 export function TrashPage() {
   const s = useReplica().state; const store = useStoreInstance(); const ui = useUi();
   const todos = useMemo(() => trash(s), [s]);
+  const [asking, setAsking] = useState(false);
   return (
     <div className="page">
       <PageHead icon={<TrashIcon style={{ color: 'var(--text-2)' }} />} title="휴지통">
-        {todos.length > 0 && <button className="ghost-btn head-action" onClick={() => {
-          if (window.confirm(`휴지통의 ${todos.length}개를 영구히 지울까요? 되돌릴 수 없습니다.`)) { emptyTrash(store); ui.showToast('휴지통을 비웠습니다'); }
-        }}>휴지통 비우기</button>}
+        {todos.length > 0 && <button className="ghost-btn head-action" onClick={() => setAsking(true)}>휴지통 비우기</button>}
       </PageHead>
+      {asking && <ConfirmSheet label="휴지통 비우기" action="영구히 지우기" onClose={() => setAsking(false)}
+        onConfirm={() => { emptyTrash(store); ui.showToast('휴지통을 비웠습니다'); }}>
+        휴지통의 {todos.length}개를 영구히 지웁니다. 되돌릴 수 없습니다.
+      </ConfirmSheet>}
       <SectionedList sections={[{ key: 'trash', todos, rowOptions: (t) => ({ context: contextLabel(t, s),
         trailing: <button className="row-action" onClick={(e) => { e.stopPropagation(); restoreTodo(store, t.id); ui.showToast('되살렸습니다'); }}>되살리기</button> }) }]}
         empty={<Empty icon={<TrashIcon />} text="휴지통이 비어 있습니다" add={false} />} />
@@ -127,8 +133,20 @@ export function LogbookPage() {
   );
 }
 
+/** A heading in a project: its name is edited in place; × deletes it (undoable). */
+function HeadingTitle({ h }: { h: Heading }) {
+  const store = useStoreInstance(); const ui = useUi();
+  return (
+    <>
+      <NameInput label="머리글 이름" placeholder="새 머리글" value={h.title} autoFocus={!h.title}
+        onSave={(v) => { if (v) updateHeading(store, h.id, { title: v }); else if (!h.title) deleteHeading(store, h.id); }} />
+      {h.title && <button className="icon-btn" aria-label="머리글 삭제" title="머리글 삭제" onClick={() => { trashHeading(store, h.id); ui.showToast('머리글을 지웠습니다'); }}><XIcon /></button>}
+    </>
+  );
+}
+
 export function ProjectPage({ id }: { id: string }) {
-  const store = useStoreInstance();
+  const store = useStoreInstance(); const ui = useUi();
   const s = useReplica().state;
   const p = s.projects.find((x) => x.id === id);
   // Leaving a project that was never named and holds nothing discards it.
@@ -137,7 +155,7 @@ export function ProjectPage({ id }: { id: string }) {
       if (location.pathname === `/project/${id}`) return; // still here (a remount, not a departure)
       const st = store.replica.state; const cur = st.projects.find((x) => x.id === id);
       const used = st.todos.some((t) => t.location.kind === 'project' && t.location.projectId === id) || st.headings.some((h) => h.projectId === id);
-      if (cur && !cur.title.trim() && !cur.notes.trim() && !used) deleteProject(store, id);
+      if (cur && !cur.trashedAt && !cur.title.trim() && !cur.notes.trim() && !used) deleteProject(store, id);
     });
   }, [id, store]);
   if (!p) return <div className="page"><PageHead title="프로젝트를 찾을 수 없습니다" /></div>;
@@ -147,16 +165,18 @@ export function ProjectPage({ id }: { id: string }) {
   return (
     <div className="page">
       <PageHead icon={<span style={{ color: 'var(--accent)' }}><PieIcon value={projectProgress(s, id)} /></span>}
-        title={<input key={id} className="row-input" aria-label="프로젝트 이름" placeholder="새 프로젝트" autoFocus={!p.title} defaultValue={p.title} style={{ fontSize: 'inherit', fontWeight: 'inherit' }}
-          onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== p.title) updateProject(store, id, { title: v }); }}
-          onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); e.stopPropagation(); }} />} />
+        title={<NameInput label="프로젝트 이름" placeholder="새 프로젝트" value={p.title} autoFocus={!p.title} onSave={(v) => { if (v) updateProject(store, id, { title: v }); }} />}>
+        <PageMenu label="프로젝트 메뉴" items={[
+          { label: '프로젝트 삭제', danger: true, run: () => { trashProject(store, id); navigate('/'); ui.showToast('프로젝트를 지웠습니다'); } },
+        ]} />
+      </PageHead>
       {p.notes && <p className="page-notes">{p.notes}</p>}
       <SectionedList sections={[
         { key: 'loose', todos: inHeading(undefined) },
-        ...headings.map((h) => ({ key: h.id, title: h.title, todos: inHeading(h.id) , footer: <span /> })),
+        ...headings.map((h) => ({ key: h.id, title: <HeadingTitle h={h} />, className: 'heading-title', todos: inHeading(h.id), footer: <span /> })),
       ]} empty={<Empty icon={<PieIcon value={0} />} text="이 프로젝트의 할 일이 여기에 모입니다" />} />
       <div style={{ marginTop: 24, display: 'flex', gap: 8 }}>
-        <button className="ghost-btn" onClick={() => { const t = window.prompt('머리글 이름'); if (t?.trim()) createHeading(store, id, t.trim()); }}>+ 머리글</button>
+        <button className="ghost-btn" onClick={() => createHeading(store, id, '')}>+ 머리글</button>
         <button className="ghost-btn" onClick={() => { updateProject(store, id, { status: 'done' }); navigate('/logbook'); }}>프로젝트 완료</button>
       </div>
     </div>
@@ -164,8 +184,17 @@ export function ProjectPage({ id }: { id: string }) {
 }
 
 export function AreaPage({ id }: { id: string }) {
-  const s = useReplica().state; const ctx = useCtx();
+  const s = useReplica().state; const ctx = useCtx(); const store = useStoreInstance(); const ui = useUi();
   const a = s.areas.find((x) => x.id === id);
+  // Leaving an area that was never named and holds nothing discards it.
+  useEffect(() => () => {
+    setTimeout(() => {
+      if (location.pathname === `/area/${id}`) return;
+      const st = store.replica.state; const cur = st.areas.find((x) => x.id === id);
+      const used = st.projects.some((p) => p.areaId === id) || st.todos.some((t) => t.location.kind === 'area' && t.location.areaId === id);
+      if (cur && !cur.title.trim() && !cur.trashedAt && !used) deleteArea(store, id);
+    });
+  }, [id, store]);
   if (!a) return <div className="page"><PageHead title="영역을 찾을 수 없습니다" /></div>;
   const projects = s.projects.filter((p) => p.areaId === id && p.status === 'open').sort(byOrder);
   const todos = s.todos.filter((t) => t.location.kind === 'area' && t.location.areaId === id && t.status === 'open' && !t.trashedAt &&
@@ -173,7 +202,11 @@ export function AreaPage({ id }: { id: string }) {
   const today = todayStr(ctx);
   return (
     <div className="page">
-      <PageHead icon={<BoxIcon />} title={a.title} />
+      <PageHead icon={<BoxIcon />} title={<NameInput label="영역 이름" placeholder="새 영역" value={a.title} autoFocus={!a.title} onSave={(v) => { if (v) updateArea(store, id, { title: v }); }} />}>
+        <PageMenu label="영역 메뉴" items={[
+          { label: '영역 삭제', danger: true, run: () => { trashArea(store, id); navigate('/'); ui.showToast('영역을 지웠습니다. 프로젝트와 할 일은 남아 있습니다'); } },
+        ]} />
+      </PageHead>
       {projects.length > 0 && <nav className="side-group" aria-label="프로젝트">{projects.map((p) => (
         <Link key={p.id} to={`/project/${p.id}`} className="side-item"><PieIcon value={projectProgress(s, p.id)} /><span>{p.title}</span></Link>))}</nav>}
       <SectionedList sections={[{ key: 'todos', todos, rowOptions: (t) => ({ showStar: t.when.kind === 'date' && t.when.date <= today }) }]} />

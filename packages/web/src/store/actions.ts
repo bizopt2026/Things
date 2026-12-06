@@ -111,6 +111,52 @@ export const updateProject = (s: Store, id: string, patch: Partial<Project>) => 
   const f: Record<string, unknown> = {}; for (const [k, v] of Object.entries(patch)) f[k] = v ?? null;
   s.commit([put('projects', id, f)], '프로젝트 변경');
 };
+const fieldsOf = (patch: Record<string, unknown>) => { const f: Record<string, unknown> = {}; for (const [k, v] of Object.entries(patch)) f[k] = v ?? null; return f; };
+export const updateArea = (s: Store, id: string, patch: Partial<Area>) => s.commit([put('areas', id, fieldsOf(patch))], '영역 변경');
+export const updateHeading = (s: Store, id: string, patch: Partial<Heading>) => s.commit([put('headings', id, fieldsOf(patch))], '머리글 변경');
+export const updateTag = (s: Store, id: string, patch: Partial<Tag>) => s.commit([put('tags', id, fieldsOf(patch))], '태그 변경');
+/** Only for an area that holds nothing (an untitled one left right after 영역). */
+export const deleteArea = (s: Store, id: string) => s.commit([{ kind: 'del', collection: 'areas', id }], '영역 삭제');
+/** Only for a heading never named and holding nothing. */
+export const deleteHeading = (s: Store, id: string) => s.commit([{ kind: 'del', collection: 'headings', id }], '머리글 삭제');
+
+/** Deletes a project and moves its open to-dos to the Trash, as one undoable step. */
+export function trashProject(s: Store, id: string, zone = localZone()) {
+  const at = nowZoned(zone);
+  const todos = s.replica.state.todos.filter((t) => t.location.kind === 'project' && t.location.projectId === id && !t.trashedAt && t.status === 'open');
+  s.commit([put('projects', id, { trashedAt: at }), ...todos.map((t) => put('todos', t.id, { trashedAt: at }))], '프로젝트 삭제');
+}
+/** Deletes an area; its projects stand alone and its to-dos go to the Inbox. Undoable. */
+export function trashArea(s: Store, id: string, zone = localZone()) {
+  const st = s.replica.state;
+  s.commit([
+    put('areas', id, { trashedAt: nowZoned(zone) }),
+    ...st.projects.filter((p) => p.areaId === id).map((p) => put('projects', p.id, { areaId: null })),
+    ...st.todos.filter((t) => t.location.kind === 'area' && t.location.areaId === id).map((t) => put('todos', t.id, { location: { kind: 'inbox' } })),
+  ], '영역 삭제');
+}
+/** Deletes a heading; its to-dos stay in the project, above the other headings. Undoable. */
+export function trashHeading(s: Store, id: string, zone = localZone()) {
+  const st = s.replica.state; const h = st.headings.find((x) => x.id === id);
+  if (!h) return;
+  s.commit([
+    put('headings', id, { trashedAt: nowZoned(zone) }),
+    ...st.todos.filter((t) => t.location.kind === 'project' && t.location.headingId === id).map((t) => put('todos', t.id, { location: { kind: 'project', projectId: h.projectId } })),
+  ], '머리글 삭제');
+}
+/** Deletes a tag and takes it off everything that had it. Undoable. */
+export function trashTag(s: Store, id: string, zone = localZone()) {
+  const st = s.replica.state;
+  const without = (ids: string[]) => ids.filter((x) => x !== id);
+  s.commit([
+    put('tags', id, { trashedAt: nowZoned(zone) }),
+    ...st.tags.filter((t) => t.parentId === id).map((t) => put('tags', t.id, { parentId: null })),
+    ...st.todos.filter((t) => t.tagIds.includes(id)).map((t) => put('todos', t.id, { tagIds: without(t.tagIds) })),
+    ...st.projects.filter((p) => p.tagIds.includes(id)).map((p) => put('projects', p.id, { tagIds: without(p.tagIds) })),
+    ...st.areas.filter((a) => a.tagIds.includes(id)).map((a) => put('areas', a.id, { tagIds: without(a.tagIds) })),
+  ], '태그 삭제');
+}
+
 export function createArea(s: Store, title: string): string {
   const id = uid();
   const a: Area = { id, title, tagIds: [], order: orderBetween(s, s.replica.state.areas) };

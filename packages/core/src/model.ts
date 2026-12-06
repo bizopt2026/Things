@@ -12,12 +12,12 @@ export type Location =
   | { kind: 'inbox' }
   | { kind: 'area'; areaId: Id }
   | { kind: 'project'; projectId: Id; headingId?: Id };
-export interface Area { id: Id; title: string; order: string; tagIds: Id[] }
+export interface Area { id: Id; title: string; order: string; tagIds: Id[]; trashedAt?: ZonedStr }
 export interface Project {
   id: Id; title: string; notes: string; areaId?: Id; when: When; deadline?: Deadline;
-  tagIds: Id[]; status: Status; order: string; completedAt?: ZonedStr;
+  tagIds: Id[]; status: Status; order: string; completedAt?: ZonedStr; trashedAt?: ZonedStr;
 }
-export interface Heading { id: Id; projectId: Id; title: string; order: string; archived: boolean }
+export interface Heading { id: Id; projectId: Id; title: string; order: string; archived: boolean; trashedAt?: ZonedStr }
 export interface ChecklistItem { id: Id; title: string; done: boolean; order: string }
 export interface Link { url: string; title: string }
 export interface Todo {
@@ -27,7 +27,7 @@ export interface Todo {
   /** Set when moved to Trash (a soft delete, so it syncs and can be undone). */
   trashedAt?: ZonedStr;
 }
-export interface Tag { id: Id; title: string; parentId?: Id; shortcut?: string }
+export interface Tag { id: Id; title: string; parentId?: Id; shortcut?: string; trashedAt?: ZonedStr }
 export type OutlookBusy = 'auto' | 'on' | 'off';
 export interface CalendarEvent {
   id: Id; title: string; start: ZonedStr; end: ZonedStr; allDay: boolean; location?: string;

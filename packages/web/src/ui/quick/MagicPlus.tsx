@@ -69,7 +69,7 @@ export function MagicPlus() {
   const drop = (d: Drop) => {
     if (d.kind === 'inbox') quick.openQuick();
     else if (d.kind === 'timeline') cal.openEvent(undefined, atMinutes(todayStr(ctx), d.min, ctx.zone));
-    else if (d.kind === 'heading' && projectId) { const t = window.prompt('머리글 이름'); if (t?.trim()) createHeading(store, projectId, t.trim(), d.after ? { after: d.after } : undefined); }
+    else if (d.kind === 'heading' && projectId) createHeading(store, projectId, '', d.after ? { after: d.after } : undefined); // named in place: the new heading's field takes focus
     else if (d.kind === 'row' && !isHome) newHere(d.before || d.after ? { before: d.before, after: d.after } : { top: true });
     else if (d.kind === 'row') quick.openQuick();
   };

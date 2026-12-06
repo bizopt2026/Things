@@ -4,6 +4,7 @@ import { loadConn, registerWithCode, registerWithSecret, requestPairCode, saveCo
 import { startSync } from '../../sync/start';
 import { getSyncClient, SYNC_TEXT, useSyncStatus } from '../syncStatus';
 import { Shortcuts } from '../Shortcuts';
+import { ConfirmSheet } from '../manage';
 import { finePointer } from '../pickers/Popover';
 import { PageHead } from '../pages';
 import { GearIcon } from '../icons';
@@ -49,6 +50,7 @@ function SyncSection({ conn, setConn }: { conn: Conn | null; setConn(c: Conn | n
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState<{ code: string; until: number } | null>(null);
+  const [asking, setAsking] = useState(false);
 
   const connect = async () => {
     setErr(''); setBusy(true);
@@ -93,10 +95,10 @@ function SyncSection({ conn, setConn }: { conn: Conn | null; setConn(c: Conn | n
             <button className="set-btn" onClick={async () => { try { setCode({ code: await requestPairCode(conn), until: Date.now() + 10 * 60_000 }); } catch (e) { setErr((e as Error).message); } }}>기기 연결 코드 만들기</button>
           )}
           {err && <p className="set-error" role="alert">{err}</p>}
-          <button className="set-btn quiet" onClick={() => {
-            if (!window.confirm('이 기기의 동기화 연결을 끊을까요? 이 기기의 데이터는 그대로 남습니다.')) return;
-            saveConn(null); setConn(null); startSync(store);
-          }}>연결 끊기</button>
+          <button className="set-btn quiet" onClick={() => setAsking(true)}>연결 끊기</button>
+          {asking && <ConfirmSheet label="동기화 연결 끊기" action="연결 끊기" onClose={() => setAsking(false)} onConfirm={() => { saveConn(null); setConn(null); startSync(store); }}>
+            이 기기는 더 이상 다른 기기와 맞추지 않습니다. 이 기기의 데이터는 그대로 남습니다.
+          </ConfirmSheet>}
         </div>
       )}
     </section>

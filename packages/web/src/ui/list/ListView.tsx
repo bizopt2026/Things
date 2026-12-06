@@ -14,7 +14,7 @@ export function TodoList({ todos, rowOptions }: { todos: Todo[]; rowOptions?: (t
     <ul className="list">
       <AnimatePresence initial={false}>
         {todos.map((t) => (
-          <motion.li key={t.id} layout={reduce ? false : 'position'}
+          <motion.li key={t.id} data-todo-id={t.id} layout={reduce ? false : 'position'}
             initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0, transition: { duration: 0.22, ease: [0.2, 0.8, 0.2, 1] } }}
             transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }} style={{ overflow: ui.openCard === t.id ? 'visible' : 'hidden' }}>
@@ -32,7 +32,7 @@ export function SectionedList({ sections, empty }: { sections: Section[]; empty?
   return (
     <>
       {sections.map((s) => (s.todos.length || s.footer) ? (
-        <section key={s.key} aria-label={typeof s.title === 'string' ? s.title : undefined}>
+        <section key={s.key} data-section={s.key} aria-label={typeof s.title === 'string' ? s.title : undefined}>
           {s.title && <h2 className={`section-title ${s.className ?? ''}`}>{s.title}</h2>}
           <TodoList todos={s.todos} rowOptions={s.rowOptions} />
           {s.footer}

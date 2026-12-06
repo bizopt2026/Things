@@ -23,7 +23,7 @@ export function NavGroups({ large = false }: { large?: boolean }) {
     <>
       <nav className="side-group" aria-label="리스트">
         {NAV.slice(0, 2).map((n) => (
-          <Link key={n.key} to={n.path} className="side-item">{n.icon}<span>{n.label}</span>
+          <Link key={n.key} to={n.path} className="side-item" data-drop={n.key === 'inbox' ? 'inbox' : undefined}>{n.icon}<span>{n.label}</span>
             {(n.key === 'inbox' ? c.inbox : c.today) > 0 && <span className="count">{n.key === 'inbox' ? c.inbox : c.today}</span>}</Link>
         ))}
       </nav>

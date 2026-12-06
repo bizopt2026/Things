@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import type { Todo } from '@todo/core';
 import { useReplica, useStoreInstance } from '../../store/useStore';
-import { setDeadline, setWhen, updateTodo } from '../../store/actions';
+import { deleteTodo, setDeadline, setWhen, updateTodo } from '../../store/actions';
 import { useUi } from '../uiState';
 import { deadlineLabel, todayStr, useCtx } from '../time';
 import { Notes } from './Notes';
@@ -29,7 +29,11 @@ export function TodoCard({ todo }: { todo: Todo }) {
   const checked = todo.status !== 'open' ? !ui.lingering.has(todo.id) : ui.lingering.has(todo.id);
 
   const saveTitle = () => { const t = title.trim(); if (t !== todo.title) updateTodo(store, todo.id, { title: t }, '제목 변경'); };
-  const close = () => { saveTitle(); ui.setOpenCard(null); };
+  const close = () => {
+    // An untouched new to-do (no title, notes or checklist) disappears instead of lingering as a blank row.
+    if (!title.trim() && !todo.notes.trim() && !todo.checklist.length && !todo.title) deleteTodo(store, todo.id); else saveTitle();
+    ui.setOpenCard(null);
+  };
   useEffect(() => { if (!todo.title) titleRef.current?.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const on = (e: PointerEvent) => {

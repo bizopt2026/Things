@@ -7,6 +7,7 @@ import { StoreContext } from './store/useStore';
 import { RouterProvider } from './ui/Router';
 import { UiProvider } from './ui/uiState';
 import { App } from './ui/App';
+import { QuickProvider } from './ui/quick/QuickEntry';
 import { createSyncClient } from './sync/client';
 import { loadConn, saveConn } from './sync/connection';
 import { setSyncClient } from './ui/syncStatus';
@@ -27,7 +28,7 @@ startSync(store);
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <StoreContext.Provider value={store}>
-      <RouterProvider><UiProvider><App /></UiProvider></RouterProvider>
+      <RouterProvider><UiProvider><QuickProvider><App /></QuickProvider></UiProvider></RouterProvider>
     </StoreContext.Provider>
   </StrictMode>,
 );

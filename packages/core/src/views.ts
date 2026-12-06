@@ -27,7 +27,8 @@ export function overlapsDay(start: ZonedStr, end: ZonedStr, date: DateStr, zone:
 }
 
 
-function itemsOn(state: State, date: DateStr, zone: string): TimelineItem[] {
+/** Timed and all-day items on one date: Outlook events, personal event occurrences and time blocks. */
+export function itemsOn(state: State, date: DateStr, zone: string): TimelineItem[] {
   const items: TimelineItem[] = [];
   for (const x of state.external) if (overlapsDay(x.start, x.end, date, zone)) items.push({ kind: 'external', event: x });
   for (const ev of state.events)

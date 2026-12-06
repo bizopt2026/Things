@@ -46,7 +46,8 @@ export function layout(items: TimelineItem[], date: string, zone: string, draggi
   return segs;
 }
 
-export function Timeline({ items, date, ctx, label }: { items: TimelineItem[]; date: string; ctx: Ctx; label: string }) {
+/** One day's timeline. `hours` pins the shown range (week view columns line up); `compact` drops the hour gutter. */
+export function Timeline({ items, date, ctx, label, hours, compact }: { items: TimelineItem[]; date: string; ctx: Ctx; label: string; hours?: [number, number]; compact?: boolean }) {
   const store = useStoreInstance();
   const ui = useUi();
   const cal = useCalendar();
@@ -55,7 +56,8 @@ export function Timeline({ items, date, ctx, label }: { items: TimelineItem[]; d
   const [live, setLive] = useState<{ id: string; s: number; e: number } | null>(null);
   const zone = ctx.zone;
   const nowMin = minutesOf(ctx.now.toZonedDateTimeISO(zone).toString(), date, zone);
-  const segs = layout(items, date, zone, !!dragTodo);
+  const segs = layout(items, date, zone, !!dragTodo && !hours, hours);
+  const gutter = compact ? 2 : 52;
   if (!segs.length) return null;
 
   const minAt = (seg: Seg, el: HTMLElement, clientY: number) => {
@@ -64,7 +66,7 @@ export function Timeline({ items, date, ctx, label }: { items: TimelineItem[]; d
   };
 
   return (
-    <section className="timeline" aria-label={label}>
+    <section className={`timeline${compact ? ' compact' : ''}`} aria-label={label}>
       {segs.map((seg, si) => (
         <div key={seg.from} className="tl-seg-wrap">
           {si > 0 && <div className="tl-gap" aria-hidden />}
@@ -91,12 +93,12 @@ export function Timeline({ items, date, ctx, label }: { items: TimelineItem[]; d
               const isLive = live && p.item.kind === 'block' && live.id === p.item.block.id;
               const s = isLive ? live.s : p.s, e = isLive ? live.e : p.e;
               const top = ((s - seg.from * 60) / 60) * HOUR_PX, height = Math.max(((e - s) / 60) * HOUR_PX - 2, 18);
-              const style = { top, height, left: `calc(52px + (100% - 52px) * ${p.lane / p.lanes})`, width: `calc((100% - 52px) / ${p.lanes} - 4px)` };
+              const style = { top, height, left: `calc(${gutter}px + (100% - ${gutter}px) * ${p.lane / p.lanes})`, width: `calc((100% - ${gutter}px) / ${p.lanes} - 4px)` };
               const time = `${fmtMin(s)}–${fmtMin(e)}`;
               if (p.item.kind === 'block') {
                 const b = p.item.block, todo = p.item.todo;
                 return (
-                  <div key={key(p.item)} className={`tl-item block${height < 30 ? ' short' : ''}`} style={style} tabIndex={0} aria-label={`${title(p.item)} ${time} 시간 블록`}
+                  <div key={key(p.item)} className={`tl-item block${height < 30 ? ' short' : ''}${todo.status === 'done' ? ' done' : ''}`} style={style} tabIndex={0} aria-label={`${title(p.item)} ${time} 시간 블록${todo.status === 'done' ? ' (완료)' : ''}`}
                     onPointerDown={(ev) => {
                       if ((ev.target as HTMLElement).closest('button')) return;
                       const resize = (ev.target as HTMLElement).classList.contains('tl-resize');

@@ -43,3 +43,12 @@
 .sheet-actions .primary { background: var(--accent); color: #fff; }
 .sheet-actions .primary:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
 .sheet-actions .danger { color: var(--due); }
+.ee-warn { grid-column: 1 / -1; margin: 0; padding: 8px 10px; border-radius: 8px; font-size: 13px; line-height: 1.45; color: var(--text); background: color-mix(in srgb, var(--due) 12%, transparent); }
+.tl-item.block.done { opacity: 0.55; }
+.tl-item.block.done .tl-title { text-decoration: line-through; }
+.timeline.compact { border: 0; padding: 0; }
+.timeline.compact .tl-hour span { display: none; }
+.timeline.compact .tl-hour:first-child { border-top-color: color-mix(in srgb, var(--line) 60%, transparent); }
+.timeline.compact .tl-now, .timeline.compact .tl-guide { left: 0; }
+.timeline.compact .tl-now::before { display: none; }
+.timeline.compact .tl-guide span { left: 2px; top: 2px; }

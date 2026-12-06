@@ -6,6 +6,7 @@ import { getSyncClient, useSyncStatus } from '../syncStatus';
 import { PageHead } from '../pages';
 import { GearIcon } from '../icons';
 import { useUi } from '../uiState';
+import { OutlookSection } from './OutlookSection';
 import './settings.css';
 
 const STATUS: Record<string, string> = { idle: '동기화됨', syncing: '동기화 중…', offline: '오프라인 — 연결되면 이어서 보냅니다', error: '동기화하지 못했습니다. 잠시 뒤 다시 시도합니다', local: '이 기기에만 저장됨' };
@@ -21,6 +22,7 @@ export function SettingsPage() {
       <PageHead icon={<GearIcon style={{ color: 'var(--text-2)' }} />} title="설정" />
       <SyncSection conn={conn} setConn={setConn} />
       {conn && <NotifySection conn={conn} />}
+      {conn && <OutlookSection conn={conn} />}
       {isIos() && !isStandalone() && (
         <section className="set-card hint" aria-label="홈 화면에 추가">
           <h2>iPhone에 설치하기</h2>

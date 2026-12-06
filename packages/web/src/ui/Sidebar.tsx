@@ -28,7 +28,7 @@ export function NavGroups({ large = false }: { large?: boolean }) {
         ))}
       </nav>
       <nav className="side-group" aria-label="일정">
-        {NAV.slice(2, 5).map((n) => <Link key={n.key} to={n.path} className="side-item">{n.icon}<span>{n.label}</span></Link>)}
+        {[NAV[2]!, NAV[6]!, NAV[3]!, NAV[4]!].map((n) => <Link key={n.key} to={n.path} className="side-item">{n.icon}<span>{n.label}</span></Link>)}
         <Link to="/logbook" className="side-item">{NAV[5]!.icon}<span>Logbook</span></Link>
         <Link to="/trash" className="side-item"><TrashIcon style={{ color: 'var(--text-3)' }} /><span>휴지통</span></Link>
       </nav>

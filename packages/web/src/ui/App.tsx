@@ -12,6 +12,7 @@ import { QuickEntry, useQuick } from './quick/QuickEntry';
 import { MagicPlus } from './quick/MagicPlus';
 import { TodayCalendar } from './today/TodayView';
 import { UpcomingPage } from './upcoming/UpcomingView';
+import { WeekPage } from './week/WeekView';
 import { useKeyboard } from './keyboard';
 import { TagPage } from './TagPage';
 import { SettingsPage } from './settings/Settings';
@@ -70,6 +71,7 @@ export function App() {
     case 'inbox': case 'add': page = <InboxPage />; break;
     case 'today': page = <TodayPage timeline={<TodayCalendar />} />; break;
     case 'upcoming': page = <UpcomingPage />; break;
+    case 'week': page = <WeekPage />; break;
     case 'anytime': page = <AnytimePage />; break;
     case 'someday': page = <SomedayPage />; break;
     case 'logbook': page = <LogbookPage />; break;

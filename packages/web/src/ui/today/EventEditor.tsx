@@ -7,6 +7,7 @@ import { useUi } from '../uiState';
 import { Sheet } from './Sheet';
 import { atMinutes, fmtMin, parseHm, snap } from './zoned';
 import './calendar.css';
+import { busyNotMirrored, useOutlook } from '../../sync/outlook';
 
 type Open = { kind: 'event'; id?: string; start?: ZonedStr; allDay?: boolean } | { kind: 'time'; todoId: string } | null;
 interface CalCtx { openEvent(id?: string, start?: ZonedStr, allDay?: boolean): void; openTimeSheet(todoId: string): void; showOutlook(): void }
@@ -66,8 +67,9 @@ function EventEditor({ id, start, allDay: allDayInit, onClose }: { id?: string; 
   const [alert, setAlert] = useState<string>(existing ? (existing.alertMinutes === null ? '' : String(existing.alertMinutes)) : String(DEFAULT_EVENT_ALERT_MINUTES));
   const [busy, setBusy] = useState<OutlookBusy>(existing?.outlookBusy ?? 'auto');
 
-  const save = () => {
-    if (!date) return;
+  const outlook = useOutlook();
+  const build = (): Omit<CalendarEvent, 'id'> | null => {
+    if (!date) return null;
     let s: ZonedStr, e: ZonedStr;
     if (allDay) { s = atMinutes(date, 0, zone); e = atMinutes(date, 1440, zone); }
     else {
@@ -81,6 +83,13 @@ function EventEditor({ id, start, allDay: allDayInit, onClose }: { id?: string; 
       ...(location.trim() ? { location: location.trim() } : {}),
       ...(repeat ? { repeat: { freq: repeat as Freq, interval: 1 } } : {}),
     };
+    return ev;
+  };
+  const draft = build();
+  const notMirrored = !!draft && busyNotMirrored(outlook, { ...draft, id: existing?.id ?? 'new' }, zone);
+  const save = () => {
+    const ev = build();
+    if (!ev) return;
     if (existing) updateEvent(store, existing.id, { ...ev, location: ev.location, repeat: ev.repeat });
     else createEvent(store, ev);
     ui.showToast(existing ? '일정을 고쳤습니다' : '일정을 추가했습니다');
@@ -102,6 +111,7 @@ function EventEditor({ id, start, allDay: allDayInit, onClose }: { id?: string; 
           <label>반복<select aria-label="반복" value={repeat} onChange={(e) => setRepeat(e.target.value)}>{REPEATS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           <label>알림<select aria-label="알림" value={alert} onChange={(e) => setAlert(e.target.value)}>{ALERTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           <label className="wide">Outlook에 바쁨 표시<select aria-label="Outlook에 바쁨 표시" value={busy} onChange={(e) => setBusy(e.target.value as OutlookBusy)}>{BUSY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          {notMirrored && <p className="ee-warn wide" role="note">Outlook에 반영 안 됨 — 지금 연결은 Outlook에 쓰지 못합니다. 회사 달력에서 직접 막아 두세요.</p>}
           <label className="wide">메모<textarea aria-label="메모" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         </div>
         <div className="sheet-actions">

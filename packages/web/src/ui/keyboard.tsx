@@ -33,7 +33,7 @@ export function useKeyboard(route: Route, createHere: () => string) {
       const sel = ui.selected ? [ui.selected, ...[...ui.multi].filter((x) => x !== ui.selected)] : [];
       const ids = rowIds();
 
-      if (e.altKey && !ctrl && /^Digit[1-6]$/.test(e.code)) { e.preventDefault(); navigate(NAV[Number(e.code.slice(5)) - 1]!.path); return; }
+      if (e.altKey && !ctrl && /^Digit[1-7]$/.test(e.code)) { e.preventDefault(); navigate(NAV[Number(e.code.slice(5)) - 1]!.path); return; }
       if (ctrl && lower === 'z') { e.preventDefault(); const l = e.shiftKey ? store.redo() : store.undo(); if (l) ui.showToast(`${e.shiftKey ? '다시 실행' : '되돌렸습니다'}: ${l}`); return; }
       if (ctrl && (k === 'Enter' || k === '.')) { if (sel.length) { e.preventDefault(); sel.forEach((id) => ui.toggleComplete(id)); } return; }
       if (ctrl && e.shiftKey && lower === 'm') { if (sel.length) { e.preventDefault(); setFinder({ kind: 'move', ids: sel }); } return; }

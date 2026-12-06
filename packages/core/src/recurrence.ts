@@ -5,7 +5,8 @@ import { toZoned, type DateStr, type Deadline, type ZonedStr } from './time';
 export type Freq = 'daily' | 'weekly' | 'monthly' | 'yearly';
 export interface DeadlineOffset { days: number; time?: string /* "HH:MM" */ }
 export type TodoRepeat =
-  | { mode: 'schedule'; freq: Freq; interval: number; weekdays?: number[] /* 1=Mon..7=Sun */; monthDay?: number; deadlineOffset?: DeadlineOffset }
+  | { mode: 'schedule'; freq: Freq; interval: number; weekdays?: number[] /* 1=Mon..7=Sun */; monthDay?: number;
+      /** First occurrence; keeps month-end and Feb 29 series from drifting. */ anchorDate?: DateStr; deadlineOffset?: DeadlineOffset }
   | { mode: 'afterCompletion'; unit: 'day' | 'week' | 'month'; amount: number; deadlineOffset?: DeadlineOffset };
 export interface EventRepeat { freq: Freq; interval: number }
 
@@ -21,9 +22,14 @@ function nextScheduled(r: Extract<TodoRepeat, { mode: 'schedule' }>, last: Tempo
     const monday = last.subtract({ days: last.dayOfWeek - 1 }).add({ weeks: n });
     return monday.add({ days: days[0]! - 1 });
   }
+  const anchor = r.anchorDate ? PD.from(r.anchorDate) : undefined;
   if (r.freq === 'monthly') {
     const target = last.with({ day: 1 }).add({ months: n });
-    return target.with({ day: Math.min(r.monthDay ?? last.day, target.daysInMonth) });
+    return target.with({ day: Math.min(r.monthDay ?? anchor?.day ?? last.day, target.daysInMonth) });
+  }
+  if (r.freq === 'yearly' && anchor) {
+    const target = PD.from({ year: last.year + n, month: anchor.month, day: 1 });
+    return target.with({ day: Math.min(anchor.day, target.daysInMonth) });
   }
   return last.add({ [UNIT[r.freq]]: n });
 }

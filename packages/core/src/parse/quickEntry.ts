@@ -16,7 +16,9 @@ export interface QuickEntryResult {
 }
 
 export const EVENT_DEFAULT_MINUTES = 60;
-const MARKERS = [/까지/g, /마감/g, /(?<![A-Za-z])(?:due|by)(?![A-Za-z])/gi];
+// 까지 counts only right after a recognized date/time; 마감/due/by only right before one.
+const AFTER_MARKER = /^\s?까지/;
+const BEFORE_MARKER = /(?:마감|(?<![A-Za-z])(?:due|by))\s?$/i;
 
 const mask = (text: string, s: Span, ch = ' ') => text.slice(0, s.start) + ch.repeat(s.end - s.start) + text.slice(s.end);
 
@@ -26,11 +28,12 @@ export function parseQuickEntry(text: string, ctx: Ctx): QuickEntryResult {
   const spans: Span[] = [date?.span, time?.span].filter((s): s is Span => !!s);
 
   const markerSpans: Span[] = [];
-  if (spans.length)
-    for (const re of MARKERS) {
-      re.lastIndex = 0;
-      for (let m = re.exec(text); m; m = re.exec(text)) markerSpans.push({ start: m.index, end: m.index + m[0].length });
-    }
+  for (const s of spans) {
+    const after = AFTER_MARKER.exec(text.slice(s.end));
+    if (after) markerSpans.push({ start: s.end, end: s.end + after[0].length });
+    const before = BEFORE_MARKER.exec(text.slice(0, s.start));
+    if (before) markerSpans.push({ start: before.index, end: s.start });
+  }
   const all = [...spans, ...markerSpans].sort((a, b) => a.start - b.start);
   let title = text;
   for (const s of all) title = mask(title, s);

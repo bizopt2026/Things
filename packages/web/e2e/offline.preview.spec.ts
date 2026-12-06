@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test.use({ baseURL: 'http://localhost:4173' });
+
 
 test('app loads offline after first visit', async ({ page, context }) => {
   await page.goto('/today');

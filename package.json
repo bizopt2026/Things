@@ -7,7 +7,7 @@
   ],
   "scripts": {
     "test": "npm test --workspaces --if-present",
-    "typecheck": "tsc --noEmit -p packages/core && tsc --noEmit -p packages/server",
+    "typecheck": "tsc --noEmit -p packages/core && tsc --noEmit -p packages/server && tsc --noEmit -p packages/web",
     "e2e": "npm run e2e -w packages/web --",
     "build:web": "npm run build -w packages/web"
   },

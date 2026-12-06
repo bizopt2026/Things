@@ -7,6 +7,7 @@ import { consumePairCode, createPairCode, deviceForToken, registerDevice, revoke
 export interface Deps { db: Db; adminSecret: string; now: () => number; hub?: Hub; extend?: (app: Hono<Env>, hub: Hub) => void }
 export type Env = { Variables: { device: string } };
 export const SYNC_PAGE = 5000;
+const PUBLIC_PATHS = new Set(['/api/push/key']);
 
 function isOp(x: unknown): x is Op {
   if (!x || typeof x !== 'object') return false;
@@ -32,6 +33,7 @@ export function createApp(deps: Deps): Hono<Env> {
   });
 
   app.use('/api/*', async (c, next) => {
+    if (PUBLIC_PATHS.has(c.req.path)) return next();
     const auth = c.req.header('authorization') ?? '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : c.req.query('token') ?? '';
     const device = token ? deviceForToken(db, token) : undefined;

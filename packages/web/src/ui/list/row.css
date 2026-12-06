@@ -1,5 +1,5 @@
 .row { position: relative; display: flex; align-items: center; gap: 10px; min-height: var(--row-h); padding: 0 10px; margin: 0 -10px; border-radius: 6px;
-  user-select: none; touch-action: pan-y; }
+  user-select: none; touch-action: pan-y pinch-zoom; }
 .row:hover { background: var(--bg-hover); }
 .row.selected { background: var(--bg-selected); }
 .check { width: 16px; height: 16px; flex: none; border: 1.5px solid var(--line-strong); border-radius: 4px; display: grid; place-items: center;

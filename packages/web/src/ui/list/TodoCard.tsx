@@ -29,9 +29,12 @@ export function TodoCard({ todo }: { todo: Todo }) {
   const checked = todo.status !== 'open' ? !ui.lingering.has(todo.id) : ui.lingering.has(todo.id);
 
   const saveTitle = () => { const t = title.trim(); if (t !== todo.title) updateTodo(store, todo.id, { title: t }, '제목 변경'); };
+  const notesFlush = useRef<(() => void) | null>(null);
   const close = () => {
+    notesFlush.current?.();
+    const cur = store.replica.state.todos.find((x) => x.id === todo.id) ?? todo;
     // An untouched new to-do (no title, notes or checklist) disappears instead of lingering as a blank row.
-    if (!title.trim() && !todo.notes.trim() && !todo.checklist.length && !todo.title) deleteTodo(store, todo.id); else saveTitle();
+    if (!title.trim() && !cur.notes.trim() && !cur.checklist.length && !cur.title) deleteTodo(store, todo.id); else saveTitle();
     ui.setOpenCard(null);
   };
   useEffect(() => { if (!todo.title) titleRef.current?.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -60,7 +63,7 @@ export function TodoCard({ todo }: { todo: Todo }) {
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); close(); } }} />
       </div>
       <div className="card-body">
-        <Notes value={todo.notes} onChange={(notes) => updateTodo(store, todo.id, { notes }, '메모 변경')} />
+        <Notes flushRef={notesFlush} value={todo.notes} onChange={(notes) => updateTodo(store, todo.id, { notes }, '메모 변경')} />
         {todo.links.map((l) => <a key={l.url} className="card-link" href={l.url} target="_blank" rel="noopener noreferrer"><LinkIcon />{l.title || l.url}</a>)}
         {(todo.checklist.length > 0 || checklistKick > 0) &&
           <Checklist items={todo.checklist} focusNew={checklistKick} onChange={(checklist) => updateTodo(store, todo.id, { checklist }, '체크리스트 변경')} />}

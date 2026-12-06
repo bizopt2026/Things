@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { Store, memoryPersist } from '../src/store/store';
-import { createTodo, updateTodo, completeTodo, setDeadline } from '../src/store/actions';
+import { createTodo, updateTodo, completeTodo, setDeadline, createEvent, deleteEvent, deleteTodo } from '../src/store/actions';
+import type { Persist, Saved } from '../src/store/store';
 
 const persist = () => memoryPersist();
 
@@ -25,7 +26,7 @@ test('undo reverts a title edit and a create', async () => {
   expect(s.undo()).toBe('제목 변경');
   expect(s.replica.state.todos[0]!.title).toBe('a');
   s.undo();
-  expect(s.replica.state.todos).toEqual([]);
+  expect(s.replica.state.todos.filter((t) => !t.trashedAt)).toEqual([]);
   expect(s.undo()).toBeNull();
 });
 test('redo re-applies an undone change', async () => {
@@ -42,7 +43,7 @@ test('receive applies remote ops and advances seq; acked trims pending', async (
   s.receive([{ kind: 'put', collection: 'todos', id: 'r1', fields: { title: 'remote' }, hlc: '000000000000005-00000-X' }], 7);
   expect(s.seq).toBe(7);
   expect(s.replica.state.todos.map((t) => t.title).sort()).toEqual(['mine', 'remote']);
-  s.acked(1);
+  s.acked(s.pending.slice(0, 1));
   expect(s.pending).toEqual([]);
 });
 test('completeTodo on a weekly repeating todo creates the next occurrence with anchorDate kept', async () => {
@@ -70,4 +71,66 @@ test('createTodo between two rows gets an order key between them', async () => {
   const b = createTodo(s, { title: 'b' }, { after: a, before: c });
   const order = [...s.replica.state.todos].sort((x, y) => (x.order < y.order ? -1 : 1)).map((t) => t.id);
   expect(order).toEqual([a, b, c]);
+});
+
+const live = (s: Store) => s.replica.state.todos.filter((t) => !t.trashedAt).map((t) => t.title).sort();
+test('create, undo, redo brings the todo back', async () => {
+  const s = await Store.open(persist());
+  createTodo(s, { title: 'a' });
+  s.undo();
+  expect(live(s)).toEqual([]);
+  s.redo();
+  expect(live(s)).toEqual(['a']);
+});
+test('completing a repeating todo, undo, redo keeps the next occurrence', async () => {
+  const s = await Store.open(persist());
+  const id = createTodo(s, { title: '주간', when: { kind: 'date', date: '2026-12-07', evening: false },
+    repeat: { mode: 'schedule', freq: 'weekly', interval: 1, anchorDate: '2026-12-07' } });
+  completeTodo(s, id, 'Asia/Seoul');
+  s.undo();
+  expect(live(s)).toEqual(['주간']);
+  s.redo();
+  expect(live(s)).toEqual(['주간', '주간']);
+  expect(s.replica.state.todos.filter((t) => !t.trashedAt && t.status === 'open')).toHaveLength(1);
+});
+test('deleting an event can be undone', async () => {
+  const s = await Store.open(persist());
+  const id = createEvent(s, { title: '치과', start: '2026-12-07T14:00:00+09:00[Asia/Seoul]', end: '2026-12-07T15:00:00+09:00[Asia/Seoul]',
+    allDay: false, notes: '', alertMinutes: 10, outlookBusy: 'auto' });
+  deleteEvent(s, id);
+  expect(s.replica.state.events.filter((e) => !e.trashedAt)).toEqual([]);
+  s.undo();
+  expect(s.replica.state.events.filter((e) => !e.trashedAt).map((e) => e.id)).toEqual([id]);
+});
+test('a permanent delete is not put on the undo stack', async () => {
+  const s = await Store.open(persist());
+  const id = createTodo(s, { title: '' });
+  deleteTodo(s, id);
+  expect(s.undo()).toBe('할 일 추가');
+});
+test('a failed save does not stop later saves', async () => {
+  const inner = memoryPersist();
+  let fail = true;
+  const p: Persist = { load: () => inner.load(), save: async (x: Saved) => { if (fail) { fail = false; throw new Error('quota'); } await inner.save(x); } };
+  const s = await Store.open(p);
+  createTodo(s, { title: 'a' });
+  await s.flush().catch(() => {});
+  createTodo(s, { title: 'b' });
+  await s.flush();
+  expect((await inner.load())!.replica.state.todos.map((t) => t.title).sort()).toEqual(['a', 'b']);
+});
+test('two tabs sharing storage keep each other\'s edits and stamp distinct clocks', async () => {
+  const p = persist();
+  const a = await Store.open(p, () => 1000);
+  const b = await Store.open(p, () => 1000);
+  createTodo(a, { title: 'from a' });
+  createTodo(b, { title: 'from b' });
+  expect(a.pending[0]!.hlc).not.toBe(b.pending[0]!.hlc);
+  await a.flush();
+  await b.flush();
+  const disk = (await p.load())!;
+  expect(disk.replica.state.todos.map((t) => t.title).sort()).toEqual(['from a', 'from b']);
+  expect(disk.pending).toHaveLength(2);
+  await a.reloadFromDisk();
+  expect(live(a)).toEqual(['from a', 'from b']);
 });

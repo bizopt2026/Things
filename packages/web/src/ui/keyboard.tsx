@@ -29,7 +29,7 @@ export function useKeyboard(route: Route, createHere: () => string) {
       const k = e.key, ctrl = e.ctrlKey || e.metaKey, lower = k.toLowerCase();
       if (e.code === 'KeyN' && (e.altKey || (ctrl && e.shiftKey))) { e.preventDefault(); quick.openQuick(); return; }
       if (e.code === 'KeyK' && ctrl) { e.preventDefault(); setFinder({ kind: 'travel', initial: '' }); return; }
-      if (isTyping(e) || quick.prefill || finder || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (e.defaultPrevented || (e.target as HTMLElement).closest?.('.timeline') || isTyping(e) || quick.prefill || finder || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       const sel = ui.selected ? [ui.selected, ...[...ui.multi].filter((x) => x !== ui.selected)] : [];
       const ids = rowIds();
 

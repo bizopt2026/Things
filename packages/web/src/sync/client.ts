@@ -34,7 +34,7 @@ export function createSyncClient(store: Store, conn: Conn, fetchImpl: typeof fet
       if (res.status === 401) throw Object.assign(new Error('unauthorized'), { unauthorized: true });
       if (!res.ok) throw new Error(`sync ${res.status}`);
       const body = (await res.json()) as { seq: number; ops: Op[]; more?: boolean };
-      store.acked(ops.length);
+      store.acked(ops);
       store.receive(body.ops, body.seq);
       more = !!body.more;
     }

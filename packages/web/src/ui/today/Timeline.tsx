@@ -118,7 +118,7 @@ export function Timeline({ items, date, ctx, label }: { items: TimelineItem[]; d
                       window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
                     }}
                     onDoubleClick={() => { ui.select(todo.id); ui.setOpenCard(todo.id); }}
-                    onKeyDown={(ev) => { if (ev.key === 'Backspace' || ev.key === 'Delete') { ev.preventDefault(); deleteBlock(store, b.id); ui.showToast('시간 블록을 지웠습니다'); } }}>
+                    onKeyDown={(ev) => { if (ev.key === 'Backspace' || ev.key === 'Delete') { ev.preventDefault(); ev.stopPropagation(); deleteBlock(store, b.id); ui.showToast('시간 블록을 지웠습니다'); } }}>
                     <span className="tl-time">{fmtMin(s)}</span><span className="tl-title">{title(p.item)}</span>
                     <button className="tl-x" aria-label="시간 블록 지우기" onClick={() => { deleteBlock(store, b.id); ui.showToast('시간 블록을 지웠습니다'); }}>×</button>
                     <div className="tl-resize" aria-hidden />

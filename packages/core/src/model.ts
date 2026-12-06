@@ -32,8 +32,10 @@ export type OutlookBusy = 'auto' | 'on' | 'off';
 export interface CalendarEvent {
   id: Id; title: string; start: ZonedStr; end: ZonedStr; allDay: boolean; location?: string;
   notes: string; repeat?: EventRepeat; alertMinutes: number | null; outlookBusy: OutlookBusy;
+  /** Soft delete, so deleting is undoable and syncs. */
+  trashedAt?: ZonedStr;
 }
-export interface TimeBlock { id: Id; todoId: Id; start: ZonedStr; end: ZonedStr }
+export interface TimeBlock { id: Id; todoId: Id; start: ZonedStr; end: ZonedStr; trashedAt?: ZonedStr }
 export interface ExternalEvent { id: Id; title: string; start: ZonedStr; end: ZonedStr; allDay: boolean; location?: string }
 export interface State {
   areas: Area[]; projects: Project[]; headings: Heading[]; todos: Todo[]; tags: Tag[];

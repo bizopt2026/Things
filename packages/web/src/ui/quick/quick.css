@@ -24,3 +24,4 @@
 .insert-line { position: fixed; z-index: 39; height: 2px; border-radius: 1px; background: var(--accent); pointer-events: none; }
 .insert-line::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--accent); background: var(--bg); }
 .insert-line.heading { height: 3px; }
+.qe-warn { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--warn, #e5a00d) 14%, transparent); font-size: 13px; line-height: 1.4; }

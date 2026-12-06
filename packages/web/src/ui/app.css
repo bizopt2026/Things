@@ -46,3 +46,8 @@
 .ghost-btn:hover { background: var(--bg-hover); color: var(--text); }
 .head-action { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
 .head-action .icon { width: 14px; height: 14px; }
+
+/* iOS zooms into any focused field under 16px: keep text fields at 16px on phones. */
+@media (max-width: 899px) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select { font-size: 16px !important; }
+}

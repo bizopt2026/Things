@@ -65,8 +65,11 @@ export const trashTodo = (s: Store, ids: string[], zone = localZone()) =>
 export const restoreTodo = (s: Store, id: string) => s.commit([put('todos', id, { trashedAt: null })], '휴지통에서 되살리기');
 export function emptyTrash(s: Store) {
   const ids = s.replica.state.todos.filter((t) => t.trashedAt).map((t) => t.id);
-  const blocks = s.replica.state.blocks.filter((b) => ids.includes(b.todoId)).map((b) => b.id);
-  s.commit([...ids.map((id) => ({ kind: 'del' as const, collection: 'todos' as const, id })), ...blocks.map((id) => ({ kind: 'del' as const, collection: 'blocks' as const, id }))], '휴지통 비우기');
+  const st = s.replica.state;
+  const blocks = st.blocks.filter((b) => b.trashedAt || ids.includes(b.todoId)).map((b) => b.id);
+  const events = st.events.filter((e) => e.trashedAt).map((e) => e.id);
+  const del = (collection: 'todos' | 'blocks' | 'events') => (id: string): OpDraft => ({ kind: 'del', collection, id });
+  s.commit([...ids.map(del('todos')), ...blocks.map(del('blocks')), ...events.map(del('events'))], '휴지통 비우기');
 }
 
 export const setWhen = (s: Store, id: string, when: When) => updateTodo(s, id, { when }, '날짜 변경');
@@ -126,7 +129,8 @@ export const updateEvent = (s: Store, id: string, patch: Partial<CalendarEvent>)
   const f: Record<string, unknown> = {}; for (const [k, v] of Object.entries(patch)) f[k] = v ?? null;
   s.commit([put('events', id, f)], '일정 변경');
 };
-export const deleteEvent = (s: Store, id: string) => s.commit([{ kind: 'del', collection: 'events', id }], '일정 삭제');
+/** Soft delete (trashedAt), so Ctrl+Z brings it back; emptying Trash removes it for good. */
+export const deleteEvent = (s: Store, id: string, zone = localZone()) => s.commit([put('events', id, { trashedAt: nowZoned(zone) })], '일정 삭제');
 
 export function addBlock(s: Store, todoId: string, start: ZonedStr, zone = localZone()): string {
   const t = todo(s, todoId);
@@ -139,5 +143,5 @@ export function addBlock(s: Store, todoId: string, start: ZonedStr, zone = local
 }
 export const updateBlock = (s: Store, id: string, start: ZonedStr, end: ZonedStr) =>
   s.commit([put('blocks', id, { start, end })], '시간 변경');
-export const deleteBlock = (s: Store, id: string) => s.commit([{ kind: 'del', collection: 'blocks', id }], '시간 삭제');
+export const deleteBlock = (s: Store, id: string, zone = localZone()) => s.commit([put('blocks', id, { trashedAt: nowZoned(zone) })], '시간 삭제');
 export const blockMinutes = (start: ZonedStr, end: ZonedStr) => (toZoned(end).epochMilliseconds - toZoned(start).epochMilliseconds) / 60_000;

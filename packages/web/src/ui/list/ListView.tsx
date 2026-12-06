@@ -50,7 +50,7 @@ function ListRow({ todo: t, options }: { todo: Todo; options?: RowOptions }) {
       className={g.dx > 20 ? 'swipe-right' : g.dx < -20 ? 'swipe-left' : g.drag ? 'lifted' : undefined}
       initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
       exit={{ opacity: 0, height: 0, transition: { duration: 0.22, ease: [0.2, 0.8, 0.2, 1] } }}
-      transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }} style={{ overflow: open ? 'visible' : 'hidden', touchAction: g.drag ? 'none' : 'pan-y' }}
+      transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }} style={{ overflow: open ? 'visible' : 'hidden', touchAction: g.drag ? 'none' : 'pan-y pinch-zoom' }}
       {...(open ? {} : g.handlers)}>
       {open ? <TodoCard todo={t} /> : <TodoRow todo={t} {...options} style={g.dx ? { transform: `translateX(${g.dx}px)` } : undefined} />}
       {g.drag?.line && <span aria-hidden data-testid="reorder-line" className="reorder-line" style={{ top: g.drag.line.y - 1, left: g.drag.line.left, width: g.drag.line.width }} />}

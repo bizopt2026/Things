@@ -41,6 +41,12 @@ describe('busy mirroring', () => {
     expect(wantedBusy(s, wh, ...window).map((w) => w.start)).toEqual([Z('2026-12-07T10:00'), Z('2026-12-14T10:00'), Z('2026-12-21T10:00'), Z('2026-12-28T10:00')]);
   });
 
+  test('trashed events and trashed blocks are not wanted', () => {
+    const b1: TimeBlock = { id: 'b1', todoId: 't1', start: Z('2026-12-07T14:00'), end: Z('2026-12-07T15:00'), trashedAt: Z('2026-12-06T10:00') };
+    const s = state({ todos: [todo('t1')], blocks: [b1], events: [ev('a', '2026-12-07T10:00', '2026-12-07T11:00', { trashedAt: Z('2026-12-06T10:00') })] });
+    expect(wantedBusy(s, wh, ...window)).toEqual([]);
+  });
+
   test('a time block during work hours is wanted unless its to-do is trashed', () => {
     const b1: TimeBlock = { id: 'b1', todoId: 't1', start: Z('2026-12-07T14:00'), end: Z('2026-12-07T15:00') };
     const b2: TimeBlock = { id: 'b2', todoId: 't2', start: Z('2026-12-07T14:00'), end: Z('2026-12-07T15:00') };

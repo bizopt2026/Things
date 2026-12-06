@@ -9,6 +9,8 @@ import { todayStr, useCtx } from '../time';
 import { useUi } from '../uiState';
 import { interpret, rangeKey, type Kind } from './interpret';
 import { ParsedPreview } from './ParsedPreview';
+import { getSyncClient } from '../syncStatus';
+import { loadConn } from '../../sync/connection';
 import './quick.css';
 
 export interface QuickPrefill { title?: string; notes?: string; url?: string; when?: string; closeAfter?: boolean }
@@ -28,6 +30,21 @@ export function QuickProvider({ children }: { children: ReactNode }) {
 function target(route: Route) {
   const [a] = route.parts;
   return a === 'add' ? { parts: [] as string[] } : route;
+}
+
+/** Closes a quick-entry window only once the item is on disk (and, briefly, sent to the server). */
+async function closeWhenSaved(store: ReturnType<typeof useStoreInstance>) {
+  try { await store.flush(); } catch { return; } // keep the window open: the item is not saved yet
+  const sync = getSyncClient();
+  if (sync) await Promise.race([sync.syncNow(), new Promise((r) => setTimeout(r, 3000))]);
+  window.close();
+}
+
+/** On iOS, /add opened in Safari (e.g. from a Shortcut) has its own storage, separate from the home-screen app. */
+export function isDetachedBrowser(): boolean {
+  if (!/iPhone|iPad|iPod/.test(navigator.userAgent)) return false;
+  const standalone = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+  return !standalone && !loadConn();
 }
 
 export function QuickEntry() {
@@ -61,7 +78,7 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
   const finish = () => {
     onClose();
     if (route.parts[0] === 'add') {
-      if (prefill.closeAfter) window.close();
+      if (prefill.closeAfter) void closeWhenSaved(store);
       navigate('/inbox', true);
     }
   };
@@ -116,6 +133,9 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
         <textarea className="qe-notes" aria-label="메모" placeholder="메모" rows={notes ? 2 : 1} value={notes} onChange={(e) => setNotes(e.target.value)} />
         {prefill.url && <div className="qe-link">{prefill.url}</div>}
         <ParsedPreview it={it} ctx={ctx} place={place} onKind={setKind} />
+        {route.parts[0] === 'add' && isDetachedBrowser() && (
+          <p className="qe-warn" role="note">이 브라우저에만 저장됩니다. 홈 화면 앱과 합치려면 설정에서 이 브라우저도 동기화에 연결하세요.</p>
+        )}
       </motion.div>
     </div>
   );

@@ -8,6 +8,9 @@ import { deadlineLabel, todayStr, useCtx } from '../time';
 import { CheckIcon, ChecklistIcon, FlagIcon, MoonIcon, NoteIcon, RepeatIcon, StarIcon, LinkIcon } from '../icons';
 import './row.css';
 
+/** HTML drag-and-drop only with a mouse or pen: on touch, long-press gestures reorder instead. */
+const finePointer = () => typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
+
 /** Shift-click: select the run between the focus row and this one; Ctrl/⌘-click: toggle this one. */
 export function extendSelection(ui: ReturnType<typeof useUi>, id: string, range: boolean) {
   const ids = [...document.querySelectorAll<HTMLElement>('main li[data-todo-id]')].map((el) => el.dataset.todoId!);
@@ -47,7 +50,7 @@ export const TodoRow = forwardRef<HTMLDivElement, { todo: Todo } & RowOptions>(f
 
   return (
     <div ref={ref} className={`row${ui.selected === todo.id || ui.multi.has(todo.id) ? ' selected' : ''}${checked ? ' done' : ''}`} data-id={todo.id}
-      draggable={!editing && !closed}
+      draggable={!editing && !closed && finePointer()}
       onDragStart={(e) => { e.dataTransfer.setData(TODO_MIME, todo.id); e.dataTransfer.setData('text/plain', todo.title); e.dataTransfer.effectAllowed = 'move'; setDragTodo(todo.id); }}
       onDragEnd={() => setDragTodo(null)}
       style={style}

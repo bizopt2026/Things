@@ -24,7 +24,7 @@ export function dueAlerts(state: State, from: Temporal.Instant, to: Temporal.Ins
     }
   }
   for (const ev of state.events) {
-    if (typeof ev.alertMinutes !== 'number' || typeof ev.start !== 'string' || typeof ev.end !== 'string') continue;
+    if (ev.trashedAt || typeof ev.alertMinutes !== 'number' || typeof ev.start !== 'string' || typeof ev.end !== 'string') continue;
     try {
     const zone = toZoned(ev.start).timeZoneId;
     const lead = ev.alertMinutes;

@@ -10,7 +10,7 @@ interface Row { source_key: string; graph_id: string; start: string; end: string
 export function wantedBusy(state: State, wh: WorkHours, from: string, to: string): Wanted[] {
   const out: Wanted[] = [];
   for (const ev of state.events)
-    for (const o of expandEventOccurrences(ev, from, to, wh.zone))
+    if (!ev.trashedAt) for (const o of expandEventOccurrences(ev, from, to, wh.zone))
       if (shouldMarkBusy({ ...ev, start: o.start, end: o.end }, wh)) out.push({ key: `event:${ev.id}:${o.start}`, start: o.start, end: o.end });
   const inWindow = (s: ZonedStr, e: ZonedStr) => {
     for (let d = Temporal.PlainDate.from(from); Temporal.PlainDate.compare(d, Temporal.PlainDate.from(to)) <= 0; d = d.add({ days: 1 }))
@@ -19,7 +19,7 @@ export function wantedBusy(state: State, wh: WorkHours, from: string, to: string
   };
   for (const b of state.blocks) {
     const t = state.todos.find((x) => x.id === b.todoId);
-    if (!t || t.trashedAt || t.status === 'canceled' || !inWindow(b.start, b.end)) continue;
+    if (!t || t.trashedAt || b.trashedAt || t.status === 'canceled' || !inWindow(b.start, b.end)) continue;
     const asEvent: CalendarEvent = { id: b.id, title: '', start: b.start, end: b.end, allDay: false, notes: '', alertMinutes: null, outlookBusy: 'auto' };
     if (shouldMarkBusy(asEvent, wh)) out.push({ key: `block:${b.id}`, start: b.start, end: b.end });
   }

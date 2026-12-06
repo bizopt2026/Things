@@ -59,3 +59,39 @@ export function applyOps(r: Replica, ops: Op[]): Replica {
 }
 
 export const applyOp = (r: Replica, op: Op): Replica => applyOps(r, [op]);
+
+/** State-based merge of two replicas (same op history semantics as applyOps): newest field stamp wins, tombstones win. */
+export function mergeReplicas(a: Replica, b: Replica): Replica {
+  const meta: Record<string, Meta> = { ...a.meta };
+  const cols = new Map<Collection, Map<string, Row>>();
+  const col = (c: Collection) => {
+    let m = cols.get(c);
+    if (!m) { m = new Map((a.state[c] as unknown as Row[]).map((x) => [x.id, x])); cols.set(c, m); }
+    return m;
+  };
+  for (const [key, bm] of Object.entries(b.meta)) {
+    const am = a.meta[key];
+    const i = key.indexOf(':');
+    const c = key.slice(0, i) as Collection; const id = key.slice(i + 1);
+    if (!COLLECTIONS.includes(c)) continue;
+    const deleted = am?.deleted && bm.deleted ? (am.deleted > bm.deleted ? am.deleted : bm.deleted) : am?.deleted ?? bm.deleted;
+    const fields: Record<string, Hlc> = { ...(am?.fields ?? {}) };
+    const bRow = (b.state[c] as unknown as Row[]).find((x) => x.id === id);
+    const row: Row = { ...(col(c).get(id) ?? {}), id };
+    let changed = false;
+    for (const [f, h] of Object.entries(bm.fields)) {
+      if (fields[f] !== undefined && fields[f]! >= h) continue;
+      fields[f] = h; changed = true;
+      const v = bRow?.[f];
+      if (v === undefined || v === null) delete row[f]; else row[f] = v;
+    }
+    if (deleted) { col(c).delete(id); meta[key] = { fields, deleted }; continue; }
+    if (!changed && am) continue;
+    col(c).set(id, row);
+    meta[key] = { fields };
+  }
+  const state = { ...a.state };
+  for (const [c, m] of cols)
+    (state as Record<Collection, unknown>)[c] = [...m.values()].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+  return { state, meta };
+}

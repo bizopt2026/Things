@@ -1,25 +1,32 @@
 import { get, set } from 'idb-keyval';
-import { applyOp, emptyReplica, newClock, receive as clockReceive, tick, type Clock, type Op, type Replica } from '@todo/core';
+import { Temporal } from '@js-temporal/polyfill';
+import { applyOp, emptyReplica, mergeReplicas, newClock, receive as clockReceive, tick, type Clock, type Collection, type Op, type Replica } from '@todo/core';
 
 export interface Saved { replica: Replica; pending: Op[]; clock: Clock; seq: number; deviceId: string }
-export interface Persist { load(): Promise<Saved | undefined>; save(s: Saved): Promise<void> }
+/** `channel` names a BroadcastChannel other tabs on the same storage listen on. */
+export interface Persist { load(): Promise<Saved | undefined>; save(s: Saved): Promise<void>; channel?: string }
 export type OpDraft = Op extends infer O ? (O extends Op ? Omit<O, 'hlc'> : never) : never;
 
-export const idbPersist = (key = 'todo.state'): Persist => ({ load: () => get<Saved>(key), save: (s) => set(key, s) });
+export const idbPersist = (key = 'todo.state'): Persist => ({ load: () => get<Saved>(key), save: (s) => set(key, s), channel: key });
 export function memoryPersist(): Persist {
   let saved: Saved | undefined;
   return { load: async () => (saved ? structuredClone(saved) : undefined), save: async (s) => { saved = structuredClone(s); } };
 }
 
-interface Entry { label: string; forward: OpDraft[]; inverse: OpDraft[] }
+/** Entries whose inverse deletes a row cannot be redone (tombstones win), so they skip the redo stack. */
+interface Entry { label: string; forward: OpDraft[]; inverse: OpDraft[]; redoable: boolean }
 const UNDO_LIMIT = 100;
+/** Rows that soft-delete via trashedAt: undoing their creation trashes them, so redo can revive them. */
+const SOFT: Collection[] = ['todos', 'events', 'blocks'];
+const nowZoned = () => Temporal.Now.zonedDateTimeISO().toString({ smallestUnit: 'second' });
 
-/** Inverse of a draft against the current replica: restores previous field values or deletes a new row. */
-function invert(r: Replica, op: OpDraft): OpDraft | null {
+/** Inverse of a put against the current replica: restores previous field values, or removes a new row. */
+function invert(r: Replica, op: OpDraft & { kind: 'put' }): OpDraft {
   const rows = r.state[op.collection] as unknown as Record<string, unknown>[];
   const existing = rows.find((x) => x.id === op.id);
-  if (op.kind === 'del') return existing ? { kind: 'put', collection: op.collection, id: op.id, fields: { ...existing } } : null;
-  if (!existing) return { kind: 'del', collection: op.collection, id: op.id };
+  if (!existing) return SOFT.includes(op.collection)
+    ? { kind: 'put', collection: op.collection, id: op.id, fields: { trashedAt: nowZoned() } }
+    : { kind: 'del', collection: op.collection, id: op.id };
   const fields: Record<string, unknown> = {};
   for (const f of Object.keys(op.fields)) fields[f] = existing[f] === undefined ? null : existing[f];
   return { kind: 'put', collection: op.collection, id: op.id, fields };
@@ -31,14 +38,25 @@ export class Store {
   private redoStack: Entry[] = [];
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
   private saving: Promise<void> = Promise.resolve();
-  private constructor(private persist: Persist, private now: () => number, private saved: Saved) {}
+  private acks = new Set<string>();
+  private channel: BroadcastChannel | null = null;
+  /** Last save failure, if the latest save failed (cleared by the next good one). */
+  saveError: unknown = null;
+  private constructor(private persist: Persist, private now: () => number, private saved: Saved) {
+    if (persist.channel && typeof BroadcastChannel !== 'undefined') {
+      this.channel = new BroadcastChannel(persist.channel);
+      this.channel.onmessage = () => { void this.reloadFromDisk(); };
+    }
+  }
 
   static async open(persist: Persist, now: () => number = Date.now): Promise<Store> {
-    const saved = (await persist.load()) ?? (() => {
+    const loaded = (await persist.load()) ?? (() => {
       const deviceId = crypto.randomUUID().slice(0, 8);
       return { replica: emptyReplica(), pending: [], clock: newClock(deviceId), seq: 0, deviceId };
     })();
-    return new Store(persist, now, saved);
+    // Each open store (tab, window) stamps with its own clock node, so two tabs never mint the same HLC.
+    const node = `${loaded.deviceId}-${crypto.randomUUID().slice(0, 4)}`;
+    return new Store(persist, now, { ...loaded, clock: { ...loaded.clock, device: node } });
   }
 
   get replica() { return this.saved.replica; }
@@ -64,16 +82,22 @@ export class Store {
     this.emit();
   }
 
+  /** Applies drafts as one undo step. A draft that deletes (`del`) is permanent: such a commit is not undoable. */
   commit(drafts: OpDraft[], label: string): void {
     if (!drafts.length) return;
+    if (drafts.some((d) => d.kind === 'del')) { this.apply(drafts); return; }
     let r = this.saved.replica;
     const inverse: OpDraft[] = [];
-    for (const d of drafts) {
+    const forward: OpDraft[] = [];
+    for (const d of drafts as (OpDraft & { kind: 'put' })[]) {
       const inv = invert(r, d);
-      if (inv) inverse.unshift(inv);
+      inverse.unshift(inv);
+      // A create revives on redo: its trashedAt is cleared explicitly.
+      forward.push(inv.kind === 'put' && 'trashedAt' in inv.fields && !('trashedAt' in d.fields) && !r.state[d.collection].some((x) => x.id === d.id)
+        ? { ...d, fields: { ...d.fields, trashedAt: null } } : d);
       r = applyOp(r, { ...d, hlc: 'zzzzzzzzzzzzzzz' } as Op);
     }
-    this.undoStack = [...this.undoStack.slice(-UNDO_LIMIT + 1), { label, forward: drafts, inverse }];
+    this.undoStack = [...this.undoStack.slice(-UNDO_LIMIT + 1), { label, forward, inverse, redoable: !inverse.some((x) => x.kind === 'del') }];
     this.redoStack = [];
     this.apply(drafts);
   }
@@ -81,7 +105,7 @@ export class Store {
   undo(): string | null {
     const e = this.undoStack.pop();
     if (!e) return null;
-    this.redoStack.push(e);
+    if (e.redoable) this.redoStack.push(e);
     this.apply(e.inverse);
     return e.label;
   }
@@ -102,8 +126,12 @@ export class Store {
     this.emit();
   }
 
-  acked(count: number): void {
-    this.saved = { ...this.saved, pending: this.saved.pending.slice(count) };
+  /** The server stored these ops: drop them from pending. */
+  acked(ops: Op[]): void {
+    const done = new Set(ops.map((o) => o.hlc));
+    if (this.acks.size > 10_000) this.acks.clear();
+    for (const h of done) this.acks.add(h);
+    this.saved = { ...this.saved, pending: this.saved.pending.filter((o) => !done.has(o.hlc)) };
     this.scheduleSave();
   }
 
@@ -120,10 +148,49 @@ export class Store {
     this.saveTimer = setTimeout(() => { void this.flush(); }, 50);
   }
 
+  /** Folds another tab's saved work (same device storage) into this store. Returns whether anything changed. */
+  private absorb(disk: Saved | undefined): boolean {
+    if (!disk) return false;
+    // Two tabs opened on empty storage minted different ids; the one on disk wins.
+    if (disk.deviceId !== this.saved.deviceId) this.saved = { ...this.saved, deviceId: disk.deviceId };
+    const mine = new Set(this.saved.pending.map((o) => o.hlc));
+    const extra = disk.pending.filter((o) => !mine.has(o.hlc) && !this.acks.has(o.hlc));
+    if (!extra.length && disk.seq <= this.saved.seq && disk.clock.ms <= this.saved.clock.ms) return false;
+    const advanced = extra.length > 0 || disk.seq > this.saved.seq;
+    let clock = this.saved.clock;
+    for (const o of extra) clock = clockReceive(clock, o.hlc, this.now());
+    if (disk.clock.ms > clock.ms) clock = { ...clock, ms: disk.clock.ms, counter: disk.clock.counter + 1 };
+    this.saved = { ...this.saved, clock, replica: mergeReplicas(this.saved.replica, disk.replica),
+      pending: [...this.saved.pending, ...extra], seq: Math.max(this.saved.seq, disk.seq) };
+    return advanced;
+  }
+
+  /** Another tab saved: merge its work in. */
+  reloadFromDisk(): Promise<void> {
+    this.saving = this.saving.catch(() => {}).then(async () => { if (this.absorb(await this.persist.load())) this.emit(); });
+    return this.saving;
+  }
+
+  /** Saves now. Merges what other tabs saved first, so tabs never overwrite each other. */
   async flush(): Promise<void> {
     clearTimeout(this.saveTimer);
-    const snapshot = this.saved;
-    this.saving = this.saving.then(() => this.persist.save(snapshot));
+    const run = async () => {
+      try {
+        const changed = this.absorb(await this.persist.load());
+        await this.persist.save(this.saved);
+        this.saveError = null;
+        this.channel?.postMessage('saved');
+        if (changed) this.emit();
+      } catch (e) {
+        this.saveError = e;
+        console.error('save failed', e);
+        this.emit();
+        clearTimeout(this.saveTimer);
+        this.saveTimer = setTimeout(() => { void this.flush(); }, 5_000);
+        throw e;
+      }
+    };
+    this.saving = this.saving.catch(() => {}).then(run);
     return this.saving;
   }
 }

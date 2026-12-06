@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>할 일 — 서버 연결</title>
+  <style>
+    :root { color-scheme: light dark; font-family: "Segoe UI", "Malgun Gothic", system-ui, sans-serif; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: Canvas; color: CanvasText; }
+    main { width: min(420px, 90vw); }
+    h1 { font-size: 22px; margin: 0 0 6px; }
+    p { margin: 0 0 18px; line-height: 1.55; color: color-mix(in srgb, CanvasText 80%, Canvas); font-size: 14px; }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+    input { font: inherit; font-size: 15px; padding: 9px 11px; border-radius: 8px; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); background: Canvas; color: CanvasText; }
+    button { margin-top: 14px; font: inherit; font-weight: 600; padding: 9px 18px; border: 0; border-radius: 8px; background: #2f7bf6; color: #fff; cursor: pointer; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    .err { color: #d93025; font-size: 13px; margin: 10px 0 0; min-height: 1em; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>서버 연결</h1>
+    <p>할 일 서버 주소를 넣으세요. 앱이 이 주소의 화면을 띄우고, <strong>Ctrl+Alt+Space</strong>로 어디서나 빠른 입력을 엽니다.</p>
+    <form id="f">
+      <label>서버 주소<input id="url" type="url" placeholder="https://todo.example.com" autofocus required /></label>
+      <button id="go" type="submit">연결</button>
+      <p class="err" id="err" role="alert"></p>
+    </form>
+  </main>
+  <script>
+    const f = document.getElementById('f'), url = document.getElementById('url'), err = document.getElementById('err'), go = document.getElementById('go');
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault(); err.textContent = ''; go.disabled = true;
+      try { await window.__TAURI__.core.invoke('set_server', { url: url.value }); }
+      catch (x) { err.textContent = String(x); go.disabled = false; }
+    });
+  </script>
+</body>
+</html>

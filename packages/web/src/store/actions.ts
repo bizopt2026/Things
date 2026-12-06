@@ -1,0 +1,133 @@
+import { generateKeyBetween } from 'fractional-indexing';
+import {
+  applyBlockToTodo, defaultDeadlineReminder, newBlock, nextTodoOccurrence, toZoned,
+  type Area, type CalendarEvent, type Deadline, type Heading, type Location, type Project, type Tag, type Todo, type When, type ZonedStr,
+} from '@todo/core';
+import { Temporal } from '@js-temporal/polyfill';
+import type { OpDraft, Store } from './store';
+
+const uid = () => crypto.randomUUID();
+export const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+const nowZoned = (zone = localZone()) => Temporal.Now.zonedDateTimeISO(zone).toString({ smallestUnit: 'second' });
+const todo = (s: Store, id: string) => s.replica.state.todos.find((t) => t.id === id);
+
+/** Order key between neighbours (ids); with no neighbours, after the last row overall. */
+export function orderBetween(s: Store, rows: { id: string; order: string }[], place?: { before?: string; after?: string }): string {
+  const sorted = [...rows].sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0));
+  const key = (id?: string) => (id ? sorted.find((r) => r.id === id)?.order ?? null : null);
+  let lo = key(place?.after), hi = key(place?.before);
+  if (place?.after && !place.before) { const i = sorted.findIndex((r) => r.id === place.after); hi = sorted[i + 1]?.order ?? null; }
+  if (place?.before && !place.after) { const i = sorted.findIndex((r) => r.id === place.before); lo = i > 0 ? sorted[i - 1]!.order : null; }
+  if (!place) lo = sorted[sorted.length - 1]?.order ?? null;
+  return generateKeyBetween(lo, hi);
+}
+
+const put = (collection: OpDraft['collection'], id: string, fields: Record<string, unknown>): OpDraft => ({ kind: 'put', collection, id, fields });
+
+export function createTodo(s: Store, init: Partial<Todo> & { title: string }, place?: { before?: string; after?: string; top?: boolean }): string {
+  const id = init.id ?? uid();
+  const rows = s.replica.state.todos;
+  const order = place?.top ? generateKeyBetween(null, [...rows].sort((a, b) => (a.order < b.order ? -1 : 1))[0]?.order ?? null) : orderBetween(s, rows, place);
+  const t: Todo = { id, notes: '', location: { kind: 'inbox' }, when: { kind: 'none' }, tagIds: [], checklist: [], reminders: [],
+    status: 'open', links: [], ...init, order };
+  s.commit([put('todos', id, { ...t })], '할 일 추가');
+  return id;
+}
+
+export function updateTodo(s: Store, id: string, patch: Partial<Todo>, label = '할 일 변경') {
+  const fields: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(patch)) fields[k] = v === undefined ? null : v;
+  s.commit([put('todos', id, fields)], label);
+}
+
+export function completeTodo(s: Store, id: string, zone = localZone()) {
+  const t = todo(s, id);
+  if (!t) return;
+  const ops: OpDraft[] = [put('todos', id, { status: 'done', completedAt: nowZoned(zone), ...(t.repeat ? { repeat: null } : {}) })];
+  if (t.repeat) {
+    const today = Temporal.Now.plainDateISO(zone).toString();
+    const last = t.when.kind === 'date' ? t.when.date : today;
+    const next = nextTodoOccurrence(t.repeat, last, today, zone);
+    const nid = uid();
+    ops.push(put('todos', nid, { ...t, id: nid, status: 'open', completedAt: null, checklist: t.checklist.map((c) => ({ ...c, done: false })),
+      when: { kind: 'date', date: next.when, evening: t.when.kind === 'date' ? t.when.evening : false },
+      deadline: next.deadline ?? null, reminders: next.deadline ? [defaultDeadlineReminder(next.deadline)].filter(Boolean) : [] }));
+  }
+  s.commit(ops, '완료');
+}
+export const reopenTodo = (s: Store, id: string) => s.commit([put('todos', id, { status: 'open', completedAt: null })], '다시 열기');
+export const cancelTodo = (s: Store, id: string, zone = localZone()) => s.commit([put('todos', id, { status: 'canceled', completedAt: nowZoned(zone) })], '취소');
+export const deleteTodo = (s: Store, id: string) => s.commit([{ kind: 'del', collection: 'todos', id }], '삭제');
+
+export const setWhen = (s: Store, id: string, when: When) => updateTodo(s, id, { when }, '날짜 변경');
+
+export function setDeadline(s: Store, id: string, d?: Deadline) {
+  const t = todo(s, id);
+  if (!t) return;
+  const prevAuto = t.deadline ? defaultDeadlineReminder(t.deadline) : null;
+  const reminders = t.reminders.filter((r) => r !== prevAuto);
+  const auto = d ? defaultDeadlineReminder(d) : null;
+  if (auto && !reminders.includes(auto)) reminders.push(auto);
+  updateTodo(s, id, { deadline: d, reminders }, '마감 변경');
+}
+
+export function moveTodo(s: Store, id: string, location: Location, place?: { before?: string; after?: string }) {
+  const order = orderBetween(s, s.replica.state.todos.filter((t) => t.id !== id), place);
+  updateTodo(s, id, { location, order }, '이동');
+}
+export function reorderTodo(s: Store, id: string, place: { before?: string; after?: string }) {
+  updateTodo(s, id, { order: orderBetween(s, s.replica.state.todos.filter((t) => t.id !== id), place) }, '순서 변경');
+}
+
+export function createProject(s: Store, init: Partial<Project> & { title: string }): string {
+  const id = uid();
+  const p: Project = { id, notes: '', when: { kind: 'none' }, tagIds: [], status: 'open', ...init, order: orderBetween(s, s.replica.state.projects) };
+  s.commit([put('projects', id, { ...p })], '프로젝트 추가');
+  return id;
+}
+export const updateProject = (s: Store, id: string, patch: Partial<Project>) => {
+  const f: Record<string, unknown> = {}; for (const [k, v] of Object.entries(patch)) f[k] = v ?? null;
+  s.commit([put('projects', id, f)], '프로젝트 변경');
+};
+export function createArea(s: Store, title: string): string {
+  const id = uid();
+  const a: Area = { id, title, tagIds: [], order: orderBetween(s, s.replica.state.areas) };
+  s.commit([put('areas', id, { ...a })], '영역 추가');
+  return id;
+}
+export function createHeading(s: Store, projectId: string, title: string, place?: { before?: string; after?: string }): string {
+  const id = uid();
+  const h: Heading = { id, projectId, title, archived: false, order: orderBetween(s, s.replica.state.headings.filter((x) => x.projectId === projectId), place) };
+  s.commit([put('headings', id, { ...h })], '머리글 추가');
+  return id;
+}
+export function createTag(s: Store, title: string, parentId?: string): string {
+  const id = uid();
+  const t: Tag = { id, title, ...(parentId ? { parentId } : {}) };
+  s.commit([put('tags', id, { ...t })], '태그 추가');
+  return id;
+}
+export function createEvent(s: Store, init: Omit<CalendarEvent, 'id'>): string {
+  const id = uid();
+  s.commit([put('events', id, { ...init, id })], '일정 추가');
+  return id;
+}
+export const updateEvent = (s: Store, id: string, patch: Partial<CalendarEvent>) => {
+  const f: Record<string, unknown> = {}; for (const [k, v] of Object.entries(patch)) f[k] = v ?? null;
+  s.commit([put('events', id, f)], '일정 변경');
+};
+export const deleteEvent = (s: Store, id: string) => s.commit([{ kind: 'del', collection: 'events', id }], '일정 삭제');
+
+export function addBlock(s: Store, todoId: string, start: ZonedStr, zone = localZone()): string {
+  const t = todo(s, todoId);
+  const id = uid();
+  const b = { id, ...newBlock(todoId, start) };
+  const ops: OpDraft[] = [put('blocks', id, { ...b })];
+  if (t) { const moved = applyBlockToTodo(t, b, zone); if (moved.when !== t.when) ops.push(put('todos', todoId, { when: moved.when })); }
+  s.commit(ops, '시간 잡기');
+  return id;
+}
+export const updateBlock = (s: Store, id: string, start: ZonedStr, end: ZonedStr) =>
+  s.commit([put('blocks', id, { start, end })], '시간 변경');
+export const deleteBlock = (s: Store, id: string) => s.commit([{ kind: 'del', collection: 'blocks', id }], '시간 삭제');
+export const blockMinutes = (start: ZonedStr, end: ZonedStr) => (toZoned(end).epochMilliseconds - toZoned(start).epochMilliseconds) / 60_000;

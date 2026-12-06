@@ -1,5 +1,5 @@
 import { NAV } from '../nav';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Temporal } from '@js-temporal/polyfill';
 import { buildToday, effectiveWhen, itemsOn, type Todo } from '@todo/core';
 import { useReplica } from '../../store/useStore';
@@ -42,6 +42,14 @@ export function WeekPage() {
       .sort((a, b) => { const wa = effectiveWhen(a, s), wb = effectiveWhen(b, s); const da = wa.kind === 'date' ? wa.date : today, db = wb.kind === 'date' ? wb.date : today; return da < db ? -1 : da > db ? 1 : a.order < b.order ? -1 : 1; });
   }, [s, ctx, days, today]);
 
+  // Phones show three days at a time: start the strip at today (or at Monday on another week).
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = scroller.current; if (!el) return;
+    const head = el.querySelector<HTMLElement>('.week-head.today') ?? el.querySelector<HTMLElement>('.week-head');
+    const gutter = el.querySelector<HTMLElement>('.week-corner')?.offsetWidth ?? 0;
+    el.scrollLeft = head ? head.offsetLeft - gutter : 0;
+  }, [monday]);
   const first = Temporal.PlainDate.from(days[0]!), last = Temporal.PlainDate.from(days[6]!);
   const rangeLabel = `${first.month}월 ${first.day}일 – ${last.month !== first.month ? `${last.month}월 ` : ''}${last.day}일`;
   return (
@@ -54,7 +62,8 @@ export function WeekPage() {
           <span className="week-range">{rangeLabel}</span>
         </div>
       </PageHead>
-      <div className="week-scroll"><div className="week-grid" style={{ ['--hours' as string]: to - from }}>
+      <div className="week-layout">
+      <div className="week-scroll" ref={scroller}><div className="week-grid" style={{ ['--hours' as string]: to - from }}>
         <div className="week-corner" aria-hidden />
         {days.map((d, i) => {
           const pd = Temporal.PlainDate.from(d);
@@ -78,8 +87,11 @@ export function WeekPage() {
           );
         })}
       </div></div>
-      <h2 className="week-todos-title">이번 주 할 일 <span>시간 칸으로 끌어 놓으면 시간을 잡습니다</span></h2>
-      <SectionedList sections={[{ key: 'week', todos }]} empty={<p className="week-empty">이번 주에 잡힌 할 일이 없습니다.</p>} />
+      <aside className="week-tray" aria-label="이번 주 할 일">
+        <h2 className="week-todos-title">이번 주 할 일 <span>시간 칸으로 끌어 놓으면 시간을 잡습니다</span></h2>
+        <SectionedList sections={[{ key: 'week', todos }]} empty={<p className="week-empty">이번 주에 잡힌 할 일이 없습니다.</p>} />
+      </aside>
+      </div>
     </div>
   );
 }

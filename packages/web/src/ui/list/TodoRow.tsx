@@ -27,9 +27,9 @@ export function extendSelection(ui: ReturnType<typeof useUi>, id: string, range:
   ui.select(focus); ui.setMulti(set);
 }
 
-export interface RowOptions { showStar?: boolean; context?: string; trailing?: React.ReactNode; style?: React.CSSProperties }
+export interface RowOptions { showStar?: boolean; /** Replaces the deadline's date text (e.g. under that very day). */ deadlineText?: string; context?: string; trailing?: React.ReactNode; style?: React.CSSProperties }
 
-export const TodoRow = forwardRef<HTMLDivElement, { todo: Todo } & RowOptions>(function TodoRow({ todo, showStar, context, trailing, style }, ref) {
+export const TodoRow = forwardRef<HTMLDivElement, { todo: Todo } & RowOptions>(function TodoRow({ todo, showStar, context, trailing, style, deadlineText }, ref) {
   const store = useStoreInstance();
   const { tags, blocks } = useReplica().state;
   const ui = useUi();
@@ -90,7 +90,7 @@ export const TodoRow = forwardRef<HTMLDivElement, { todo: Todo } & RowOptions>(f
           return b && <span className="deadline block-time" aria-label={`시간 블록 ${hhmm(b)}`}><ClockIcon aria-hidden />{hhmm(b)}</span>;
         })()}
         {todo.deadline && !closed && (() => {
-          const d = deadlineLabel(todo.deadline, ctx);
+          const d = deadlineLabel(todo.deadline, ctx); if (deadlineText) d.text = deadlineText;
           return <span className={`deadline ${d.state}`} aria-label={`마감 ${d.text}`}><FlagIcon aria-hidden />{d.text}</span>;
         })()}
       </div>

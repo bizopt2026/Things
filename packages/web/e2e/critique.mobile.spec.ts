@@ -32,3 +32,20 @@ test('card pickers open as a full-width sheet on the phone, with + hidden', asyn
   const small = await page.evaluate(() => [...document.querySelectorAll('.popover button')].filter((b) => b.getBoundingClientRect().height < 43.5).map((b) => b.outerHTML.slice(0, 80) + ' ' + b.getBoundingClientRect().height));
   expect(small).toEqual([]);
 });
+
+test('week on the phone shows three whole days at a time, starting at today', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-17T10:00:00+09:00')); // a Thursday
+  await freshApp(page, '/week');
+  // Measured against the scrolling strip, which clips what lies past it.
+  const vw = await page.locator('.week-scroll').evaluate((e) => e.getBoundingClientRect().right);
+  const heads = page.locator('.week-head');
+  const seen = await heads.evaluateAll((els, w) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.left >= 30 && r.right <= w + 1; }).length, vw);
+  expect(seen).toBe(3);
+  // The three days fill the width: no fourth column peeking in.
+  const partly = await heads.evaluateAll((els, w) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.left < w - 1 && r.right > w + 1; }).length, vw);
+  expect(partly).toBe(0);
+  const today = page.locator('.week-head.today');
+  const r = (await today.boundingBox())!;
+  expect(r.x).toBeGreaterThan(30);
+  expect(r.x + r.width).toBeLessThanOrEqual(vw + 1);
+});

@@ -20,3 +20,27 @@
 .week-todos-title { font-size: 15px; font-weight: 700; margin: 0 0 6px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .week-todos-title span { font-size: 12px; font-weight: 400; color: var(--text-3); }
 .week-empty { color: var(--text-3); font-size: 14px; }
+
+/* Wide screens: the to-dos to book sit in a tray beside the grid, so they are in reach while dragging. */
+@media (min-width: 1180px) {
+  .page.week-page { max-width: 1320px; padding-left: 32px; padding-right: 32px; }
+  .week-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 24px; align-items: start; }
+  .week-scroll { margin-bottom: 0; }
+  .week-tray { position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow-y: auto; padding-top: 8px; }
+  .week-tray .week-todos-title { flex-direction: column; gap: 2px; }
+}
+
+/* Phones: three whole days per screen, swiped a day at a time; the hour gutter stays put. */
+@media (max-width: 899px) {
+  .week-scroll { scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .week-scroll::-webkit-scrollbar { display: none; }
+  .week-grid { grid-template-columns: 40px repeat(7, calc((100vw - 36px - 40px) / 3)); min-width: 0; }
+  .week-head, .week-col { scroll-snap-align: start; scroll-margin-left: 40px; }
+  .week-corner, .week-gutter { position: sticky; left: 0; z-index: 6; background: var(--bg); }
+  .page-head:has(.week-nav) { flex-wrap: wrap; row-gap: 6px; }
+  .week-nav button { white-space: nowrap; }
+}
+@media (min-width: 1180px) {
+  /* The tray is narrow: titles first; only an urgent deadline keeps its tag. */
+  .week-tray .row-meta > :not(.deadline.soon):not(.deadline.overdue) { display: none; }
+}

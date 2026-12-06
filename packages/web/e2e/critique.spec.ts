@@ -99,3 +99,39 @@ test.describe('Today page', () => {
     await expect(page.locator('main .empty')).toContainText('Alt+N');
   });
 });
+
+test.describe('Upcoming', () => {
+  test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(new Date('2026-12-16T10:20:00+09:00')); });
+
+  test('empty days stay left-aligned in the day column (not the centred empty-state style)', async ({ page }) => {
+    await freshApp(page, '/upcoming');
+    const day = page.locator('section.up-day').first();
+    await expect(day).toBeVisible();
+    expect(await day.evaluate((el) => getComputedStyle(el).textAlign)).not.toBe('center');
+    expect(parseFloat(await day.evaluate((el) => getComputedStyle(el).marginTop))).toBeLessThan(40);
+  });
+
+  test('a time block row opens its to-do', async ({ page }) => {
+    await freshApp(page, '/upcoming');
+    await seed(page, `const id = a.createTodo(store, { title: '내일 집중', when: { kind: 'date', date: '2026-12-17', evening: false } });
+      a.addBlock(store, id, '2026-12-17T09:00:00+09:00[Asia/Seoul]');`);
+    await page.locator('.up-item.block').click();
+    await expect(page.getByRole('group', { name: '할 일 편집' })).toBeVisible();
+    await expect(page.getByLabel('할 일 제목')).toHaveValue('내일 집중');
+  });
+
+  test('a deadline under its own day says 마감 instead of repeating the day', async ({ page }) => {
+    await freshApp(page, '/upcoming');
+    await seed(page, `a.createTodo(store, { title: '금 제출', deadline: { kind: 'date', date: '2026-12-18' } });`);
+    const row = page.getByRole('listitem').filter({ hasText: '금 제출' });
+    await expect(row.getByLabel('마감 이날')).toBeVisible();
+  });
+});
+
+test('week: the to-dos to drag sit beside the grid, visible without scrolling', async ({ page }) => {
+  await freshApp(page, '/week');
+  await seed(page, `const d = new Date(); const today = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    a.createTodo(store, { title: '끌어다 놓을 일', when: { kind: 'date', date: today, evening: false } });`);
+  const box = (await page.getByRole('listitem').filter({ hasText: '끌어다 놓을 일' }).boundingBox())!;
+  expect(box.y + box.height).toBeLessThan(800);
+});

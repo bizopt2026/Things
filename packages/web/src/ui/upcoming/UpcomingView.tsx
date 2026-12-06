@@ -1,3 +1,4 @@
+import { navigate } from '../Router';
 import { NAV } from '../nav';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Temporal } from '@js-temporal/polyfill';
@@ -68,7 +69,7 @@ function Day({ d, today, opts }: { d: UpcomingDay; today: string; opts: (t: Upco
     const k = i.kind === 'block' ? i.block.id : i.kind === 'event' ? `${i.event.id}${i.start}` : i.event.id;
     return (
       <li key={k}>
-        <button className={`up-item ${i.kind}`} onClick={() => (i.kind === 'event' ? cal.openEvent(i.event.id) : i.kind === 'external' ? cal.showOutlook() : undefined)}>
+        <button className={`up-item ${i.kind}`} onClick={() => (i.kind === 'event' ? cal.openEvent(i.event.id) : i.kind === 'external' ? cal.showOutlook() : navigate(`/todo/${i.todo.id}`))}>
           <span className="up-time">{time}</span><span className="up-bar" aria-hidden /><span className="up-title">{label}</span>
           {i.kind === 'external' && <span className="tl-tag">Outlook</span>}
         </button>
@@ -76,11 +77,11 @@ function Day({ d, today, opts }: { d: UpcomingDay; today: string; opts: (t: Upco
     );
   };
   return (
-    <section className={`up-day${empty ? ' empty' : ''}`} data-date={d.date} aria-label={`${h.label} ${h.sub}`.trim()}>
+    <section className={`up-day${empty ? ' is-empty' : ''}`} data-date={d.date} aria-label={`${h.label} ${h.sub}`.trim()}>
       <h2 className="up-head"><span className="up-num">{h.num}</span><span className="up-label">{h.label}</span>{h.sub && <span className="up-sub">{h.sub}</span>}</h2>
       {(allDay.length > 0 || timed.length > 0) && <ul className="up-items">{allDay.map(item)}{timed.map(item)}</ul>}
       {d.todos.length > 0 && <TodoList todos={d.todos} rowOptions={opts} />}
-      {d.deadlines.length > 0 && <TodoList todos={d.deadlines} rowOptions={opts} />}
+      {d.deadlines.length > 0 && <TodoList todos={d.deadlines} rowOptions={(t) => ({ ...opts(t), deadlineText: '이날' })} />}
       {d.repeats.length > 0 && (
         <ul className="up-items">
           {d.repeats.map((t) => <li key={t.id} className="up-repeat"><RepeatIcon aria-hidden /><span>{t.title}</span></li>)}

@@ -64,3 +64,43 @@ test('in selection mode only picked rows show a check, and completion boxes step
   expect(visibleChecks).toBe(1);
   await expect(page.locator('li[data-todo-id] [role="checkbox"]')).toHaveCount(0);
 });
+
+/** The element a finger at (dx, dy) from the centre of `el` lands on is `el` (or inside it). */
+async function hitArea(page: Page, sel: string) {
+  return page.evaluate((sel) => {
+    const out: string[] = [];
+    for (const el of [...document.querySelectorAll<HTMLElement>(sel)].slice(0, 3)) {
+      const r = el.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      for (const [dx, dy] of [[0, -21], [0, 21], [-21, 0], [21, 0]] as const) {
+        const hit = document.elementFromPoint(cx + dx, cy + dy);
+        if (!hit || !(hit === el || el.contains(hit))) out.push(`${sel} @${dx},${dy} → ${hit?.className || hit?.tagName}`);
+      }
+    }
+    return out;
+  }, sel);
+}
+
+test('small controls take a 44px finger target', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await page.evaluate(`(async () => { const { store, actions: a } = window.__todo;
+    const t = a.createTag(store, '집'); const id = a.createTodo(store, { title: '폰 카드', tagIds: [t], deadline: { kind: 'date', date: '2026-12-31' } });
+    a.updateTodo(store, id, { checklist: [{ id: 'c1', title: '하나', done: false, order: 'a' }] }); })()`);
+  await page.getByText('폰 카드').tap();
+  const misses = [
+    ...await hitArea(page, '.card .tools button'),
+    ...await hitArea(page, '.card .chips .chip'),
+    ...await hitArea(page, '.checklist .check'),
+    ...await hitArea(page, '.back'),
+  ];
+  await page.getByRole('button', { name: '언제' }).tap();
+  misses.push(...await hitArea(page, '.cal-nav button'));
+  expect(misses).toEqual([]);
+});
+
+test('card footer uses one chip style for tags too', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await page.evaluate(`(async () => { const { store, actions: a } = window.__todo; const t = a.createTag(store, '집'); a.createTodo(store, { title: '태그 카드', tagIds: [t] }); })()`);
+  await page.getByText('태그 카드').tap();
+  await expect(page.locator('.card .chips .chip', { hasText: '집' })).toBeVisible();
+  await expect(page.locator('.card .tag-pill')).toHaveCount(0);
+});

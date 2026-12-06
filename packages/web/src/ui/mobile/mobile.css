@@ -26,3 +26,27 @@ li.lifted .row { box-shadow: var(--shadow-card); border-radius: 8px; background:
 .row.selected .sel-dot { background: var(--accent); border-color: var(--accent); color: #fff; }
 .row .sel-dot .icon { width: 11px; height: 11px; }
 .row:not(.selected) .sel-dot .icon { visibility: hidden; }
+
+/* Finger targets: at least 44px, keeping the drawn size where the layout depends on it. */
+@media (pointer: coarse) {
+  .card .tools { gap: 0; }
+  .card .tools button { width: 44px; height: 44px; }
+  .chip, .check, .tl-x { position: relative; }
+  .card-foot { flex-wrap: wrap; row-gap: 8px; }
+  .card-foot .chips { flex-basis: 100%; row-gap: 12px; }
+  .card-foot .chips:empty { display: none; }
+  .card .tools { margin-left: auto; }
+  .chip { white-space: nowrap; }
+  .chip { height: 32px; }
+  .chip::after { content: ''; position: absolute; inset: -6px -3px; }
+  /* Measured from inside the 1.5px border: 17 + 2×14 = 45px. */
+  .check::after { content: ''; position: absolute; inset: -14px; }
+  /* A row's box reaches toward the screen edge, so a swipe that starts on the title is still a swipe. */
+  .row .check::after { inset: -14px -9px -14px -19px; }
+  .check.small { width: 20px; height: 20px; border-radius: 50%; }
+  .check.small svg { width: 13px; height: 13px; }
+  .checklist li { min-height: 44px; overflow: visible; }
+  .tl-x::after { content: ''; position: absolute; inset: -14px; }
+  .back { min-height: 44px; padding-right: 8px; }
+  .week-nav button { height: 44px; min-width: 44px; }
+}

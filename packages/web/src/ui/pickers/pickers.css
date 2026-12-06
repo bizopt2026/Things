@@ -49,3 +49,5 @@
   .field select, .field input { min-height: 44px; font-size: 16px; }
 }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+.cal-nav button { display: grid; place-items: center; }
+.cal-nav .icon { width: 14px; height: 14px; }

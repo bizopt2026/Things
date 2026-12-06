@@ -44,3 +44,5 @@
   /* The tray is narrow: titles first; only an urgent deadline keeps its tag. */
   .week-tray .row-meta > :not(.deadline.soon):not(.deadline.overdue) { display: none; }
 }
+.week-nav button { display: inline-grid; place-items: center; }
+.week-nav .icon { width: 14px; height: 14px; }

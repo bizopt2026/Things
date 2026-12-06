@@ -5,7 +5,7 @@ import { buildToday, effectiveWhen, itemsOn, type Todo } from '@todo/core';
 import { useReplica } from '../../store/useStore';
 import { todayStr, useCtx } from '../time';
 import { PageHead } from '../pages';
-import { CalendarIcon } from '../icons';
+import { CalendarIcon, ChevronLeft, ChevronRight } from '../icons';
 import { SectionedList } from '../list/ListView';
 import { AllDayRow, HOUR_PX, Timeline } from '../today/Timeline';
 import { minutesOf } from '../today/zoned';
@@ -56,9 +56,9 @@ export function WeekPage() {
     <div className="page week-page">
       <PageHead icon={<CalendarIcon style={{ color: '#8e6cd8' }} />} title={NAV[6]!.label}>
         <div className="week-nav" role="group" aria-label="주 이동">
-          <button onClick={() => setOffset((o) => o - 1)} aria-label="지난주">‹</button>
+          <button onClick={() => setOffset((o) => o - 1)} aria-label="지난주"><ChevronLeft /></button>
           <button onClick={() => setOffset(0)} disabled={offset === 0}>이번 주</button>
-          <button onClick={() => setOffset((o) => o + 1)} aria-label="다음 주">›</button>
+          <button onClick={() => setOffset((o) => o + 1)} aria-label="다음 주"><ChevronRight /></button>
           <span className="week-range">{rangeLabel}</span>
         </div>
       </PageHead>

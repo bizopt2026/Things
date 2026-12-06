@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from '../icons';
 import { Temporal } from '@js-temporal/polyfill';
 import { useState } from 'react';
 import './pickers.css';
@@ -9,8 +10,8 @@ export function Calendar({ value, today, onPick, months = 1, min }: { value?: st
   return (
     <div className="cal">
       <div className="cal-nav">
-        <button aria-label="이전 달" onClick={() => setStart(start.subtract({ months: 1 }))}>‹</button>
-        <button aria-label="다음 달" onClick={() => setStart(start.add({ months: 1 }))}>›</button>
+        <button aria-label="이전 달" onClick={() => setStart(start.subtract({ months: 1 }))}><ChevronLeft /></button>
+        <button aria-label="다음 달" onClick={() => setStart(start.add({ months: 1 }))}><ChevronRight /></button>
       </div>
       {Array.from({ length: months }, (_, i) => start.add({ months: i })).map((m) => {
         const lead = m.dayOfWeek - 1;

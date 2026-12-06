@@ -25,4 +25,4 @@
 .tools button:hover { background: var(--bg-hover); color: var(--text); }
 .tools .icon { width: 16px; height: 16px; }
 .card-pop { position: absolute; right: 8px; top: calc(100% - 4px); z-index: 30; }
-.card-pop .popover { position: static; }
+@media (min-width: 900px) { .card-pop .popover { position: static; } }

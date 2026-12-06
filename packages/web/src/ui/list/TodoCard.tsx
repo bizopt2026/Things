@@ -75,7 +75,7 @@ export function TodoCard({ todo }: { todo: Todo }) {
             {todo.when.kind === 'someday' ? <BoxIcon style={{ color: 'var(--someday)' }} /> : when === '오늘 저녁' ? <MoonIcon style={{ color: 'var(--evening)' }} /> : when === '오늘' ? <StarIcon style={{ color: 'var(--star)' }} /> : <CalendarIcon />}{when}</button>}
           {dl && <button className={`chip deadline ${dl.state}`} onClick={() => togglePanel('deadline')}><FlagIcon />마감 {dl.text}</button>}
           {todo.repeat && <button className="chip" onClick={() => togglePanel('repeat')}><RepeatIcon />{repeatText(todo.repeat)}</button>}
-          {tagNames.map((t) => <button key={t!.id} className="tag-pill" onClick={() => togglePanel('tags')}>{t!.title}</button>)}
+          {tagNames.map((t) => <button key={t!.id} className="chip" onClick={() => togglePanel('tags')}><TagIcon />{t!.title}</button>)}
         </div>
         <div className="tools" role="toolbar" aria-label="속성">
           <button aria-label="태그" title="태그" onClick={() => togglePanel('tags')}><TagIcon /></button>

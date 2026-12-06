@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Conn } from '../../sync/connection';
-import { connectGraph, connectIcs, disconnectOutlook, importOutlookNow, saveOutlookSettings, useOutlook, type OutlookStatus } from '../../sync/outlook';
+import { connectGraph, connectIcs, disconnectOutlook, importOutlookNow, refreshOutlook, saveOutlookSettings, useOutlook, type OutlookStatus } from '../../sync/outlook';
 
 const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 const LEVEL: Record<1 | 2 | 3, string> = {
@@ -39,7 +39,24 @@ export function OutlookSection({ conn }: { conn: Conn }) {
     setErr(''); setBusy(true);
     try { await fn(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
-  const graph = (access: 'write' | 'read') => run(async () => { window.open(await connectGraph(conn, access), 'outlook-connect', 'width=520,height=680'); });
+  // Open the sign-in window inside the click (Safari blocks popups opened after an await), then point it at Microsoft.
+  const graph = (access: 'write' | 'read') => {
+    const w = window.open('', 'outlook-connect', 'width=520,height=680');
+    void run(async () => {
+      try {
+        const url = await connectGraph(conn, access);
+        if (w) w.location.href = url; else window.location.href = url;
+      } catch (e) { w?.close(); throw e; }
+      // When the sign-in window closes, show the new connection level.
+      const timer = setInterval(() => { if (!w || w.closed) { clearInterval(timer); void refreshOutlook(conn).catch(() => {}); } }, 700);
+    });
+  };
+  // Coming back to this tab (e.g. after signing in elsewhere) also refreshes the status.
+  useEffect(() => {
+    const on = () => { if (document.visibilityState === 'visible') void refreshOutlook(conn).catch(() => {}); };
+    window.addEventListener('focus', on); document.addEventListener('visibilitychange', on);
+    return () => { window.removeEventListener('focus', on); document.removeEventListener('visibilitychange', on); };
+  }, [conn]);
 
   if (!o) return <section className="set-card" aria-label="Outlook"><h2>Outlook</h2><p className="set-sub">불러오는 중…</p></section>;
   const connected = o.level !== null;
@@ -53,8 +70,8 @@ export function OutlookSection({ conn }: { conn: Conn }) {
       {o.lastError && o.status !== 'ok' && <p className="set-error" role="alert">{o.lastError}</p>}
 
       <div className="set-actions">
-        <button className="set-btn" disabled={busy || !o.graphConfigured} onClick={() => void graph('write')}>회사 계정 연결(읽기·쓰기)</button>
-        <button className="set-btn" disabled={busy || !o.graphConfigured} onClick={() => void graph('read')}>읽기만 연결</button>
+        <button className="set-btn" disabled={busy || !o.graphConfigured} onClick={() => graph('write')}>회사 계정 연결(읽기·쓰기)</button>
+        <button className="set-btn" disabled={busy || !o.graphConfigured} onClick={() => graph('read')}>읽기만 연결</button>
         {!o.graphConfigured && <p className="set-sub">서버에 Microsoft 앱 정보(MS_CLIENT_ID)가 없어 계정 연결은 쓸 수 없습니다. ICS 주소로 연결하세요.</p>}
       </div>
       <form className="set-inline" onSubmit={(e) => { e.preventDefault(); void run(async () => { await connectIcs(conn, ics.trim()); setIcs(''); }); }}>

@@ -35,3 +35,25 @@ test('cancelled events and folded lines', () => {
   ), from, to, zone);
   expect(evs.map((e) => e.title)).toEqual(['아주 긴 제목이이어집니다']);
 });
+
+const startsOf = (rrule: string, dtstart = '20261013T100000') => parseIcs(wrap(
+  ['UID:r', 'SUMMARY:반복', `DTSTART;TZID=Korea Standard Time:${dtstart}`, `DTEND;TZID=Korea Standard Time:${dtstart.slice(0, 9)}${String(Number(dtstart.slice(9, 11)) + 1).padStart(2, '0')}${dtstart.slice(11)}`, `RRULE:${rrule}`],
+), from, to, zone).map((e) => e.start.slice(0, 16)).sort();
+
+test('Outlook monthly patterns: nth weekday, BYSETPOS, last weekday, day of month', () => {
+  expect(startsOf('FREQ=MONTHLY;BYDAY=2TU')).toEqual(['2026-12-08T10:00']);
+  expect(startsOf('FREQ=MONTHLY;BYDAY=TU;BYSETPOS=2')).toEqual(['2026-12-08T10:00']);
+  expect(startsOf('FREQ=MONTHLY;BYDAY=-1FR', '20261030T100000')).toEqual(['2026-12-25T10:00']);
+  expect(startsOf('FREQ=MONTHLY;BYMONTHDAY=15', '20261015T100000')).toEqual(['2026-12-15T10:00']);
+  expect(startsOf('FREQ=YEARLY;BYMONTH=12;BYDAY=1MO', '20251201T100000')).toEqual(['2026-12-07T10:00']);
+});
+
+test('an old daily series without COUNT still shows inside the window', () => {
+  const daily = startsOf('FREQ=DAILY', '20190107T100000');
+  expect(daily).toHaveLength(31);
+  expect(daily[0]).toBe('2026-12-01T10:00');
+});
+
+test('an unsupported rule shows only its first occurrence instead of wrong dates', () => {
+  expect(startsOf('FREQ=WEEKLY;BYWEEKNO=2', '20261201T100000')).toEqual(['2026-12-01T10:00']);
+});

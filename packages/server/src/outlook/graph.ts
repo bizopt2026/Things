@@ -24,7 +24,9 @@ async function token(cfg: OAuthConfig, form: Record<string, string>, f: typeof f
   const body = new URLSearchParams({ client_id: cfg.clientId, ...(cfg.clientSecret ? { client_secret: cfg.clientSecret } : {}), ...form });
   const res = await f(`${base(cfg)}/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: body.toString() });
   const j = (await res.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; scope?: string; error?: string };
-  if (!res.ok || !j.access_token) throw new GraphAuthError(j.error ?? `token ${res.status}`);
+  // Only a refusal of the grant needs the user to sign in again; outages and throttling are retried later.
+  if ((res.status === 400 || res.status === 401) && /invalid_grant|interaction_required|consent_required|invalid_client|unauthorized_client/.test(j.error ?? '')) throw new GraphAuthError(j.error!);
+  if (!res.ok || !j.access_token) throw new Error(j.error ?? `token ${res.status}`);
   return { access: j.access_token, refresh: j.refresh_token ?? form.refresh_token ?? '', expiresAt: now + (j.expires_in ?? 3600) * 1000, scope: j.scope ?? '' };
 }
 export const exchangeCode = (cfg: OAuthConfig, code: string, verifier: string, f: typeof fetch, now: number) =>

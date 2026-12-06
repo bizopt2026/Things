@@ -87,3 +87,21 @@ test('rows are draggable with a mouse', async ({ page }) => {
   await seed(page, `a.createTodo(store, { title: '끌기' });`);
   await expect(page.locator('main [draggable="true"]')).toHaveCount(1);
 });
+
+test('Ctrl+Z right after dragging a time block moves it back', async ({ page }) => {
+  await freshApp(page, '/today');
+  await seed(page, `
+    const d = new Date(); const day = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    const id = a.createTodo(store, { title: '되돌릴 블록', when: { kind: 'date', date: day, evening: false } });
+    a.addBlock(store, id, day + 'T15:00:00+09:00[Asia/Seoul]');`);
+  const startOf = () => page.evaluate(() => (window as any).__todo.store.replica.state.blocks[0].start.slice(11, 16));
+  const box = (await page.locator('.timeline .tl-item.block').boundingBox())!;
+  await page.mouse.move(box.x + 30, box.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 30, box.y + 8 + 40, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(startOf).toBe('16:00');
+  await page.locator('.timeline .tl-item.block').focus(); // e.g. reached with Tab
+  await page.keyboard.press('Control+z');
+  await expect.poll(startOf).toBe('15:00');
+});

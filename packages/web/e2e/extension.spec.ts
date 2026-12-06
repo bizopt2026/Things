@@ -3,6 +3,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+declare const chrome: { storage: { sync: { set(v: object): Promise<void> } } };
+
 const EXT = resolve(process.cwd(), '../../apps/chrome-extension');
 
 test('the extension opens /add for the current page and saving makes a todo with the link', async ({ baseURL }) => {

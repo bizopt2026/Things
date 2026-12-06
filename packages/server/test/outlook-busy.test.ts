@@ -33,7 +33,7 @@ describe('busy mirroring', () => {
   test('a work-hours event is wanted; an evening one is not; on/off override', () => {
     const s = state({ events: [ev('a', '2026-12-07T10:00', '2026-12-07T11:00'), ev('b', '2026-12-07T19:00', '2026-12-07T20:00'),
       ev('c', '2026-12-07T19:00', '2026-12-07T20:00', { outlookBusy: 'on' }), ev('d', '2026-12-08T10:00', '2026-12-08T11:00', { outlookBusy: 'off' })] });
-    expect(wantedBusy(s, wh, ...window).map((w) => w.key).sort()).toEqual([`event:a:${Z('2026-12-07T10:00')}`, `event:c:${Z('2026-12-07T19:00')}`]);
+    expect(wantedBusy(s, wh, ...window).map((w) => w.key).sort()).toEqual(['event:a', 'event:c']);
   });
 
   test('repeating events produce one busy entry per occurrence in the window', () => {

@@ -49,27 +49,72 @@ function toZdt(p: Prop, zone: string): { z: Temporal.ZonedDateTime; allDay: bool
 const first = (e: VEvent, k: string) => e.get(k)?.[0];
 const DAYS: Record<string, number> = { MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6, SU: 7 };
 
-/** Occurrence starts of a recurring event, from its RRULE (FREQ/INTERVAL/COUNT/UNTIL/BYDAY), up to `until`. */
-function expand(start: Temporal.ZonedDateTime, rrule: string, until: Temporal.ZonedDateTime): Temporal.ZonedDateTime[] {
-  const r = Object.fromEntries(rrule.split(';').map((kv) => kv.split('=') as [string, string]));
+const SUPPORTED = new Set(['FREQ', 'INTERVAL', 'COUNT', 'UNTIL', 'BYDAY', 'BYSETPOS', 'BYMONTHDAY', 'BYMONTH', 'WKST']);
+
+/** Dates in one month matching BYMONTHDAY, or BYDAY (with ordinals like 2TU, -1FR), narrowed by BYSETPOS. */
+function monthDates(year: number, month: number, r: Record<string, string>, startDay: number): Temporal.PlainDate[] {
+  const first = Temporal.PlainDate.from({ year, month, day: 1 });
+  const n = first.daysInMonth;
+  let days: number[];
+  if (r.BYMONTHDAY) {
+    days = r.BYMONTHDAY.split(',').map(Number).map((d) => (d < 0 ? n + d + 1 : d)).filter((d) => d >= 1 && d <= n);
+  } else if (r.BYDAY) {
+    days = [];
+    for (const spec of r.BYDAY.split(',')) {
+      const wd = DAYS[spec.slice(-2)]; if (!wd) continue;
+      const all = Array.from({ length: n }, (_, i) => i + 1).filter((d) => first.with({ day: d }).dayOfWeek === wd);
+      const ord = spec.length > 2 ? Number(spec.slice(0, -2)) : 0;
+      if (!ord) days.push(...all); else { const pick = ord > 0 ? all[ord - 1] : all[all.length + ord]; if (pick) days.push(pick); }
+    }
+  } else days = startDay <= n ? [startDay] : []; // a 31st in a shorter month is skipped (RFC 5545)
+  days = [...new Set(days)].sort((x, y) => x - y);
+  if (r.BYSETPOS) {
+    const set = days;
+    days = r.BYSETPOS.split(',').map(Number).map((p) => (p > 0 ? set[p - 1] : set[set.length + p])).filter((d): d is number => d !== undefined);
+  }
+  return days.map((d) => first.with({ day: d }));
+}
+
+/**
+ * Occurrence starts of a recurring event up to `until`, from its RRULE: FREQ/INTERVAL/COUNT/UNTIL, BYDAY (weekly,
+ * and monthly/yearly with ordinals), BYSETPOS, BYMONTHDAY, BYMONTH. A rule with any other part yields only DTSTART
+ * rather than wrong dates. Without COUNT, iteration starts near `from` so old series still reach the window.
+ */
+function expand(start: Temporal.ZonedDateTime, rrule: string, from: Temporal.ZonedDateTime, until: Temporal.ZonedDateTime): Temporal.ZonedDateTime[] {
+  const r = Object.fromEntries(rrule.split(';').filter(Boolean).map((kv) => kv.split('=') as [string, string]));
+  if (Object.keys(r).some((k) => !SUPPORTED.has(k))) return [start];
   const freq = r.FREQ, interval = Math.max(1, Number(r.INTERVAL ?? 1)), count = r.COUNT ? Number(r.COUNT) : Infinity;
+  if (!['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(freq ?? '')) return [start];
   let end = until;
   if (r.UNTIL) { const u = toZdt({ name: 'UNTIL', params: {}, value: r.UNTIL }, start.timeZoneId).z; if (Temporal.ZonedDateTime.compare(u, end) < 0) end = u; }
+  const unit = freq === 'DAILY' ? 'days' : freq === 'WEEKLY' ? 'weeks' : freq === 'MONTHLY' ? 'months' : 'years';
   const byDay = r.BYDAY ? r.BYDAY.split(',').map((d) => DAYS[d.slice(-2)]).filter((x): x is number => !!x) : null;
+  const time = start.toPlainTime(), zone = start.timeZoneId, sd = start.toPlainDate();
+  const at = (d: Temporal.PlainDate) => d.toZonedDateTime({ timeZone: zone, plainTime: time });
+
+  // Skip whole periods before the window when nothing is counted from DTSTART.
+  let i0 = 0;
+  if (count === Infinity && Temporal.ZonedDateTime.compare(from, start) > 0) {
+    const gap = sd.until(from.toPlainDate(), { largestUnit: unit as 'days' })[unit as 'days'];
+    i0 = Math.max(0, Math.floor(gap / interval) - 1);
+  }
   const out: Temporal.ZonedDateTime[] = [];
-  const push = (z: Temporal.ZonedDateTime) => { if (Temporal.ZonedDateTime.compare(z, start) >= 0 && Temporal.ZonedDateTime.compare(z, end) <= 0 && out.length < count) out.push(z); };
-  for (let i = 0; i < 2000 && out.length < count; i++) {
-    let base: Temporal.ZonedDateTime;
-    if (freq === 'DAILY') base = start.add({ days: i * interval });
-    else if (freq === 'WEEKLY') base = start.add({ weeks: i * interval });
-    else if (freq === 'MONTHLY') base = start.add({ months: i * interval });
-    else if (freq === 'YEARLY') base = start.add({ years: i * interval });
-    else return [start];
-    if (Temporal.ZonedDateTime.compare(base.subtract({ days: 7 }), end) > 0) break;
-    if (freq === 'WEEKLY' && byDay) {
-      const monday = base.subtract({ days: base.dayOfWeek - 1 });
-      for (const d of [...byDay].sort()) push(monday.add({ days: d - 1 }));
-    } else push(base);
+  for (let i = i0; i < i0 + 5000 && out.length < count; i++) {
+    const p = sd.add({ [unit]: i * interval });
+    let dates: Temporal.PlainDate[];
+    if (freq === 'DAILY') dates = byDay && !byDay.includes(p.dayOfWeek) ? [] : [p];
+    else if (freq === 'WEEKLY') { const mon = p.subtract({ days: p.dayOfWeek - 1 }); dates = byDay ? [...byDay].sort().map((d) => mon.add({ days: d - 1 })) : [p]; }
+    else if (freq === 'MONTHLY') dates = monthDates(p.year, p.month, r, sd.day);
+    else {
+      const months = r.BYMONTH ? r.BYMONTH.split(',').map(Number) : [sd.month];
+      dates = months.flatMap((m) => (r.BYDAY || r.BYMONTHDAY ? monthDates(p.year, m, r, sd.day) : m === sd.month && sd.day <= Temporal.PlainDate.from({ year: p.year, month: m, day: 1 }).daysInMonth ? [Temporal.PlainDate.from({ year: p.year, month: m, day: sd.day })] : []));
+    }
+    if (Temporal.PlainDate.compare(p.subtract({ days: 7 }), end.toPlainDate()) > 0) break;
+    for (const d of dates) {
+      const z = at(d);
+      if (Temporal.ZonedDateTime.compare(z, start) < 0 || Temporal.ZonedDateTime.compare(z, end) > 0) continue;
+      if (out.length < count) out.push(z);
+    }
   }
   return out;
 }
@@ -114,7 +159,7 @@ export function parseIcs(text: string, from: string, to: string, zone: string): 
     const rrule = first(e, 'RRULE')?.value;
     if (!rrule) { emit(uid, e, start.z, end, start.allDay); continue; }
     const ex = new Set((e.get('EXDATE') ?? []).flatMap((p) => p.value.split(',').map((v) => { try { return toZdt({ ...p, value: v }, zone).z.epochMilliseconds; } catch { return NaN; } })));
-    for (const occ of expand(start.z, rrule, winEnd)) {
+    for (const occ of expand(start.z, rrule, winStart.subtract({ days: 2 }), winEnd)) {
       if (ex.has(occ.epochMilliseconds) || overrides.has(`${uid}|${occ.epochMilliseconds}`)) continue;
       emit(uid, e, occ, occ.add(dur), start.allDay);
     }

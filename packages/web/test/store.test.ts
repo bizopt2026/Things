@@ -134,3 +134,12 @@ test('two tabs sharing storage keep each other\'s edits and stamp distinct clock
   await a.reloadFromDisk();
   expect(live(a)).toEqual(['from a', 'from b']);
 });
+test('two tabs flushing at the same moment both land on disk', async () => {
+  const p = persist();
+  const a = await Store.open(p, () => 1000);
+  const b = await Store.open(p, () => 1000);
+  createTodo(a, { title: 'a' });
+  createTodo(b, { title: 'b' });
+  await Promise.all([a.flush(), b.flush()]);
+  expect((await p.load())!.replica.state.todos.map((t) => t.title).sort()).toEqual(['a', 'b']);
+});

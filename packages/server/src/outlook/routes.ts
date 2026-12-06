@@ -6,10 +6,11 @@ import type { Db } from '../db';
 import type { Hub } from '../hub';
 import type { Env } from '../app';
 import { openToken, sealToken } from './crypto';
-import { authorizeUrl, exchangeCode, graphClient, GraphAuthError, levelOf, pkce, refreshTokens, type Access, type GraphClient, type OAuthConfig, type Tokens } from './graph';
+import { authorizeUrl, exchangeCode, graphClient, GraphAuthError, GraphNotFound, levelOf, pkce, refreshTokens, type Access, type GraphClient, type OAuthConfig, type Tokens } from './graph';
 import { parseIcs } from './ics';
 import { fromGraph, importExternal } from './importer';
 import { reconcileBusy, wantedBusy } from './busy';
+import { toZoned } from '@todo/core';
 
 export interface OutlookDeps { db: Db; hub: Hub; adminSecret: string; cfg?: OAuthConfig; fetchImpl: typeof fetch; now: () => number; zone: string }
 export interface OutlookConn { level: 1 | 2 | 3; sealed?: string; icsUrl?: string; status: 'ok' | 'reauth' | 'error'; lastImport?: number; lastError?: string }
@@ -19,6 +20,16 @@ const PENDING_TTL = 10 * 60_000;
 
 export function ensureOutlookTables(db: Db) {
   db.raw.exec('create table if not exists outlook_busy (source_key text primary key, graph_id text not null, start text not null, end text not null, user_deleted integer not null default 0)');
+  const cols = (db.raw.prepare('pragma table_info(outlook_busy)').all() as { name: string }[]).map((c) => c.name);
+  if (!cols.includes('subject')) db.raw.exec("alter table outlook_busy add column subject text not null default ''");
+}
+
+/** One Outlook job at a time per database: the 15-minute timer, the change debounce and the routes all share it. */
+const queues = new WeakMap<Db, Promise<unknown>>();
+function serial<T>(db: Db, job: () => Promise<T>): Promise<T> {
+  const run = (queues.get(db) ?? Promise.resolve()).catch(() => {}).then(job);
+  queues.set(db, run);
+  return run;
 }
 export const loadConn = (db: Db): OutlookConn | null => JSON.parse(db.kvGet('outlook.conn') ?? 'null');
 export const saveConn = (db: Db, c: OutlookConn | null) => db.kvSet('outlook.conn', JSON.stringify(c));
@@ -30,7 +41,12 @@ export function connectedGraph(d: OutlookDeps): GraphClient | null {
   if (!conn?.sealed || conn.level === 3 || conn.status === 'reauth' || !d.cfg) return null;
   const getToken = async () => {
     const c = loadConn(d.db)!;
-    let t = openToken(d.adminSecret, c.sealed!) as Tokens;
+    let t: Tokens;
+    try { t = openToken(d.adminSecret, c.sealed!) as Tokens; }
+    catch { // sealed under a different ADMIN_SECRET: only a new sign-in helps
+      saveConn(d.db, { ...c, status: 'reauth', lastError: '서버 비밀번호가 바뀌어 다시 연결해야 합니다' });
+      throw new GraphAuthError('sealed token unreadable');
+    }
     if (t.expiresAt - 60_000 <= d.now()) {
       try { t = await refreshTokens(d.cfg!, t, d.fetchImpl, d.now()); }
       catch (e) { if (e instanceof GraphAuthError) saveConn(d.db, { ...c, status: 'reauth', lastError: e.message }); throw e; }
@@ -43,9 +59,21 @@ export function connectedGraph(d: OutlookDeps): GraphClient | null {
 
 export function createOutlookSync(d: OutlookDeps) {
   ensureOutlookTables(d.db);
-  return {
+  const sync = {
     /** Pull company events for [−7d, +60d] into `external`; returns the number of ops written. */
-    async importNow(): Promise<number> {
+    importNow: (): Promise<number> => serial(d.db, importJob),
+    /** Mirror busy time to Outlook (level 1 only); null when writing is not possible. */
+    reconcileNow: () => serial(d.db, reconcileJob),
+    /** Delete this app's placeholders from Outlook while the account still works (before switching or disconnecting). */
+    removePlaceholders: () => serial(d.db, async () => {
+      const g = connectedGraph(d); if (!g) return;
+      for (const r of d.db.raw.prepare('select source_key, graph_id, user_deleted from outlook_busy').all() as { source_key: string; graph_id: string; user_deleted: number }[]) {
+        try { if (!r.user_deleted) await g.deleteEvent(r.graph_id); } catch (e) { if (!(e instanceof GraphNotFound)) return; }
+        d.db.raw.prepare('delete from outlook_busy where source_key = ?').run(r.source_key);
+      }
+    }),
+  };
+  async function importJob(): Promise<number> {
       const conn = loadConn(d.db);
       if (!conn || conn.status === 'reauth') return 0;
       const now = Temporal.Instant.fromEpochMilliseconds(d.now());
@@ -55,7 +83,13 @@ export function createOutlookSync(d: OutlookDeps) {
           const res = await d.fetchImpl(conn.icsUrl!.replace(/^webcal:/, 'https:'));
           if (!res.ok) throw new Error(`ics ${res.status}`);
           const today = now.toZonedDateTimeISO(d.zone).toPlainDate();
+          // A published calendar has no Graph ids: recognise our own placeholders by wording and exact times.
+          const rows = d.db.raw.prepare('select start, end, subject from outlook_busy').all() as { start: string; end: string; subject: string }[];
+          const subjects = new Set([loadSettings(d.db).busySubject, ...rows.map((r) => r.subject).filter(Boolean)]);
+          const ms = (z: string) => { try { return toZoned(z).epochMilliseconds; } catch { return NaN; } };
+          const ours = new Set(rows.map((r) => `${ms(r.start)}/${ms(r.end)}`));
           events = parseIcs(await res.text(), today.subtract({ days: IMPORT_BACK_DAYS }).toString(), today.add({ days: IMPORT_AHEAD_DAYS }).toString(), d.zone)
+            .filter((e) => !(subjects.has(e.title) && ours.has(`${ms(e.start)}/${ms(e.end)}`)))
             .map(({ id, ...e }) => ({ ...e, sourceId: id }));
         } else {
           const g = connectedGraph(d); if (!g) return 0;
@@ -71,23 +105,22 @@ export function createOutlookSync(d: OutlookDeps) {
         if (c && c.status !== 'reauth') saveConn(d.db, { ...c, status: e instanceof GraphAuthError ? 'reauth' : 'error', lastError: String((e as Error).message) });
         return 0;
       }
-    },
-    /** Mirror busy time to Outlook (level 1 only); null when writing is not possible. */
-    async reconcileNow(): Promise<{ created: number; updated: number; deleted: number } | null> {
+  }
+  async function reconcileJob(): Promise<{ created: number; updated: number; deleted: number } | null> {
       const conn = loadConn(d.db);
       if (conn?.level !== 1 || conn.status !== 'ok') return null;
       const g = connectedGraph(d); if (!g) return null;
       const { workHours, busySubject } = loadSettings(d.db);
       const today = Temporal.Instant.fromEpochMilliseconds(d.now()).toZonedDateTimeISO(d.zone).toPlainDate();
       try {
-        return await reconcileBusy(d.db, g, wantedBusy(d.hub.replica().state, { ...workHours, zone: d.zone }, today.toString(), today.add({ days: IMPORT_AHEAD_DAYS }).toString()), busySubject);
+        return await reconcileBusy(d.db, g, wantedBusy(d.hub.replica().state, { ...workHours, zone: d.zone }, today.toString(), today.add({ days: IMPORT_AHEAD_DAYS }).toString()), busySubject, d.now());
       } catch (e) {
         const c = loadConn(d.db);
         if (c && c.status !== 'reauth') saveConn(d.db, { ...c, status: e instanceof GraphAuthError ? 'reauth' : 'error', lastError: String((e as Error).message) });
         return null;
       }
-    },
-  };
+  }
+  return sync;
 }
 
 const page = (title: string, msg: string) => `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title>
@@ -129,6 +162,7 @@ export function outlookRoutes(d: OutlookDeps, onChange: () => void = () => {}) {
     app.post('/api/outlook/ics', async (c) => {
       const { url } = (await c.req.json().catch(() => ({}))) as { url?: string };
       if (!url || !/^(https|webcal):\/\//i.test(url.trim())) return c.json({ error: 'ICS 주소(https://…ics)를 넣어 주세요' }, 400);
+      await sync.removePlaceholders(); // a published calendar would show them back to us as company events
       saveConn(d.db, { level: 3, icsUrl: url.trim(), status: 'ok' });
       const n = await sync.importNow(); onChange();
       const conn = loadConn(d.db);
@@ -145,9 +179,10 @@ export function outlookRoutes(d: OutlookDeps, onChange: () => void = () => {}) {
         busySubject: typeof b.busySubject === 'string' && b.busySubject.trim() ? b.busySubject.trim().slice(0, 40) : cur.busySubject,
       };
       d.db.kvSet('outlook.settings', JSON.stringify(next)); onChange();
+      void sync.reconcileNow().then(onChange, () => {});
       return c.json(next);
     });
     app.post('/api/outlook/refresh', async (c) => { const n = await sync.importNow(); onChange(); return c.json({ imported: n }); });
-    app.delete('/api/outlook', (c) => { saveConn(d.db, null); importExternal(d.hub, [], d.now()); return c.json({ ok: true }); });
+    app.delete('/api/outlook', async (c) => { await sync.removePlaceholders(); saveConn(d.db, null); importExternal(d.hub, [], d.now()); return c.json({ ok: true }); });
   };
 }

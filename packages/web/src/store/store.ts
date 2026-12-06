@@ -3,14 +3,29 @@ import { Temporal } from '@js-temporal/polyfill';
 import { applyOp, emptyReplica, mergeReplicas, newClock, receive as clockReceive, tick, type Clock, type Collection, type Op, type Replica } from '@todo/core';
 
 export interface Saved { replica: Replica; pending: Op[]; clock: Clock; seq: number; deviceId: string }
-/** `channel` names a BroadcastChannel other tabs on the same storage listen on. */
-export interface Persist { load(): Promise<Saved | undefined>; save(s: Saved): Promise<void>; channel?: string }
+/**
+ * `channel` names a BroadcastChannel other tabs on the same storage listen on; `lock` runs a load-then-save
+ * exclusively across every tab on the same storage.
+ */
+export interface Persist { load(): Promise<Saved | undefined>; save(s: Saved): Promise<void>; channel?: string; lock?<T>(fn: () => Promise<T>): Promise<T> }
 export type OpDraft = Op extends infer O ? (O extends Op ? Omit<O, 'hlc'> : never) : never;
 
-export const idbPersist = (key = 'todo.state'): Persist => ({ load: () => get<Saved>(key), save: (s) => set(key, s), channel: key });
+/** In-process exclusive section (one chain per storage), used where Web Locks are missing. */
+function chainLock() {
+  let tail: Promise<unknown> = Promise.resolve();
+  return <T>(fn: () => Promise<T>): Promise<T> => { const run = tail.catch(() => {}).then(fn); tail = run; return run; };
+}
+export const idbPersist = (key = 'todo.state'): Persist => {
+  const local = chainLock();
+  const locks = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
+  return {
+    load: () => get<Saved>(key), save: (s) => set(key, s), channel: key,
+    lock: <T,>(fn: () => Promise<T>) => (locks ? (locks.request(key, fn) as Promise<T>) : local(fn)),
+  };
+};
 export function memoryPersist(): Persist {
   let saved: Saved | undefined;
-  return { load: async () => (saved ? structuredClone(saved) : undefined), save: async (s) => { saved = structuredClone(s); } };
+  return { load: async () => (saved ? structuredClone(saved) : undefined), save: async (s) => { saved = structuredClone(s); }, lock: chainLock() };
 }
 
 /** Entries whose inverse deletes a row cannot be redone (tombstones win), so they skip the redo stack. */
@@ -174,10 +189,14 @@ export class Store {
   /** Saves now. Merges what other tabs saved first, so tabs never overwrite each other. */
   async flush(): Promise<void> {
     clearTimeout(this.saveTimer);
+    const exclusive = <T,>(fn: () => Promise<T>) => (this.persist.lock ? this.persist.lock(fn) : fn());
     const run = async () => {
       try {
-        const changed = this.absorb(await this.persist.load());
-        await this.persist.save(this.saved);
+        const changed = await exclusive(async () => {
+          const c = this.absorb(await this.persist.load());
+          await this.persist.save(this.saved);
+          return c;
+        });
         this.saveError = null;
         this.channel?.postMessage('saved');
         if (changed) this.emit();

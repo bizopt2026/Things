@@ -50,3 +50,24 @@ test('event editor warns 반영 안 됨 at level 3', async ({ page }) => {
   await outlook(page).getByRole('button', { name: 'Outlook 연결 끊기' }).click();
   await expect(outlook(page)).toContainText('연결 안 됨');
 });
+
+test('connecting the company account opens the sign-in window and the status updates on return', async ({ page, context }) => {
+  await freshApp(page, '/settings');
+  let connected = false;
+  const status = () => ({ graphConfigured: true, level: connected ? 1 : null, status: connected ? 'ok' : null, lastImport: null, lastError: null, canWrite: connected,
+    settings: { workHours: { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' }, busySubject: '바쁨' } });
+  await page.route('**/api/outlook', (r) => r.fulfill({ json: status() }));
+  await page.route('**/api/outlook/connect', (r) => r.fulfill({ json: { url: `${new URL(page.url()).origin}/api/health?signin` } }));
+  await page.route('**/api/sync', (r) => r.fulfill({ json: { seq: 0, ops: [] } }));
+  await page.evaluate(() => localStorage.setItem('todo.conn', JSON.stringify({ server: location.origin, token: 't', deviceId: 'd' })));
+  await page.reload();
+  await expect(outlook(page)).toContainText('연결 안 됨');
+  const popupP = context.waitForEvent('page');
+  await outlook(page).getByRole('button', { name: '회사 계정 연결(읽기·쓰기)' }).click();
+  const popup = await popupP;
+  await expect.poll(() => popup.url()).toContain('/api/health?signin');
+  connected = true; // the user signed in; the callback page closes itself
+  await popup.close();
+  await page.bringToFront();
+  await expect(outlook(page)).toContainText('1단계');
+});

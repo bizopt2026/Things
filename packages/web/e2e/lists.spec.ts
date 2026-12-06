@@ -7,20 +7,20 @@ test('creating a todo in Inbox with Space shows it', async ({ page }) => {
   await page.keyboard.type('우유 사기');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('listitem').filter({ hasText: '우유 사기' })).toBeVisible();
+  await expect(page.getByRole('option').filter({ hasText: '우유 사기' })).toBeVisible();
   await expect(page.getByRole('link', { name: /수신함/ })).toContainText('1');
 });
 
 test('checking a todo keeps it 1.2s then removes it; clicking again within 1.2s keeps it', async ({ page }) => {
   await freshApp(page, '/inbox');
   await seed(page, `a.createTodo(store, { title: 'A' }); a.createTodo(store, { title: 'B' });`);
-  const a = page.getByRole('listitem').filter({ hasText: 'A' });
+  const a = page.getByRole('option').filter({ hasText: 'A' });
   await a.getByRole('checkbox').click();
   await page.waitForTimeout(600);
   await expect(a).toBeVisible();
   await expect(a.getByRole('checkbox')).toHaveAttribute('aria-checked', 'true');
   await expect(a).toBeHidden({ timeout: 2500 });
-  const b = page.getByRole('listitem').filter({ hasText: 'B' });
+  const b = page.getByRole('option').filter({ hasText: 'B' });
   await b.getByRole('checkbox').click();
   await page.waitForTimeout(300);
   await b.getByRole('checkbox').click();
@@ -32,26 +32,26 @@ test('checking a todo keeps it 1.2s then removes it; clicking again within 1.2s 
 test('undo toast restores a completed todo', async ({ page }) => {
   await freshApp(page, '/inbox');
   await seed(page, `a.createTodo(store, { title: '되돌릴 일' });`);
-  await page.getByRole('listitem').filter({ hasText: '되돌릴 일' }).getByRole('checkbox').click();
-  await expect(page.getByRole('listitem').filter({ hasText: '되돌릴 일' })).toBeHidden({ timeout: 2500 });
+  await page.getByRole('option').filter({ hasText: '되돌릴 일' }).getByRole('checkbox').click();
+  await expect(page.getByRole('option').filter({ hasText: '되돌릴 일' })).toBeHidden({ timeout: 2500 });
   await page.getByRole('button', { name: '실행 취소' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: '되돌릴 일' })).toBeVisible();
+  await expect(page.getByRole('option').filter({ hasText: '되돌릴 일' })).toBeVisible();
 });
 
 test('two quick completions both disappear and undo restores the last one first', async ({ page }) => {
   await freshApp(page, '/inbox');
   await seed(page, `a.createTodo(store, { title: '첫째' }); a.createTodo(store, { title: '둘째' });`);
-  await page.getByRole('listitem').filter({ hasText: '첫째' }).getByRole('checkbox').click();
-  await page.getByRole('listitem').filter({ hasText: '둘째' }).getByRole('checkbox').click();
-  await expect(page.getByRole('listitem')).toHaveCount(0, { timeout: 3000 });
+  await page.getByRole('option').filter({ hasText: '첫째' }).getByRole('checkbox').click();
+  await page.getByRole('option').filter({ hasText: '둘째' }).getByRole('checkbox').click();
+  await expect(page.getByRole('option')).toHaveCount(0, { timeout: 3000 });
   await page.getByRole('button', { name: '실행 취소' }).click();
-  await expect(page.getByRole('listitem')).toHaveText([/둘째/]);
+  await expect(page.getByRole('option')).toHaveText([/둘째/]);
 });
 
 test('a 300-char title renders on one line with ellipsis', async ({ page }) => {
   await freshApp(page, '/inbox');
   await seed(page, `a.createTodo(store, { title: '가'.repeat(300) });`);
-  const title = page.getByRole('listitem').first().locator('.row-title');
+  const title = page.getByRole('option').first().locator('.row-title');
   const box = await title.boundingBox();
   expect(box!.height).toBeLessThan(30);
   expect(await title.evaluate((el) => getComputedStyle(el).textOverflow)).toBe('ellipsis');

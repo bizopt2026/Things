@@ -33,7 +33,7 @@ test('deadline 15:00 today shows "오늘 15:00" on the row', async ({ page }) =>
   await page.getByPlaceholder('마감? 예: 오늘 15:00, 금 3pm').fill('오늘 15:00');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('listitem').filter({ hasText: '보고서' }).getByLabel(/마감 오늘 15:00/)).toBeVisible();
+  await expect(page.getByRole('option').filter({ hasText: '보고서' }).getByLabel(/마감 오늘 15:00/)).toBeVisible();
 });
 
 test('checklist enter adds item and count shows 1/2', async ({ page }) => {
@@ -47,7 +47,7 @@ test('checklist enter adds item and count shows 1/2', async ({ page }) => {
   await page.keyboard.press('Enter');
   await page.getByRole('checkbox', { name: '여권' }).click();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('listitem').filter({ hasText: '짐 싸기' })).toContainText('1/2');
+  await expect(page.getByRole('option').filter({ hasText: '짐 싸기' })).toContainText('1/2');
 });
 
 test('notes markdown renders a link', async ({ page }) => {

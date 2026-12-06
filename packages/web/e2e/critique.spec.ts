@@ -31,7 +31,7 @@ test('a deadline time with no date set means today at that time', async ({ page 
   await page.getByLabel('마감 시각').fill('15:00');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('listitem').filter({ hasText: '시각만' }).getByLabel(/마감 오늘 15:00/)).toBeVisible();
+  await expect(page.getByRole('option').filter({ hasText: '시각만' }).getByLabel(/마감 오늘 15:00/)).toBeVisible();
 });
 
 test('the card toolbar has a visible 시간 잡기 button', async ({ page }) => {
@@ -85,14 +85,14 @@ test.describe('Today page', () => {
     await expect(first).toContainText('기한 지남');
     await expect(first).toContainText('늦은 일');
     await expect(first).not.toContainText('먼저 할 일');
-    await expect(page.getByRole('listitem').filter({ hasText: '늦은 일' }).getByLabel(/마감 .*지남/)).toBeVisible();
+    await expect(page.getByRole('option').filter({ hasText: '늦은 일' }).getByLabel(/마감 .*지남/)).toBeVisible();
   });
 
   test('a to-do with a time block shows its start time on the row', async ({ page }) => {
     await freshApp(page, '/today');
     await seed(page, `const id = a.createTodo(store, { title: '집중 작업', when: { kind: 'date', date: '2026-12-16', evening: false } });
       a.addBlock(store, id, '2026-12-16T14:00:00+09:00[Asia/Seoul]');`);
-    await expect(page.getByRole('listitem').filter({ hasText: '집중 작업' }).getByLabel('시간 블록 14:00')).toBeVisible();
+    await expect(page.getByRole('option').filter({ hasText: '집중 작업' }).getByLabel('시간 블록 14:00')).toBeVisible();
   });
 
   test('an empty Today says how to add something', async ({ page }) => {
@@ -124,7 +124,7 @@ test.describe('Upcoming', () => {
   test('a deadline under its own day says 마감 instead of repeating the day', async ({ page }) => {
     await freshApp(page, '/upcoming');
     await seed(page, `a.createTodo(store, { title: '금 제출', deadline: { kind: 'date', date: '2026-12-18' } });`);
-    const row = page.getByRole('listitem').filter({ hasText: '금 제출' });
+    const row = page.getByRole('option').filter({ hasText: '금 제출' });
     await expect(row.getByLabel('마감 이날')).toBeVisible();
   });
 });
@@ -133,7 +133,7 @@ test('week: the to-dos to drag sit beside the grid, visible without scrolling', 
   await freshApp(page, '/week');
   await seed(page, `const d = new Date(); const today = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
     a.createTodo(store, { title: '끌어다 놓을 일', when: { kind: 'date', date: today, evening: false } });`);
-  const box = (await page.getByRole('listitem').filter({ hasText: '끌어다 놓을 일' }).boundingBox())!;
+  const box = (await page.getByRole('option').filter({ hasText: '끌어다 놓을 일' }).boundingBox())!;
   expect(box.y + box.height).toBeLessThan(800);
 });
 
@@ -275,4 +275,19 @@ test('the logbook is grouped by completion day, with counts', async ({ page }) =
   await expect(titles.nth(0)).toHaveText(/오늘\s*2/);
   await expect(titles.nth(1)).toHaveText(/어제\s*1/);
   await expect(titles.nth(2)).toHaveText(/\d+월 \d+일 .요일\s*1/);
+});
+
+test('rows are a listbox: selection is announced and follows focus', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await seed(page, `a.createTodo(store, { title: '첫째' }); a.createTodo(store, { title: '둘째' });`);
+  const list = page.getByRole('listbox').first();
+  await expect(list).toBeVisible();
+  const first = list.getByRole('option').first();
+  await first.focus();
+  await expect(first).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowDown');
+  const second = list.getByRole('option').nth(1);
+  await expect(second).toHaveAttribute('aria-selected', 'true');
+  await expect(second).toBeFocused();
+  await expect(first).toHaveAttribute('aria-selected', 'false');
 });

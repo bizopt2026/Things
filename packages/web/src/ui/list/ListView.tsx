@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useStoreInstance } from '../../store/useStore';
 import { TODO_MIME, getDragTodo, setDragTodo } from '../dragState';
 import { dropRow, rowTarget, useRowGestures } from '../gestures';
@@ -11,10 +11,12 @@ import { TodoCard } from './TodoCard';
 export interface Section { key: string; title?: ReactNode; className?: string; todos: Todo[]; rowOptions?: (t: Todo) => RowOptions; footer?: ReactNode }
 
 export function TodoList({ todos, rowOptions }: { todos: Todo[]; rowOptions?: (t: Todo) => RowOptions }) {
-  const store = useStoreInstance();
+  const store = useStoreInstance(); const ui = useUi();
   const [line, setLine] = useState<ReturnType<typeof rowTarget>>(null);
+  // Tab reaches the list once: on the selected row, or on the first row when none here is selected.
+  const tabStop = todos.some((t) => t.id === ui.selected) ? ui.selected : todos[0]?.id;
   return (
-    <ul className="list"
+    <ul className="list" role="listbox" aria-label="할 일" aria-multiselectable={ui.selecting || ui.multi.size > 0 || undefined}
       onDragOver={(e) => {
         const id = getDragTodo();
         if (!id || !e.dataTransfer.types.includes(TODO_MIME)) return;
@@ -30,15 +32,23 @@ export function TodoList({ todos, rowOptions }: { todos: Todo[]; rowOptions?: (t
         dropRow(store, id, t.id, t.before);
       }}>
       <AnimatePresence initial={false}>
-        {todos.map((t) => <ListRow key={t.id} todo={t} options={rowOptions?.(t)} />)}
+        {todos.map((t) => <ListRow key={t.id} todo={t} options={rowOptions?.(t)} tabStop={t.id === tabStop} />)}
       </AnimatePresence>
       {line && <li aria-hidden data-testid="reorder-line" className="reorder-line" style={{ top: line.y - 1, left: line.left, width: line.width }} />}
     </ul>
   );
 }
 
-function ListRow({ todo: t, options }: { todo: Todo; options?: RowOptions }) {
+function ListRow({ todo: t, options, tabStop }: { todo: Todo; options?: RowOptions; tabStop: boolean }) {
   const ui = useUi(); const store = useStoreInstance();
+  const li = useRef<HTMLLIElement>(null);
+  const selected = ui.selected === t.id || ui.multi.has(t.id);
+  // Selection moved here by the keyboard: bring focus along, unless focus is in a field or elsewhere on purpose.
+  useEffect(() => {
+    if (ui.selected !== t.id || ui.openCard === t.id) return;
+    const a = document.activeElement as HTMLElement | null;
+    if (!a || a === document.body || a.getAttribute('role') === 'option') li.current?.focus({ preventScroll: false });
+  }, [ui.selected, ui.openCard, t.id]);
   const reduce = useReducedMotion();
   const g = useRowGestures(t, store, {
     swipeRight: () => { ui.setOpenCard(null); ui.setSelecting(true); ui.select(t.id); },
@@ -46,7 +56,9 @@ function ListRow({ todo: t, options }: { todo: Todo; options?: RowOptions }) {
   });
   const open = ui.openCard === t.id;
   return (
-    <motion.li data-todo-id={t.id} layout={reduce ? false : 'position'}
+    <motion.li ref={li} data-todo-id={t.id} role="option" aria-selected={selected} tabIndex={tabStop ? 0 : -1}
+      // Tabbing onto a row selects it; a click or tap selects through the row's own handler.
+      onFocus={(e) => { if (e.target === e.currentTarget && e.currentTarget.matches(':focus-visible') && !ui.selecting && !ui.multi.size && ui.selected !== t.id) ui.select(t.id); }} layout={reduce ? false : 'position'}
       className={g.dx > 20 ? 'swipe-right' : g.dx < -20 ? 'swipe-left' : g.drag ? 'lifted' : undefined}
       initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
       exit={{ opacity: 0, height: 0, transition: { duration: 0.22, ease: [0.2, 0.8, 0.2, 1] } }}

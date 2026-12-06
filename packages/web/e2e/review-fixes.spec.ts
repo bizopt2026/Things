@@ -23,7 +23,7 @@ test('a note typed then closed with Escape survives a reload', async ({ page }) 
 test('a note typed then closed by clicking outside survives, even with no title', async ({ page }) => {
   await freshApp(page, '/inbox');
   await seed(page, `a.createTodo(store, { title: '' });`);
-  await page.getByRole('listitem').first().dblclick();
+  await page.getByRole('option').first().dblclick();
   await page.getByRole('textbox', { name: '메모' }).click();
   await page.keyboard.type('제목 없는 메모');
   await page.locator('main h1').click();

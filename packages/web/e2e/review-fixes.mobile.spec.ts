@@ -9,7 +9,7 @@ test('/add outside the installed app and unpaired warns that it saves only in th
 test('rows let the page pan and pinch-zoom; rows are not HTML-draggable on touch', async ({ page }) => {
   await freshApp(page, '/inbox');
   await seed(page, `a.createTodo(store, { title: '줌' });`);
-  const li = page.getByRole('listitem').first();
+  const li = page.getByRole('option').first();
   await expect(li).toBeVisible();
   const actions = await page.evaluate(() => [...document.querySelectorAll('main li, main li *')].map((e) => getComputedStyle(e).touchAction).filter((t) => t !== 'auto'));
   expect(actions.every((t) => t.includes('pinch-zoom') || t === 'manipulation')).toBe(true);

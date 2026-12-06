@@ -232,3 +232,33 @@ test.describe('settings', () => {
     await expect(page.getByRole('dialog', { name: '단축키' })).toBeVisible();
   });
 });
+
+test.describe('quick entry', () => {
+  test('has 취소 and 추가 buttons; 추가 saves', async ({ page }) => {
+    await freshApp(page, '/inbox');
+    await page.keyboard.press('Alt+N');
+    const qe = page.getByRole('dialog', { name: '빠른 입력' });
+    await qe.getByRole('textbox', { name: '빠른 입력' }).fill('버튼으로 저장');
+    await expect(qe.getByRole('textbox', { name: '빠른 입력' })).toHaveAttribute('enterkeyhint', 'done');
+    await qe.getByRole('button', { name: '추가' }).click();
+    await expect(qe).toBeHidden();
+    await expect(page.getByText('버튼으로 저장')).toBeVisible();
+    await page.keyboard.press('Alt+N');
+    await page.getByRole('textbox', { name: '빠른 입력' }).fill('취소할 것');
+    await page.getByRole('dialog', { name: '빠른 입력' }).getByRole('button', { name: '취소' }).click();
+    await expect(page.getByRole('dialog', { name: '빠른 입력' })).toBeHidden();
+    await expect(page.getByText('취소할 것')).toHaveCount(0);
+  });
+
+  test('매주 금 shows and saves a weekly repeat', async ({ page }) => {
+    await freshApp(page, '/inbox');
+    await page.keyboard.press('Alt+N');
+    const qe = page.getByRole('dialog', { name: '빠른 입력' });
+    await qe.getByRole('textbox', { name: '빠른 입력' }).fill('주간 보고 매주 금');
+    await expect(qe.locator('.qe-chips')).toContainText('매주 금');
+    await page.keyboard.press('Enter');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const repeat = await page.evaluate(() => (window as any).__todo.store.replica.state.todos.find((t: { title: string }) => t.title === '주간 보고')?.repeat);
+    expect(repeat).toMatchObject({ freq: 'weekly', weekdays: [5] });
+  });
+});

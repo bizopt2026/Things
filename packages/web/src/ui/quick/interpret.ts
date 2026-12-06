@@ -1,11 +1,12 @@
 import { Temporal } from '@js-temporal/polyfill';
-import { parseQuickEntry, toZoned, type Ctx, type Deadline, type When, type ZonedStr } from '@todo/core';
+import { parseQuickEntry, toZoned, type Ctx, type Deadline, type EventRepeat, type TodoRepeat, type When, type ZonedStr } from '@todo/core';
 
 export interface Range { start: number; end: number }
 export type Kind = 'todo' | 'event';
 export interface Interpretation {
   title: string; kind: Kind; when: When; deadline?: Deadline;
-  event?: { start: ZonedStr; end: ZonedStr; allDay: boolean };
+  event?: { start: ZonedStr; end: ZonedStr; allDay: boolean; repeat?: EventRepeat };
+  repeat?: TodoRepeat;
   /** Recognized ranges of the raw text (clickable to ignore). */
   spans: Range[];
   /** Whether a date or time was recognized at all (the kind toggle only matters then). */
@@ -27,18 +28,22 @@ export function interpret(text: string, ignored: Set<string>, kindOverride: Kind
   for (const s of r.spans) title = title.slice(0, s.start) + ' '.repeat(s.end - s.start) + title.slice(s.end);
   title = title.replace(/\s+/g, ' ').trim();
   const dated = r.spans.length > 0 && r.when.kind !== 'someday';
-  const base: Interpretation = { title, kind: r.kind, when: r.when, deadline: r.deadline, spans: r.spans.map(({ start, end }) => ({ start, end })), dated };
-  if (r.kind === 'event') base.event = { start: r.eventStart!, end: r.eventEnd!, allDay: false };
+  const base: Interpretation = { title, kind: r.kind, when: r.when, deadline: r.deadline, spans: r.spans.map(({ start, end }) => ({ start, end })), dated, ...(r.repeat ? { repeat: r.repeat } : {}) };
+  if (r.kind === 'event') base.event = { start: r.eventStart!, end: r.eventEnd!, allDay: false, ...(r.eventRepeat ? { repeat: r.eventRepeat } : {}) };
   const kind = kindOverride ?? r.kind;
   if (kind === r.kind) return base;
   if (kind === 'todo') {
     const date = toZoned(r.eventStart!).toPlainDate().toString();
-    return { ...base, kind, when: { kind: 'date', date, evening: false }, event: undefined };
+    const repeat: TodoRepeat | undefined = r.eventRepeat && { mode: 'schedule', freq: r.eventRepeat.freq, interval: 1, anchorDate: date,
+      ...(r.eventRepeat.freq === 'weekly' ? { weekdays: [Temporal.PlainDate.from(date).dayOfWeek] } : {}) };
+    return { ...base, kind, when: { kind: 'date', date, evening: false }, event: undefined, ...(repeat ? { repeat } : {}) };
   }
   // todo → all-day event on the recognized day (When date, deadline date, or today)
   const day = r.when.kind === 'date' ? r.when.date
     : r.deadline ? (r.deadline.kind === 'date' ? r.deadline.date : toZoned(r.deadline.at).toPlainDate().toString())
     : Temporal.Now.plainDateISO(ctx.zone).toString();
   const start = Temporal.PlainDate.from(day).toZonedDateTime({ timeZone: ctx.zone });
-  return { ...base, kind, when: { kind: 'none' }, deadline: undefined, event: { start: start.toString(), end: start.add({ days: 1 }).toString(), allDay: true } };
+  const evRepeat: EventRepeat | undefined = r.repeat?.mode === 'schedule' ? { freq: r.repeat.freq, interval: 1 } : undefined;
+  return { ...base, kind, when: { kind: 'none' }, deadline: undefined, repeat: undefined,
+    event: { start: start.toString(), end: start.add({ days: 1 }).toString(), allDay: true, ...(evRepeat ? { repeat: evRepeat } : {}) } };
 }

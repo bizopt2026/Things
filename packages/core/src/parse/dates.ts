@@ -24,13 +24,13 @@ const KO_TIMEISH = '(?=\\s?(?:\\d|\\u0001|까지|오전|오후|아침|저녁|밤
 const EN_B = '(?<![A-Za-z0-9])';
 const EN_A = '(?![A-Za-z])';
 
-const weekdayOf = (s: string): number => {
+export const weekdayOf = (s: string): number => {
   const ko = KO_DAYS.indexOf(s[0]!);
   if (ko >= 0) return ko + 1;
   return EN_DAYS.find(([re]) => re.test(s))![1];
 };
 /** Nearest given weekday on or after today. */
-const onOrAfter = (today: Temporal.PlainDate, wd: number) => today.add({ days: (wd - today.dayOfWeek + 7) % 7 });
+export const onOrAfter = (today: Temporal.PlainDate, wd: number) => today.add({ days: (wd - today.dayOfWeek + 7) % 7 });
 /** Given weekday in the next Monday-based week. */
 const nextWeek = (today: Temporal.PlainDate, wd: number) => today.add({ days: 7 - today.dayOfWeek + wd });
 
@@ -80,6 +80,11 @@ export function findDateToken(text: string, today: DateStr): DateToken | null {
       if (better) best = r === 'someday' ? { kind: 'someday', span } : { kind: 'date', date: r.date.toString(), evening: !!r.evening, span };
       break;
     }
+  }
+  // "내일 저녁", "12월 24일 저녁": the evening word right after a date belongs to it.
+  if (best?.kind === 'date' && !best.evening) {
+    const ev = /^\s?(?:저녁|tonight|evening)(?![A-Za-z])/i.exec(text.slice(best.span.end));
+    if (ev) best = { ...best, evening: true, span: { start: best.span.start, end: best.span.end + ev[0].length } };
   }
   return best;
 }

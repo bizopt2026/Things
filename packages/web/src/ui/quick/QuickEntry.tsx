@@ -88,12 +88,13 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
     const title = it.title || text.trim();
     if (!title && !notes.trim()) return finish();
     if (it.kind === 'event' && it.event) {
-      createEvent(store, { title: title || '새 일정', ...it.event, notes, alertMinutes: it.event.allDay ? null : DEFAULT_EVENT_ALERT_MINUTES, outlookBusy: 'auto' });
+      const { repeat: evRepeat, ...ev } = it.event;
+      createEvent(store, { title: title || '새 일정', ...ev, ...(evRepeat ? { repeat: evRepeat } : {}), notes, alertMinutes: it.event.allDay ? null : DEFAULT_EVENT_ALERT_MINUTES, outlookBusy: 'auto' });
       ui.showToast('일정을 추가했습니다');
     } else {
       const when = it.when.kind !== 'none' ? it.when : init.when ?? { kind: 'none' as const };
       const id = createTodo(store, {
-        title, notes, ...init, when, ...(it.deadline ? { deadline: it.deadline } : {}),
+        title, notes, ...init, when, ...(it.deadline ? { deadline: it.deadline } : {}), ...(it.repeat ? { repeat: it.repeat } : {}),
         links: prefill.url ? [{ url: prefill.url, title: '' }] : [],
       }, { top: true });
       ui.select(id);
@@ -126,7 +127,7 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
         initial={{ opacity: 0, y: -8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(); } }}>
         <div className="qe-line">
-          <input ref={input} className="qe-input" aria-label="빠른 입력" placeholder="새 할 일 — 예: 보고서 금 3pm까지, 토 2pm 치과"
+          <input ref={input} className="qe-input" aria-label="빠른 입력" enterKeyHint="done" placeholder="새 할 일 — 예: 보고서 금 3pm까지, 토 2pm 치과"
             value={text} onScroll={syncScroll} onKeyUp={syncScroll}
             onChange={(e) => { setText(e.target.value); setKind(null); }}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); save(); } }} />
@@ -135,6 +136,10 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
         <textarea className="qe-notes" aria-label="메모" placeholder="메모" rows={notes ? 2 : 1} value={notes} onChange={(e) => setNotes(e.target.value)} />
         {prefill.url && <div className="qe-link">{prefill.url}</div>}
         <ParsedPreview it={it} ctx={ctx} place={place} onKind={setKind} />
+        <div className="qe-actions">
+          <button type="button" className="qe-btn" onMouseDown={(e) => e.preventDefault()} onClick={finish}>취소</button>
+          <button type="button" className="qe-btn primary" onMouseDown={(e) => e.preventDefault()} onClick={save} disabled={!text.trim() && !notes.trim()}>추가</button>
+        </div>
         {route.parts[0] === 'add' && isDetachedBrowser() && (
           <p className="qe-warn" role="note">이 브라우저에만 저장됩니다. 홈 화면 앱과 합치려면 설정에서 이 브라우저도 동기화에 연결하세요.</p>
         )}

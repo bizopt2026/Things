@@ -2,8 +2,11 @@ import type { Ctx } from '@todo/core';
 import { toZoned } from '@todo/core';
 import { dateLabel, deadlineLabel, hhmm, todayStr } from '../time';
 import { whenText } from '../pickers/WhenPicker';
-import { CalendarIcon, ClockIcon, FlagIcon, InboxIcon } from '../icons';
+import { CalendarIcon, ClockIcon, FlagIcon, InboxIcon, RepeatIcon } from '../icons';
+import { repeatText } from '../pickers/RepeatPicker';
 import type { Interpretation, Kind } from './interpret';
+
+const EV_FREQ = { daily: '매일', weekly: '매주', monthly: '매월', yearly: '매년' } as const;
 
 export function ParsedPreview({ it, ctx, place, onKind }: { it: Interpretation; ctx: Ctx; place: string; onKind(k: Kind): void }) {
   const today = todayStr(ctx);
@@ -28,6 +31,8 @@ export function ParsedPreview({ it, ctx, place, onKind }: { it: Interpretation; 
         {it.kind === 'todo' && when && <span className="chip"><CalendarIcon />{when}</span>}
         {dl && <span className={`chip deadline ${dl.state}`}><FlagIcon />마감 {dl.text}</span>}
         {ev && <span className="chip"><ClockIcon />{ev}</span>}
+        {it.kind === 'todo' && it.repeat && <span className="chip"><RepeatIcon />{repeatText(it.repeat)}</span>}
+        {it.kind === 'event' && it.event?.repeat && <span className="chip"><RepeatIcon />{EV_FREQ[it.event.repeat.freq]}</span>}
       </div>
     </div>
   );

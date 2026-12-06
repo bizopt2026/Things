@@ -25,3 +25,10 @@
 .insert-line::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--accent); background: var(--bg); }
 .insert-line.heading { height: 3px; }
 .qe-warn { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--warn, #e5a00d) 14%, transparent); font-size: 13px; line-height: 1.4; }
+.qe-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.qe-btn { height: 30px; padding: 0 14px; border-radius: 7px; font-size: var(--fs-small); color: var(--text-2); }
+.qe-btn:hover { background: var(--bg-hover); }
+.qe-btn.primary { background: var(--accent); color: #fff; font-weight: 600; }
+.qe-btn.primary:hover { filter: brightness(1.06); }
+.qe-btn:disabled { opacity: .45; cursor: default; filter: none; }
+@media (pointer: coarse) { .qe-btn { height: 44px; padding: 0 18px; font-size: var(--fs); } }

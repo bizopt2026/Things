@@ -42,3 +42,22 @@ test('DST: next sun 3pm in New York', () => {
   const ny = { now: Temporal.Instant.from('2026-03-07T15:00:00Z'), zone: 'America/New_York' };
   expect(parseQuickEntry('next sun 3pm', ny).eventStart).toBe('2026-03-15T15:00:00-04:00[America/New_York]');
 });
+
+// ctx is Monday 2026-12-07 10:00 in Seoul.
+test('evening after a date sets that evening', () => expect(parseQuickEntry('12월 24일 저녁 케이크', ctx)).toMatchObject({
+  title: '케이크', when: { kind: 'date', date: '2026-12-24', evening: true } }));
+test('내일 저녁 is tomorrow evening', () => expect(parseQuickEntry('내일 저녁 장보기', ctx)).toMatchObject({
+  title: '장보기', when: { kind: 'date', date: '2026-12-08', evening: true } }));
+test('매주 금 repeats weekly from the next Friday', () => expect(parseQuickEntry('주간 보고 매주 금', ctx)).toMatchObject({
+  title: '주간 보고', kind: 'todo', when: { kind: 'date', date: '2026-12-11' },
+  repeat: { mode: 'schedule', freq: 'weekly', interval: 1, weekdays: [5] } }));
+test('매일 repeats daily from today', () => expect(parseQuickEntry('매일 물 마시기', ctx)).toMatchObject({
+  title: '물 마시기', when: { kind: 'date', date: '2026-12-07' }, repeat: { mode: 'schedule', freq: 'daily', interval: 1 } }));
+test('매달 with a date repeats monthly from that date', () => expect(parseQuickEntry('월세 매달 12/25', ctx)).toMatchObject({
+  title: '월세', when: { kind: 'date', date: '2026-12-25' }, repeat: { freq: 'monthly', interval: 1, anchorDate: '2026-12-25' } }));
+test('매주 with a time is a weekly event', () => expect(parseQuickEntry('매주 화 오후 3시 팀 회의', ctx)).toMatchObject({
+  title: '팀 회의', kind: 'event', eventStart: z('2026-12-08T15:00:00'), eventRepeat: { freq: 'weekly', interval: 1 } }));
+test('the repeat word is a recognized span', () => {
+  const r = parseQuickEntry('매주 금 주간 보고', ctx);
+  expect(r.spans.some((s) => '매주 금 주간 보고'.slice(s.start, s.end).startsWith('매주'))).toBe(true);
+});

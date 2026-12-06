@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { Temporal } from '@js-temporal/polyfill';
-import { DEFAULT_EVENT_ALERT_MINUTES, toZoned, type CalendarEvent, type Freq, type OutlookBusy, type ZonedStr } from '@todo/core';
+import { DEFAULT_EVENT_ALERT_MINUTES, itemsOn, toZoned, type CalendarEvent, type Freq, type OutlookBusy, type ZonedStr } from '@todo/core';
 import { useReplica, useStoreInstance } from '../../store/useStore';
 import { addBlock, createEvent, deleteEvent, localZone, updateBlock, updateEvent } from '../../store/actions';
 import { useUi } from '../uiState';
 import { Sheet } from './Sheet';
-import { atMinutes, fmtMin, parseHm, snap } from './zoned';
+import { atMinutes, fmtMin, minutesOf, parseHm, snap } from './zoned';
 import './calendar.css';
 import { busyNotMirrored, useOutlook } from '../../sync/outlook';
 
@@ -33,7 +33,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
 
 const ALERTS: [string, string][] = [['', '없음'], ['0', '정시'], ['5', '5분 전'], ['10', '10분 전'], ['30', '30분 전'], ['60', '1시간 전']];
 const REPEATS: [string, string][] = [['', '반복 안 함'], ['daily', '매일'], ['weekly', '매주'], ['monthly', '매월'], ['yearly', '매년']];
-const BUSY: [OutlookBusy, string][] = [['auto', '자동 (근무 시간이면 표시)'], ['on', '항상 표시'], ['off', '표시 안 함']];
+const BUSY: [OutlookBusy, string][] = [['auto', '업무 시간에만 바쁨으로 표시'], ['on', '항상 바쁨으로 표시'], ['off', '표시하지 않음']];
 
 function nextQuarter(zone: string) {
   const n = Temporal.Now.zonedDateTimeISO(zone);
@@ -66,6 +66,8 @@ function EventEditor({ id, start, allDay: allDayInit, onClose }: { id?: string; 
   const [repeat, setRepeat] = useState<string>(existing?.repeat?.freq ?? '');
   const [alert, setAlert] = useState<string>(existing ? (existing.alertMinutes === null ? '' : String(existing.alertMinutes)) : String(DEFAULT_EVENT_ALERT_MINUTES));
   const [busy, setBusy] = useState<OutlookBusy>(existing?.outlookBusy ?? 'auto');
+  // Extra fields start folded unless this event already uses one.
+  const [more, setMore] = useState(!!existing && (!!existing.location || !!existing.repeat || !!existing.notes.trim() || existing.outlookBusy !== 'auto' || existing.alertMinutes !== DEFAULT_EVENT_ALERT_MINUTES));
 
   const outlook = useOutlook();
   const build = (): Omit<CalendarEvent, 'id'> | null => {
@@ -107,12 +109,14 @@ function EventEditor({ id, start, allDay: allDayInit, onClose }: { id?: string; 
             <label>시작<input type="time" aria-label="시작" step={300} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
             <label>종료<input type="time" aria-label="종료" step={300} value={to} onChange={(e) => setTo(e.target.value)} /></label>
           </>}
-          <label className="wide">장소<input aria-label="장소" value={location} onChange={(e) => setLocation(e.target.value)} /></label>
-          <label>반복<select aria-label="반복" value={repeat} onChange={(e) => setRepeat(e.target.value)}>{REPEATS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-          <label>알림<select aria-label="알림" value={alert} onChange={(e) => setAlert(e.target.value)}>{ALERTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-          <label className="wide">Outlook에 바쁨 표시<select aria-label="Outlook에 바쁨 표시" value={busy} onChange={(e) => setBusy(e.target.value as OutlookBusy)}>{BUSY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-          {notMirrored && <p className="ee-warn wide" role="note">Outlook에 반영 안 됨 — 지금 연결은 Outlook에 쓰지 못합니다. 회사 달력에서 직접 막아 두세요.</p>}
-          <label className="wide">메모<textarea aria-label="메모" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+          {more ? <>
+            <label className="wide">장소<input aria-label="장소" value={location} onChange={(e) => setLocation(e.target.value)} /></label>
+            <label>반복<select aria-label="반복" value={repeat} onChange={(e) => setRepeat(e.target.value)}>{REPEATS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            <label>알림<select aria-label="알림" value={alert} onChange={(e) => setAlert(e.target.value)}>{ALERTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            <label className="wide">Outlook에 바쁨 표시<select aria-label="Outlook에 바쁨 표시" value={busy} onChange={(e) => setBusy(e.target.value as OutlookBusy)}>{BUSY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            <label className="wide">메모<textarea aria-label="메모" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+          </> : <button type="button" className="ee-more wide" onClick={() => setMore(true)}>더 보기<span>장소 · 반복 · 알림 · Outlook · 메모</span></button>}
+          {notMirrored && <p className="ee-warn wide" role="note">Outlook에 반영 안 됨: 지금 연결은 Outlook에 쓰지 못합니다. 회사 달력에서 직접 막아 두세요.</p>}
         </div>
         <div className="sheet-actions">
           {existing && <button type="button" className="danger" onClick={() => { deleteEvent(store, existing.id); ui.showToast('일정을 지웠습니다'); onClose(); }}>삭제</button>}
@@ -125,18 +129,36 @@ function EventEditor({ id, start, allDay: allDayInit, onClose }: { id?: string; 
   );
 }
 
-/** "시간 잡기": pick a start and length for a to-do's time block today (or on its When date). */
+interface Busy { s: number; e: number; title: string }
+/** The day's timed items (events, Outlook, other blocks) as minute ranges. */
+function busyOn(state: Parameters<typeof itemsOn>[0], date: string, zone: string): Busy[] {
+  return itemsOn(state, date, zone).filter((i) => i.kind === 'block' || !i.event.allDay).map((i) => {
+    const [a, b] = i.kind === 'block' ? [i.block.start, i.block.end] : i.kind === 'event' ? [i.start, i.end] : [i.event.start, i.event.end];
+    return { s: Math.max(0, minutesOf(a, date, zone)), e: Math.min(1440, minutesOf(b, date, zone)), title: i.kind === 'block' ? i.todo.title || '할 일' : i.event.title };
+  }).sort((x, y) => x.s - y.s);
+}
+/** First quarter-hour from `from` where `len` minutes fit between busy ranges (or `from` if the day is full). */
+export function firstFree(busy: Busy[], from: number, len: number): number {
+  for (let t = from; t + len <= 24 * 60; t += 15) if (!busy.some((b) => b.s < t + len && t < b.e)) return t;
+  return from;
+}
+
+/** "시간 잡기": pick a start and length for a to-do's time block, seeing what else is on that day. */
 function TimeSheet({ todoId, onClose }: { todoId: string; onClose(): void }) {
   const store = useStoreInstance();
   const ui = useUi();
   const zone = localZone();
-  const t = useReplica().state.todos.find((x) => x.id === todoId);
+  const state = useReplica().state;
+  const t = state.todos.find((x) => x.id === todoId);
   const q = nextQuarter(zone);
   const [date, setDate] = useState(t?.when.kind === 'date' && t.when.date > q.date ? t.when.date : q.date);
-  const [from, setFrom] = useState(fmtMin(q.min));
   const [len, setLen] = useState('60');
+  const busy = useMemo(() => busyOn(state, date, zone), [state, date, zone]);
+  const [from, setFrom] = useState(() => fmtMin(firstFree(busyOn(state, date, zone), date === q.date ? q.min : 9 * 60, 60)));
+  const a = parseHm(from);
+  const clash = a === null ? [] : busy.filter((b) => b.s < a + Number(len) && a < b.e);
   const save = () => {
-    const a = parseHm(from); if (a === null || !date) return;
+    if (a === null || !date) return;
     const start = atMinutes(date, a, zone);
     const id = addBlock(store, todoId, start, zone);
     if (len !== '60') updateBlock(store, id, start, atMinutes(date, a + Number(len), zone));
@@ -153,6 +175,10 @@ function TimeSheet({ todoId, onClose }: { todoId: string; onClose(): void }) {
           <label>길이<select aria-label="길이" value={len} onChange={(e) => setLen(e.target.value)}>
             {[['15', '15분'], ['30', '30분'], ['45', '45분'], ['60', '1시간'], ['90', '1시간 30분'], ['120', '2시간'], ['180', '3시간']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select></label>
+        </div>
+        {clash.length > 0 && <p className="ee-warn" role="note">이 시간에 {clash.map((c) => `‘${c.title}’`).join(', ')} 일정이 겹칩니다.</p>}
+        <div className="ts-day" aria-label="이날 일정">
+          {busy.length ? busy.map((b, i) => <span key={i} className="ts-busy">{fmtMin(b.s)}–{fmtMin(b.e)} {b.title}</span>) : <span className="ts-free">이날은 비어 있습니다</span>}
         </div>
         <div className="sheet-actions"><span style={{ flex: 1 }} /><button type="button" onClick={onClose}>취소</button><button type="submit" className="primary">잡기</button></div>
       </form>

@@ -175,3 +175,41 @@ test('새 프로젝트 opens with its name field focused; an untitled empty proj
   await page.getByRole('link', { name: /수신함/ }).click();
   await expect.poll(() => page.evaluate(() => (window as any).__todo.store.replica.state.projects.filter((p: any) => !p.trashedAt && p.status === 'open').length)).toBe(0);
 });
+
+test.describe('scheduling sheets', () => {
+  test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(new Date('2026-12-16T09:50:00+09:00')); });
+  const z = (hm: string) => `2026-12-16T${hm}:00+09:00[Asia/Seoul]`;
+
+  test('시간 잡기 proposes the first free slot and lists the day; an overlapping time is called out', async ({ page }) => {
+    await freshApp(page, '/today');
+    await seed(page, `a.createEvent(store, { title: '회의', start: '${z('10:00')}', end: '${z('11:00')}', allDay: false, notes: '', alertMinutes: null, outlookBusy: 'auto' });
+      a.createTodo(store, { title: '보고서', when: { kind: 'date', date: '2026-12-16', evening: false } });`);
+    await page.getByText('보고서').click();
+    await page.keyboard.press('b');
+    const sheet = page.getByRole('dialog', { name: '시간 잡기' });
+    await expect(sheet.getByLabel('시작')).toHaveValue('11:00');
+    await expect(sheet).toContainText('10:00–11:00 회의');
+    await sheet.getByLabel('시작').fill('10:30');
+    await expect(sheet.getByRole('note')).toContainText('회의');
+  });
+
+  test('the event editor shows the essentials; the rest is under 더 보기', async ({ page }) => {
+    await freshApp(page, '/today');
+    await page.getByRole('button', { name: '새 일정' }).click();
+    const sheet = page.getByRole('dialog', { name: '일정 편집' });
+    await expect(sheet.getByLabel('장소')).toHaveCount(0);
+    await sheet.getByRole('button', { name: '더 보기' }).click();
+    await expect(sheet.getByLabel('장소')).toBeVisible();
+    await expect(sheet.getByLabel('Outlook에 바쁨 표시')).toContainText('업무 시간에만');
+  });
+
+  test('a focused time block moves by 15 minutes with the arrow keys', async ({ page }) => {
+    await freshApp(page, '/today');
+    await seed(page, `const id = a.createTodo(store, { title: '집중', when: { kind: 'date', date: '2026-12-16', evening: false } }); a.addBlock(store, id, '${z('14:00')}');`);
+    await page.locator('.tl-item.block').focus();
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => page.evaluate(() => (window as any).__todo.store.replica.state.blocks[0].start)).toBe(z('14:15'));
+    await page.keyboard.press('Shift+ArrowDown');
+    await expect.poll(() => page.evaluate(() => (window as any).__todo.store.replica.state.blocks[0].end)).toBe(z('15:30'));
+  });
+});

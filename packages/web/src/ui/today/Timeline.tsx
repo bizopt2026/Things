@@ -1,3 +1,4 @@
+import { XIcon } from '../icons';
 import { useRef, useState } from 'react';
 import type { Ctx, TimelineItem } from '@todo/core';
 import { useStoreInstance } from '../../store/useStore';
@@ -113,16 +114,25 @@ export function Timeline({ items, date, ctx, label, hours, compact }: { items: T
                         window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
                         const d = snap(((m.clientY - y0) / HOUR_PX) * 60);
                         setLive(null);
-                        if (!moved) { ui.select(todo.id); return; }
+                        if (!moved) { ui.select(todo.id); if (ev.pointerType !== 'mouse') ui.setOpenCard(todo.id); return; } // a finger tap opens the to-do
                         if (resize) updateBlock(store, b.id, b.start, atMinutes(date, Math.max(p.s + 15, p.e + d), zone));
                         else { const ns = Math.max(0, p.s + d); updateBlock(store, b.id, atMinutes(date, ns, zone), atMinutes(date, ns + (p.e - p.s), zone)); }
                       };
                       window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
                     }}
                     onDoubleClick={() => { ui.select(todo.id); ui.setOpenCard(todo.id); }}
-                    onKeyDown={(ev) => { if (ev.key === 'Backspace' || ev.key === 'Delete') { ev.preventDefault(); ev.stopPropagation(); deleteBlock(store, b.id); ui.showToast('시간 블록을 지웠습니다'); } }}>
+                    onKeyDown={(ev) => {
+                      if (ev.key === 'Backspace' || ev.key === 'Delete') { ev.preventDefault(); ev.stopPropagation(); deleteBlock(store, b.id); ui.showToast('시간 블록을 지웠습니다'); return; }
+                      if (ev.key === 'Enter') { ev.preventDefault(); ui.select(todo.id); ui.setOpenCard(todo.id); return; }
+                      // ↑↓ move by 15 minutes; with Shift they change the end (length).
+                      if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
+                      ev.preventDefault(); ev.stopPropagation();
+                      const d = ev.key === 'ArrowUp' ? -15 : 15;
+                      if (ev.shiftKey) updateBlock(store, b.id, b.start, atMinutes(date, Math.max(p.s + 15, p.e + d), zone));
+                      else { const ns = Math.min(Math.max(0, p.s + d), 1440 - (p.e - p.s)); updateBlock(store, b.id, atMinutes(date, ns, zone), atMinutes(date, ns + (p.e - p.s), zone)); }
+                    }}>
                     <span className="tl-time">{fmtMin(s)}</span><span className="tl-title">{title(p.item)}</span>
-                    <button className="tl-x" aria-label="시간 블록 지우기" onClick={() => { deleteBlock(store, b.id); ui.showToast('시간 블록을 지웠습니다'); }}>×</button>
+                    <button className="tl-x" aria-label="시간 블록 지우기" title="시간 블록 지우기 (Delete)" onClick={() => { deleteBlock(store, b.id); ui.showToast('시간 블록을 지웠습니다'); }}><XIcon /></button>
                     <div className="tl-resize" aria-hidden />
                   </div>
                 );

@@ -57,6 +57,7 @@ test('event editor saves a weekly event that appears next week in Upcoming', asy
   await ed.getByLabel('날짜').fill(d);
   await ed.getByLabel('시작').fill('07:00');
   await ed.getByLabel('종료').fill('08:00');
+  await ed.getByRole('button', { name: '더 보기' }).click();
   await ed.getByLabel('반복').selectOption('weekly');
   await ed.getByRole('button', { name: '저장' }).click();
   await expect(ed).toBeHidden();

@@ -31,7 +31,8 @@
 @media (prefers-color-scheme: dark) { .sheet { border: 1px solid var(--line); } }
 @media (max-width: 899px) { .sheet-backdrop { align-items: flex-end; padding: 0; } .sheet { width: 100%; border-radius: 14px 14px 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); } }
 .sheet-title { margin: 0 0 10px; font-weight: 600; }
-.ee-title { width: 100%; border: 0; outline: 0; background: transparent; font-size: 18px; font-weight: 600; padding: 2px 0 10px; }
+.ee-title { width: 100%; border: 0; outline: 0; background: transparent; font-size: 18px; font-weight: 600; padding: 6px 8px; margin: 0 -8px 8px; width: calc(100% + 16px); border-radius: 8px; }
+.ee-title:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .ee-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
 .ee-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-2); }
 .ee-grid label.wide { grid-column: 1 / -1; }
@@ -69,3 +70,18 @@ kbd { font: 12px/1.6 var(--font); font-variant-numeric: tabular-nums; padding: 1
 .timeline.compact .tl-title { order: -1; width: 100%; }
 .timeline.compact .tl-item.short .tl-time, .timeline.compact .tl-tag, .week-head .allday-pill .tl-tag { display: none; }
 .timeline.compact .tl-item.short { justify-content: center; padding-top: 0; padding-bottom: 0; }
+
+/* Event editor: the rarely used fields fold under one row. */
+.ee-more { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; padding: 8px 0; text-align: left; font-size: 14px; color: var(--accent-ink); font-weight: 600; }
+.ee-more span { font-weight: 400; font-size: 13px; color: var(--text-2); }
+/* 시간 잡기: the chosen day's schedule, so a free slot can be picked without leaving the sheet. */
+.ts-day { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 10px 0 2px; }
+.ts-busy { font-size: 12px; font-variant-numeric: tabular-nums; padding: 2px 8px; border-radius: 6px; background: var(--bg-hover); color: var(--text-2); }
+.ts-free { font-size: 12px; color: var(--text-2); }
+.time-sheet .ee-warn { margin-top: 10px; }
+.tl-x { display: grid; place-items: center; }
+.tl-x .icon { width: 11px; height: 11px; }
+/* Fingers can't hover: the delete control stays visible with a finger-sized target. */
+@media (pointer: coarse) {
+  .tl-item.block .tl-x { opacity: 1; width: 28px; height: 28px; margin: -6px -6px 0 0; }
+}

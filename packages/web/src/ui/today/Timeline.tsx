@@ -1,0 +1,159 @@
+import { useRef, useState } from 'react';
+import type { Ctx, TimelineItem } from '@todo/core';
+import { useStoreInstance } from '../../store/useStore';
+import { addBlock, deleteBlock, updateBlock } from '../../store/actions';
+import { useUi } from '../uiState';
+import { TODO_MIME, getDragTodo, setDragTodo, useDragTodo } from '../dragState';
+import { useCalendar } from './EventEditor';
+import { atMinutes, fmtMin, minutesOf, snap } from './zoned';
+
+export const HOUR_PX = 40;
+const DRAG_HOURS: [number, number] = [7, 22];
+interface Placed { item: TimelineItem; s: number; e: number; lane: number; lanes: number }
+interface Seg { from: number; to: number; items: Placed[] } // hours [from, to)
+
+const key = (i: TimelineItem) => (i.kind === 'block' ? `b:${i.block.id}` : i.kind === 'external' ? `x:${i.event.id}` : `e:${i.event.id}:${i.start}`);
+const range = (i: TimelineItem): [string, string] => (i.kind === 'event' ? [i.start, i.end] : i.kind === 'external' ? [i.event.start, i.event.end] : [i.block.start, i.block.end]);
+const title = (i: TimelineItem) => (i.kind === 'block' ? i.todo.title || '할 일' : i.event.title);
+
+/** Only the hours that hold something (all of 07–22 while a to-do is being dragged), as contiguous segments. */
+export function layout(items: TimelineItem[], date: string, zone: string, dragging: boolean, extra?: [number, number]): Seg[] {
+  const placed = items.map((item) => {
+    const [a, b] = range(item);
+    const s = Math.max(0, minutesOf(a, date, zone)), e = Math.min(1440, Math.max(minutesOf(b, date, zone), s + 15));
+    return { item, s, e, lane: 0, lanes: 1 };
+  });
+  const hours = new Set<number>();
+  for (const p of placed) for (let h = Math.floor(p.s / 60); h < Math.ceil(p.e / 60); h++) hours.add(h);
+  if (dragging) for (let h = DRAG_HOURS[0]; h < DRAG_HOURS[1]; h++) hours.add(h);
+  if (extra) for (let h = extra[0]; h < extra[1]; h++) hours.add(h);
+  const sorted = [...hours].sort((a, b) => a - b);
+  const segs: Seg[] = [];
+  for (const h of sorted) { const last = segs[segs.length - 1]; if (last && last.to === h) last.to = h + 1; else segs.push({ from: h, to: h + 1, items: [] }); }
+  for (const p of placed) segs.find((g) => p.s >= g.from * 60 && p.s < g.to * 60)?.items.push(p);
+  for (const g of segs) { // greedy lanes per overlapping cluster
+    const its = g.items.sort((a, b) => a.s - b.s || b.e - a.e);
+    let cluster: Placed[] = [], ends: number[] = [], clusterEnd = -1;
+    const flush = () => { for (const c of cluster) c.lanes = ends.length; cluster = []; ends = []; };
+    for (const p of its) {
+      if (p.s >= clusterEnd) flush();
+      let lane = ends.findIndex((e) => e <= p.s);
+      if (lane < 0) { lane = ends.length; ends.push(p.e); } else ends[lane] = p.e;
+      p.lane = lane; cluster.push(p); clusterEnd = Math.max(clusterEnd, p.e);
+    }
+    flush();
+  }
+  return segs;
+}
+
+export function Timeline({ items, date, ctx, label }: { items: TimelineItem[]; date: string; ctx: Ctx; label: string }) {
+  const store = useStoreInstance();
+  const ui = useUi();
+  const cal = useCalendar();
+  const dragTodo = useDragTodo();
+  const [guide, setGuide] = useState<{ seg: number; min: number } | null>(null);
+  const [live, setLive] = useState<{ id: string; s: number; e: number } | null>(null);
+  const zone = ctx.zone;
+  const nowMin = minutesOf(ctx.now.toZonedDateTimeISO(zone).toString(), date, zone);
+  const segs = layout(items, date, zone, !!dragTodo);
+  if (!segs.length) return null;
+
+  const minAt = (seg: Seg, el: HTMLElement, clientY: number) => {
+    const r = el.getBoundingClientRect();
+    return Math.max(seg.from * 60, Math.min(seg.to * 60 - 15, seg.from * 60 + snap(((clientY - r.top) / HOUR_PX) * 60)));
+  };
+
+  return (
+    <section className="timeline" aria-label={label}>
+      {segs.map((seg, si) => (
+        <div key={seg.from} className="tl-seg-wrap">
+          {si > 0 && <div className="tl-gap" aria-hidden />}
+          <div className="tl-seg" style={{ height: (seg.to - seg.from) * HOUR_PX }}
+            onDragOver={(e) => {
+              if (!e.dataTransfer.types.includes(TODO_MIME) && !getDragTodo()) return;
+              e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+              setGuide({ seg: seg.from, min: minAt(seg, e.currentTarget, e.clientY) });
+            }}
+            onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setGuide(null); }}
+            onDrop={(e) => {
+              e.preventDefault();
+              const id = e.dataTransfer.getData(TODO_MIME) || getDragTodo();
+              const min = minAt(seg, e.currentTarget, e.clientY);
+              setGuide(null); setDragTodo(null);
+              if (id) { addBlock(store, id, atMinutes(date, min, zone), zone); ui.showToast(`${fmtMin(min)}에 시간을 잡았습니다`); }
+            }}>
+            {Array.from({ length: seg.to - seg.from }, (_, i) => (
+              <div key={i} className="tl-hour" data-hour={seg.from + i} style={{ top: i * HOUR_PX }}><span>{String(seg.from + i).padStart(2, '0')}:00</span></div>
+            ))}
+            {nowMin >= seg.from * 60 && nowMin < seg.to * 60 && <div className="tl-now" style={{ top: ((nowMin - seg.from * 60) / 60) * HOUR_PX }} aria-label="현재 시각" />}
+            {guide?.seg === seg.from && <div className="tl-guide" data-testid="drop-guide" style={{ top: ((guide.min - seg.from * 60) / 60) * HOUR_PX }}><span>{fmtMin(guide.min)}</span></div>}
+            {seg.items.map((p) => {
+              const isLive = live && p.item.kind === 'block' && live.id === p.item.block.id;
+              const s = isLive ? live.s : p.s, e = isLive ? live.e : p.e;
+              const top = ((s - seg.from * 60) / 60) * HOUR_PX, height = Math.max(((e - s) / 60) * HOUR_PX - 2, 18);
+              const style = { top, height, left: `calc(52px + (100% - 52px) * ${p.lane / p.lanes})`, width: `calc((100% - 52px) / ${p.lanes} - 4px)` };
+              const time = `${fmtMin(s)}–${fmtMin(e)}`;
+              if (p.item.kind === 'block') {
+                const b = p.item.block, todo = p.item.todo;
+                return (
+                  <div key={key(p.item)} className={`tl-item block${height < 30 ? ' short' : ''}`} style={style} tabIndex={0} aria-label={`${title(p.item)} ${time} 시간 블록`}
+                    onPointerDown={(ev) => {
+                      if ((ev.target as HTMLElement).closest('button')) return;
+                      const resize = (ev.target as HTMLElement).classList.contains('tl-resize');
+                      const y0 = ev.clientY; let moved = false;
+                      ev.currentTarget.setPointerCapture(ev.pointerId);
+                      const move = (m: PointerEvent) => {
+                        const d = snap(((m.clientY - y0) / HOUR_PX) * 60);
+                        if (Math.abs(m.clientY - y0) > 4) moved = true;
+                        setLive(resize ? { id: b.id, s: p.s, e: Math.max(p.s + 15, p.e + d) } : { id: b.id, s: Math.max(0, p.s + d), e: Math.max(0, p.s + d) + (p.e - p.s) });
+                      };
+                      const up = (m: PointerEvent) => {
+                        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
+                        const d = snap(((m.clientY - y0) / HOUR_PX) * 60);
+                        setLive(null);
+                        if (!moved) { ui.select(todo.id); return; }
+                        if (resize) updateBlock(store, b.id, b.start, atMinutes(date, Math.max(p.s + 15, p.e + d), zone));
+                        else { const ns = Math.max(0, p.s + d); updateBlock(store, b.id, atMinutes(date, ns, zone), atMinutes(date, ns + (p.e - p.s), zone)); }
+                      };
+                      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+                    }}
+                    onDoubleClick={() => { ui.select(todo.id); ui.setOpenCard(todo.id); }}
+                    onKeyDown={(ev) => { if (ev.key === 'Backspace' || ev.key === 'Delete') { ev.preventDefault(); deleteBlock(store, b.id); ui.showToast('시간 블록을 지웠습니다'); } }}>
+                    <span className="tl-time">{fmtMin(s)}</span><span className="tl-title">{title(p.item)}</span>
+                    <button className="tl-x" aria-label="시간 블록 지우기" onClick={() => { deleteBlock(store, b.id); ui.showToast('시간 블록을 지웠습니다'); }}>×</button>
+                    <div className="tl-resize" aria-hidden />
+                  </div>
+                );
+              }
+              const ext = p.item.kind === 'external';
+              const ev = p.item.event;
+              return (
+                <button key={key(p.item)} className={`tl-item ${ext ? 'external' : 'event'}${height < 30 ? ' short' : ''}`} style={style}
+                  aria-label={`${ev.title} ${time}${ext ? ' Outlook' : ''}`}
+                  onClick={() => (ext ? cal.showOutlook() : cal.openEvent(ev.id))}>
+                  <span className="tl-time">{fmtMin(s)}</span><span className="tl-title">{ev.title}</span>
+                  {ext && <span className="tl-tag">Outlook</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** Full-day items (all-day events) as a slim row of pills above the timeline. */
+export function AllDayRow({ items }: { items: TimelineItem[] }) {
+  const cal = useCalendar();
+  if (!items.length) return null;
+  return (
+    <div className="allday" aria-label="종일 일정">
+      {items.map((i) => i.kind === 'block' ? null : (
+        <button key={key(i)} className={`allday-pill ${i.kind}`} onClick={() => (i.kind === 'external' ? cal.showOutlook() : cal.openEvent(i.event.id))}>
+          {i.event.title}{i.kind === 'external' && <span className="tl-tag">Outlook</span>}
+        </button>
+      ))}
+    </div>
+  );
+}

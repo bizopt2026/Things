@@ -8,6 +8,9 @@ import { useUi } from './uiState';
 import { useStoreInstance } from '../store/useStore';
 import { QuickEntry, useQuick } from './quick/QuickEntry';
 import { MagicPlus } from './quick/MagicPlus';
+import { TodayCalendar } from './today/TodayView';
+import { UpcomingPage } from './upcoming/UpcomingView';
+import { useCalendar } from './today/EventEditor';
 import './app.css';
 
 const wide = () => window.matchMedia('(min-width: 900px)').matches;
@@ -25,6 +28,7 @@ export function App() {
   const store = useStoreInstance();
   const createHere = useCreateHere(route);
   const quick = useQuick();
+  const cal = useCalendar();
   useEffect(() => {
     if (route.parts[0] !== 'add') return;
     const q = route.query;
@@ -36,25 +40,27 @@ export function App() {
       if (e.code === 'KeyN' && (e.altKey || (e.ctrlKey && e.shiftKey)) && !e.metaKey) { e.preventDefault(); quick.openQuick(); return; }
       if (typing(e) || quick.prefill) return;
       if (e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); createHere(); }
+      else if (e.key.toLowerCase() === 'b' && !e.ctrlKey && !e.metaKey && !e.altKey && ui.selected) { e.preventDefault(); cal.openTimeSheet(ui.selected); }
       else if (e.key === 'Escape') { ui.setOpenCard(null); ui.select(null); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); const l = e.shiftKey ? store.redo() : store.undo(); if (l) ui.showToast(`${e.shiftKey ? '다시 실행' : '되돌렸습니다'}: ${l}`); }
     };
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
-  }, [createHere, ui, store, quick]);
+  }, [createHere, ui, store, quick, cal]);
 
   const [a, b] = route.parts;
   let page: React.ReactNode;
   switch (a) {
     case undefined: page = isWide ? null : <HomeList />; break;
     case 'inbox': case 'add': page = <InboxPage />; break;
-    case 'today': page = <TodayPage />; break;
+    case 'today': page = <TodayPage timeline={<TodayCalendar />} />; break;
+    case 'upcoming': page = <UpcomingPage />; break;
     case 'anytime': page = <AnytimePage />; break;
     case 'someday': page = <SomedayPage />; break;
     case 'logbook': page = <LogbookPage />; break;
     case 'project': page = <ProjectPage id={b!} key={b} />; break;
     case 'area': page = <AreaPage id={b!} key={b} />; break;
-    default: page = <TodayPage />;
+    default: page = <TodayPage timeline={<TodayCalendar />} />;
   }
   return (
     <div className="app">

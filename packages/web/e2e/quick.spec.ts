@@ -34,6 +34,8 @@ test('"토 2pm 치과" creates an event', async ({ page }) => {
   const s = await state(page);
   expect(s.events.find((e) => e.title === '치과')?.start).toBe(`${sat}T14:00:00+09:00[Asia/Seoul]`);
   expect(s.todos).toHaveLength(0);
+  await page.goto('/upcoming');
+  await expect(page.locator(`section.up-day[data-date="${sat}"]`)).toContainText('치과');
 });
 
 test('clicking the highlighted 내일 keeps "내일" in the title and no date', async ({ page }) => {

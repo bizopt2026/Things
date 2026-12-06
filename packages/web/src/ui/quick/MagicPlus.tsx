@@ -7,17 +7,25 @@ import { todayStr, useCtx } from '../time';
 import { useUi } from '../uiState';
 import { useQuick } from './QuickEntry';
 import { PlusIcon } from '../icons';
+import { HOUR_PX } from '../today/Timeline';
+import { useCalendar } from '../today/EventEditor';
+import { atMinutes } from '../today/zoned';
 
 const HOLD_MS = 250, SLOP = 10;
 type Drop =
   | { kind: 'row'; before?: string; after?: string; y: number; left: number; width: number }
   | { kind: 'heading'; after?: string; y: number; left: number; width: number }
-  | { kind: 'inbox' } | { kind: 'none' };
+  | { kind: 'inbox' } | { kind: 'timeline'; min: number } | { kind: 'none' };
 
 /** Where a drag at (x, y) would drop: an Inbox target, a heading gap (left edge in a Project), or between rows. */
 function dropAt(x: number, y: number, inProject: boolean): Drop {
   const under = document.elementsFromPoint(x, y);
   if (under.some((el) => el.closest('[data-drop="inbox"]'))) return { kind: 'inbox' };
+  const seg = under.map((el) => el.closest<HTMLElement>('.tl-seg')).find(Boolean);
+  if (seg) {
+    const first = Number(seg.querySelector<HTMLElement>('[data-hour]')?.dataset.hour ?? 0);
+    return { kind: 'timeline', min: first * 60 + Math.round(((y - seg.getBoundingClientRect().top) / HOUR_PX) * 4) * 15 };
+  }
   const main = document.querySelector('main'); if (!main) return { kind: 'none' };
   const box = main.getBoundingClientRect();
   if (y < box.top || y > box.bottom) return { kind: 'none' };
@@ -41,7 +49,7 @@ function dropAt(x: number, y: number, inProject: boolean): Drop {
 
 /** Floating + (narrow screens): tap → new to-do at the top; hold and drag → drop it where it should go. */
 export function MagicPlus() {
-  const store = useStoreInstance(); const ui = useUi(); const route = useRoute(); const ctx = useCtx(); const quick = useQuick();
+  const store = useStoreInstance(); const ui = useUi(); const route = useRoute(); const ctx = useCtx(); const quick = useQuick(); const cal = useCalendar();
   const [drag, setDrag] = useState<{ x: number; y: number; drop: Drop } | null>(null);
   const st = useRef<{ x: number; y: number; timer?: ReturnType<typeof setTimeout>; dragging: boolean } | null>(null);
   const [a, projectId] = route.parts;
@@ -59,6 +67,7 @@ export function MagicPlus() {
   const tap = () => (isHome ? quick.openQuick() : newHere({ top: true }));
   const drop = (d: Drop) => {
     if (d.kind === 'inbox') quick.openQuick();
+    else if (d.kind === 'timeline') cal.openEvent(undefined, atMinutes(todayStr(ctx), d.min, ctx.zone));
     else if (d.kind === 'heading' && projectId) { const t = window.prompt('머리글 이름'); if (t?.trim()) createHeading(store, projectId, t.trim(), d.after ? { after: d.after } : undefined); }
     else if (d.kind === 'row' && !isHome) newHere(d.before || d.after ? { before: d.before, after: d.after } : { top: true });
     else if (d.kind === 'row') quick.openQuick();

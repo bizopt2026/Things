@@ -3,6 +3,7 @@ import type { Todo } from '@todo/core';
 import { useStoreInstance, useReplica } from '../../store/useStore';
 import { deleteTodo, reopenTodo, updateTodo } from '../../store/actions';
 import { useUi } from '../uiState';
+import { TODO_MIME, setDragTodo } from '../dragState';
 import { deadlineLabel, todayStr, useCtx } from '../time';
 import { CheckIcon, ChecklistIcon, FlagIcon, MoonIcon, NoteIcon, RepeatIcon, StarIcon, LinkIcon } from '../icons';
 import './row.css';
@@ -30,6 +31,9 @@ export const TodoRow = forwardRef<HTMLDivElement, { todo: Todo } & RowOptions>(f
 
   return (
     <div ref={ref} className={`row${ui.selected === todo.id ? ' selected' : ''}${checked ? ' done' : ''}`} data-id={todo.id}
+      draggable={!editing && !closed}
+      onDragStart={(e) => { e.dataTransfer.setData(TODO_MIME, todo.id); e.dataTransfer.setData('text/plain', todo.title); e.dataTransfer.effectAllowed = 'move'; setDragTodo(todo.id); }}
+      onDragEnd={() => setDragTodo(null)}
       onClick={() => ui.select(todo.id)} onDoubleClick={() => { ui.select(todo.id); ui.setOpenCard(todo.id); }}>
       <button role="checkbox" aria-checked={checked} aria-label={`${todo.title || '새 할 일'} 완료`}
         className={`check${todo.status === 'canceled' ? ' canceled' : ''}`} onClick={onCheck} onDoubleClick={(e) => e.stopPropagation()}>

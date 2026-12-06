@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
+import { DEFAULT_EVENT_ALERT_MINUTES } from '@todo/core';
 import { useReplica, useStoreInstance } from '../../store/useStore';
 import { createEvent, createTodo } from '../../store/actions';
 import { useRoute, navigate, type Route } from '../Router';
@@ -68,7 +69,7 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
     const title = it.title || text.trim();
     if (!title && !notes.trim()) return finish();
     if (it.kind === 'event' && it.event) {
-      createEvent(store, { title: title || '새 일정', ...it.event, notes, alertMinutes: it.event.allDay ? null : 10, outlookBusy: 'auto' });
+      createEvent(store, { title: title || '새 일정', ...it.event, notes, alertMinutes: it.event.allDay ? null : DEFAULT_EVENT_ALERT_MINUTES, outlookBusy: 'auto' });
       ui.showToast('일정을 추가했습니다');
     } else {
       const when = it.when.kind !== 'none' ? it.when : init.when ?? { kind: 'none' as const };

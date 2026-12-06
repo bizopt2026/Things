@@ -4,6 +4,7 @@ import { isSomeday, isToday, type Ctx, type State, type Todo } from '@todo/core'
 import { NAV } from '../nav';
 import { BoxIcon, CheckIcon, InboxIcon, PieIcon, TagIcon } from '../icons';
 import './finder.css';
+import { useBackdropClose } from '../backdrop';
 
 export interface FinderItem { key: string; label: string; hint?: string; icon?: ReactNode; run(): void }
 
@@ -12,10 +13,11 @@ export function Finder({ label, placeholder, initial = '', items, onClose }: { l
   const [q, setQ] = useState(initial);
   const [at, setAt] = useState(0);
   const found = useMemo(() => items(q.trim().toLowerCase()).slice(0, 12), [items, q]);
+  const backdrop = useBackdropClose(onClose);
   const go = (i: FinderItem | undefined) => { if (!i) return; onClose(); i.run(); };
   const listId = 'finder-list';
   return (
-    <div className="qe-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="qe-backdrop" {...backdrop}>
       <motion.div className="finder" role="dialog" aria-label={label} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.14 }}>
         <input autoFocus className="finder-input" role="combobox" aria-expanded aria-controls={listId} aria-label={label} placeholder={placeholder}
           aria-activedescendant={found[at] ? `finder-${found[at]!.key}` : undefined}

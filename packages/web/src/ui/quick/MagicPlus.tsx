@@ -78,6 +78,8 @@ export function MagicPlus() {
     <>
       <button className={`magic-plus ${drag ? 'dragging' : ''}`} aria-label="새 할 일 추가" style={drag ? { visibility: 'hidden' } : undefined}
         onPointerDown={(e) => {
+          // Touch: no follow-up mouse events — they would land on whatever this tap opens (and steal its focus).
+          if (e.pointerType !== 'mouse') e.preventDefault();
           e.currentTarget.setPointerCapture(e.pointerId);
           const { clientX: x, clientY: y } = e;
           st.current = { x, y, dragging: false, timer: setTimeout(() => startDrag(x, y), HOLD_MS) };

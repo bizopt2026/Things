@@ -12,6 +12,7 @@ import { ParsedPreview } from './ParsedPreview';
 import { getSyncClient } from '../syncStatus';
 import { loadConn } from '../../sync/connection';
 import './quick.css';
+import { useBackdropClose } from '../backdrop';
 
 export interface QuickPrefill { title?: string; notes?: string; url?: string; when?: string; closeAfter?: boolean }
 interface QuickCtx { prefill: QuickPrefill | null; openQuick(p?: QuickPrefill): void; closeQuick(): void }
@@ -82,6 +83,7 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
       navigate('/inbox', true);
     }
   };
+  const backdrop = useBackdropClose(() => finish());
   const save = () => {
     const title = it.title || text.trim();
     if (!title && !notes.trim()) return finish();
@@ -119,7 +121,7 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
   segs.push(text.slice(at));
 
   return (
-    <div className="qe-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) finish(); }}>
+    <div className="qe-backdrop" {...backdrop}>
       <motion.div className="qe" role="dialog" aria-modal="true" aria-label="빠른 입력"
         initial={{ opacity: 0, y: -8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(); } }}>

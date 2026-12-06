@@ -2,9 +2,9 @@
 
 혼자 매일 쓰는 할 일·일정 앱. iPhone(홈 화면 웹앱)과 회사 Windows PC(Chrome 웹앱, Tauri 껍데기, Chrome 확장)를 한 서버로 동기화하고, 회사 Outlook 일정을 가져와 보여 주며, 업무 시간에 걸친 개인 일정은 Outlook에 “바쁨”으로 막아 둡니다.
 
-- Things 같은 리스트: Inbox · Today(+This Evening) · Upcoming · Anytime · Someday · Logbook · Project/Area/Heading · 태그 · 휴지통
+- Things 같은 리스트: 수신함 · 오늘(+오늘 저녁) · 예정 · 언제든지 · 언젠가 · 완료 기록 · 프로젝트/영역/머리글 · 태그 · 휴지통 (이름 바꾸기·삭제는 되돌리기 가능)
 - 특정 시각 마감과 리마인더, 반복
-- 캘린더 시간 블로킹: Today 타임라인과 주간 뷰(`/week`, Alt+7)에 할 일을 끌어 놓기
+- 캘린더 시간 블로킹: 오늘 타임라인과 주간 뷰(`/week`, Alt+4)에 할 일을 끌어 놓기
 - 빠른 입력: 앱 안 `Alt+N`, Windows 껍데기 `Ctrl+Alt+Space`, Chrome 확장 `Ctrl+Shift+Y`, iPhone 단축어(`/add?title=…`)
 - 오프라인 우선: 모든 기기에 전체 데이터, 필드 단위 병합(HLC), 웹 푸시 알림
 

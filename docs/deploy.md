@@ -74,7 +74,7 @@ tailscale funnel --bg 8787
 
 ## 3. Azure 앱 등록 (Outlook “회사 계정 연결”용)
 
-회사가 사용자 동의를 허용할 때만 됩니다. 안 되면 ICS 게시(3단계)를 쓰세요.
+회사가 사용자 동의를 허용할 때만 됩니다. 안 되면 ICS 게시(설정의 “ICS 구독 · 일정 읽기만”)를 쓰세요.
 
 1. [Microsoft Entra 관리 센터](https://entra.microsoft.com) → 앱 등록 → **새 등록**.
    - 이름: 아무거나(예: “개인 할 일”).

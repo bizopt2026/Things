@@ -13,6 +13,11 @@ ADMIN_SECRET=<long random string> DATA_DIR=./data WEB_DIR=../web/dist npm start
 | `DATA_DIR` | ./data | SQLite DB + `backups/` (7 daily copies) |
 | `WEB_DIR` | — | built web app to serve at `/` |
 | `VAPID_SUBJECT` | mailto:admin@localhost | web push contact |
+| `TIME_ZONE` | Asia/Seoul | zone for company events and work hours |
+| `PUBLIC_URL` | http://localhost:$PORT | public HTTPS address (Outlook sign-in returns here) |
+| `MS_CLIENT_ID` | — | Azure app (client) id; enables “회사 계정 연결” |
+| `MS_TENANT` | organizations | tenant id or `organizations` |
+| `MS_CLIENT_SECRET` | — | only if the Azure app is a confidential “Web” client |
 
 Put it behind HTTPS (Caddy, nginx, Cloudflare Tunnel). iPhone web push and service workers require HTTPS.
 

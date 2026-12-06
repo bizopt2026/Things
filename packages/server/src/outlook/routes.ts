@@ -1,0 +1,137 @@
+import { randomBytes } from 'node:crypto';
+import { Temporal } from '@js-temporal/polyfill';
+import type { Hono } from 'hono';
+import { DEFAULT_WORK_HOURS, BUSY_SUBJECT, type WorkHours } from '@todo/core';
+import type { Db } from '../db';
+import type { Hub } from '../hub';
+import type { Env } from '../app';
+import { openToken, sealToken } from './crypto';
+import { authorizeUrl, exchangeCode, graphClient, GraphAuthError, levelOf, pkce, refreshTokens, type Access, type GraphClient, type OAuthConfig, type Tokens } from './graph';
+import { parseIcs } from './ics';
+import { fromGraph, importExternal } from './importer';
+
+export interface OutlookDeps { db: Db; hub: Hub; adminSecret: string; cfg?: OAuthConfig; fetchImpl: typeof fetch; now: () => number; zone: string }
+export interface OutlookConn { level: 1 | 2 | 3; sealed?: string; icsUrl?: string; status: 'ok' | 'reauth' | 'error'; lastImport?: number; lastError?: string }
+export interface OutlookSettings { workHours: Omit<WorkHours, 'zone'>; busySubject: string }
+export const IMPORT_BACK_DAYS = 7, IMPORT_AHEAD_DAYS = 60;
+const PENDING_TTL = 10 * 60_000;
+
+export function ensureOutlookTables(db: Db) {
+  db.raw.exec('create table if not exists outlook_busy (source_key text primary key, graph_id text not null, start text not null, end text not null, user_deleted integer not null default 0)');
+}
+export const loadConn = (db: Db): OutlookConn | null => JSON.parse(db.kvGet('outlook.conn') ?? 'null');
+export const saveConn = (db: Db, c: OutlookConn | null) => db.kvSet('outlook.conn', JSON.stringify(c));
+export const loadSettings = (db: Db): OutlookSettings => ({ workHours: DEFAULT_WORK_HOURS, busySubject: BUSY_SUBJECT, ...JSON.parse(db.kvGet('outlook.settings') ?? '{}') });
+
+/** Graph access for the stored connection: refreshes tokens as needed; on refusal marks the connection "reauth". */
+export function connectedGraph(d: OutlookDeps): GraphClient | null {
+  const conn = loadConn(d.db);
+  if (!conn?.sealed || conn.level === 3 || conn.status === 'reauth' || !d.cfg) return null;
+  const getToken = async () => {
+    const c = loadConn(d.db)!;
+    let t = openToken(d.adminSecret, c.sealed!) as Tokens;
+    if (t.expiresAt - 60_000 <= d.now()) {
+      try { t = await refreshTokens(d.cfg!, t, d.fetchImpl, d.now()); }
+      catch (e) { if (e instanceof GraphAuthError) saveConn(d.db, { ...c, status: 'reauth', lastError: e.message }); throw e; }
+      saveConn(d.db, { ...loadConn(d.db)!, sealed: sealToken(d.adminSecret, t) });
+    }
+    return t.access;
+  };
+  return graphClient(getToken, d.fetchImpl);
+}
+
+export function createOutlookSync(d: OutlookDeps) {
+  ensureOutlookTables(d.db);
+  return {
+    /** Pull company events for [−7d, +60d] into `external`; returns the number of ops written. */
+    async importNow(): Promise<number> {
+      const conn = loadConn(d.db);
+      if (!conn || conn.status === 'reauth') return 0;
+      const now = Temporal.Instant.fromEpochMilliseconds(d.now());
+      try {
+        let events;
+        if (conn.level === 3) {
+          const res = await d.fetchImpl(conn.icsUrl!.replace(/^webcal:/, 'https:'));
+          if (!res.ok) throw new Error(`ics ${res.status}`);
+          const today = now.toZonedDateTimeISO(d.zone).toPlainDate();
+          events = parseIcs(await res.text(), today.subtract({ days: IMPORT_BACK_DAYS }).toString(), today.add({ days: IMPORT_AHEAD_DAYS }).toString(), d.zone)
+            .map(({ id, ...e }) => ({ ...e, sourceId: id }));
+        } else {
+          const g = connectedGraph(d); if (!g) return 0;
+          const mine = new Set((d.db.raw.prepare('select graph_id from outlook_busy').all() as { graph_id: string }[]).map((r) => r.graph_id));
+          const rows = await g.calendarView(now.subtract({ hours: 24 * IMPORT_BACK_DAYS }).toString({ fractionalSecondDigits: 3 }), now.add({ hours: 24 * IMPORT_AHEAD_DAYS }).toString({ fractionalSecondDigits: 3 }));
+          events = rows.filter((r) => !r.isCancelled && !mine.has(r.id)).map((r) => ({ ...fromGraph(r, d.zone), sourceId: r.id }));
+        }
+        const n = importExternal(d.hub, events, d.now());
+        const c = loadConn(d.db); if (c) saveConn(d.db, { ...c, status: 'ok', lastImport: d.now(), lastError: undefined });
+        return n;
+      } catch (e) {
+        const c = loadConn(d.db);
+        if (c && c.status !== 'reauth') saveConn(d.db, { ...c, status: e instanceof GraphAuthError ? 'reauth' : 'error', lastError: String((e as Error).message) });
+        return 0;
+      }
+    },
+  };
+}
+
+const page = (title: string, msg: string) => `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title>
+<body style="font:16px system-ui;margin:20vh auto;max-width:420px;text-align:center;color:#1c1c1e"><h1 style="font-size:20px">${title}</h1><p>${msg}</p>
+<script>setTimeout(()=>{try{window.close()}catch(e){}},1500)</script></body></html>`;
+
+export function outlookRoutes(d: OutlookDeps, onChange: () => void = () => {}) {
+  ensureOutlookTables(d.db);
+  const sync = createOutlookSync(d);
+  return (app: Hono<Env>) => {
+    app.get('/api/outlook', (c) => {
+      const conn = loadConn(d.db);
+      return c.json({
+        graphConfigured: !!d.cfg, level: conn?.level ?? null, status: conn?.status ?? null, lastImport: conn?.lastImport ?? null,
+        lastError: conn?.lastError ?? null, canWrite: conn?.level === 1 && conn.status === 'ok', settings: loadSettings(d.db),
+      });
+    });
+    app.post('/api/outlook/connect', async (c) => {
+      if (!d.cfg) return c.json({ error: 'graph not configured' }, 400);
+      const body = (await c.req.json().catch(() => ({}))) as { access?: Access };
+      const access: Access = body.access === 'read' ? 'read' : 'write';
+      const state = randomBytes(16).toString('hex'); const { verifier, challenge } = pkce();
+      d.db.kvSet('outlook.pending', JSON.stringify({ state, verifier, at: d.now() }));
+      return c.json({ url: authorizeUrl(d.cfg, access, state, challenge) });
+    });
+    app.get('/api/outlook/callback', async (c) => {
+      const pending = JSON.parse(d.db.kvGet('outlook.pending') ?? 'null') as { state: string; verifier: string; at: number } | null;
+      const { code, state, error } = c.req.query();
+      if (error) return c.html(page('연결하지 못했습니다', '회사에서 이 앱의 접근을 허용하지 않았을 수 있습니다. 설정에서 “읽기만 연결” 또는 ICS 주소를 써 보세요.'), 400);
+      if (!pending || !code || state !== pending.state || d.now() - pending.at > PENDING_TTL || !d.cfg) return c.html(page('연결하지 못했습니다', '요청이 만료됐습니다. 설정에서 다시 시도하세요.'), 400);
+      d.db.kvSet('outlook.pending', 'null');
+      try {
+        const t = await exchangeCode(d.cfg, code, pending.verifier, d.fetchImpl, d.now());
+        saveConn(d.db, { level: levelOf(t.scope), sealed: sealToken(d.adminSecret, t), status: 'ok' });
+      } catch { return c.html(page('연결하지 못했습니다', '토큰을 받지 못했습니다. 잠시 뒤 다시 시도하세요.'), 400); }
+      void sync.importNow().then(onChange);
+      return c.html(page('Outlook에 연결했습니다', '이 창을 닫고 앱으로 돌아가세요.'));
+    });
+    app.post('/api/outlook/ics', async (c) => {
+      const { url } = (await c.req.json().catch(() => ({}))) as { url?: string };
+      if (!url || !/^(https|webcal):\/\//i.test(url.trim())) return c.json({ error: 'ICS 주소(https://…ics)를 넣어 주세요' }, 400);
+      saveConn(d.db, { level: 3, icsUrl: url.trim(), status: 'ok' });
+      const n = await sync.importNow(); onChange();
+      const conn = loadConn(d.db);
+      return conn?.status === 'ok' ? c.json({ ok: true, imported: n }) : c.json({ error: '이 주소에서 일정을 가져오지 못했습니다' }, 400);
+    });
+    app.put('/api/outlook/settings', async (c) => {
+      const b = (await c.req.json().catch(() => ({}))) as Partial<OutlookSettings>;
+      const cur = loadSettings(d.db);
+      const hm = /^([01]\d|2[0-3]):[0-5]\d$/;
+      const wh = b.workHours;
+      const next: OutlookSettings = {
+        workHours: wh && Array.isArray(wh.days) && wh.days.every((x) => Number.isInteger(x) && x >= 1 && x <= 7) && hm.test(wh.start) && hm.test(wh.end) && wh.start < wh.end
+          ? { days: [...new Set(wh.days)].sort(), start: wh.start, end: wh.end } : cur.workHours,
+        busySubject: typeof b.busySubject === 'string' && b.busySubject.trim() ? b.busySubject.trim().slice(0, 40) : cur.busySubject,
+      };
+      d.db.kvSet('outlook.settings', JSON.stringify(next)); onChange();
+      return c.json(next);
+    });
+    app.post('/api/outlook/refresh', async (c) => { const n = await sync.importNow(); onChange(); return c.json({ imported: n }); });
+    app.delete('/api/outlook', (c) => { saveConn(d.db, null); importExternal(d.hub, [], d.now()); return c.json({ ok: true }); });
+  };
+}

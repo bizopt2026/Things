@@ -8,6 +8,7 @@ import { createApp, type Env } from './app';
 import { attachWs } from './ws';
 import { createScheduler, pushRoutes, webPushSender } from './push';
 import { backupDb } from './backup';
+import { createOutlookSync, outlookRoutes, type OutlookDeps } from './outlook/routes';
 import type { Hono } from 'hono';
 
 const env = process.env;
@@ -17,7 +18,14 @@ const dataDir = resolve(env.DATA_DIR ?? './data');
 mkdirSync(dataDir, { recursive: true });
 const db = openDb(join(dataDir, 'todo.sqlite'));
 const hub = createHub(db);
-const extras: ((app: Hono<Env>, hub: ReturnType<typeof createHub>) => void)[] = [pushRoutes(db)];
+const zone = env.TIME_ZONE ?? 'Asia/Seoul';
+const publicUrl = (env.PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/+$/, '');
+const outlook: OutlookDeps = {
+  db, hub, adminSecret: env.ADMIN_SECRET, fetchImpl: fetch, now: Date.now, zone,
+  cfg: env.MS_CLIENT_ID ? { clientId: env.MS_CLIENT_ID, tenant: env.MS_TENANT ?? 'organizations', redirectUri: `${publicUrl}/api/outlook/callback`, clientSecret: env.MS_CLIENT_SECRET } : undefined,
+};
+const outlookSync = createOutlookSync(outlook);
+const extras: ((app: Hono<Env>, hub: ReturnType<typeof createHub>) => void)[] = [pushRoutes(db), outlookRoutes(outlook)];
 const webDir = env.WEB_DIR && existsSync(env.WEB_DIR) ? resolve(env.WEB_DIR) : undefined;
 
 const app = createApp({
@@ -43,6 +51,10 @@ const runAlerts = async () => {
   try { await scheduler.runOnce(); } catch (e) { console.error('alerts', e); } finally { running = false; }
 };
 void runAlerts();
+let minute = 0;
+const runOutlook = () => outlookSync.importNow().catch((e) => console.error('outlook', e));
+void runOutlook();
+setInterval(() => { if (++minute % 15 === 0) void runOutlook(); }, 60_000);
 setTimeout(() => { void runAlerts(); setInterval(runAlerts, 60_000); }, 60_000 - (Date.now() % 60_000));
 const backup = () => backupDb(db, join(dataDir, 'backups'), new Date()).catch((e) => console.error('backup', e));
 backup();

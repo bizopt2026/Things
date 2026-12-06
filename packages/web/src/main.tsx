@@ -25,6 +25,7 @@ export function startSync(store: Store) {
 const store = await Store.open(idbPersist());
 (window as unknown as { __todo: unknown }).__todo = { store, actions, resetAll: async () => { store.reset(emptyReplica(), 0); await store.flush(); } };
 window.addEventListener('pagehide', () => void store.flush());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void store.flush(); });
 startSync(store);
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

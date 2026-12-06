@@ -1,3 +1,4 @@
+import { Temporal } from '@js-temporal/polyfill';
 import { test, expect } from '@playwright/test';
 import { freshApp, seed } from './helpers';
 
@@ -261,4 +262,17 @@ test.describe('quick entry', () => {
     const repeat = await page.evaluate(() => (window as any).__todo.store.replica.state.todos.find((t: { title: string }) => t.title === '주간 보고')?.repeat);
     expect(repeat).toMatchObject({ freq: 'weekly', weekdays: [5] });
   });
+});
+
+test('the logbook is grouped by completion day, with counts', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  const day = (n: number) => Temporal.Now.plainDateISO('Asia/Seoul').subtract({ days: n }).toString();
+  await seed(page, `
+    const mk = (title, d) => { const id = a.createTodo(store, { title }); a.updateTodo(store, id, { status: 'done', completedAt: d + 'T09:00:00+09:00[Asia/Seoul]' }); };
+    mk('오늘 한 일 1', '${day(0)}'); mk('오늘 한 일 2', '${day(0)}'); mk('어제 한 일', '${day(1)}'); mk('예전 일', '${day(5)}');`);
+  await page.locator('.sidebar').getByRole('link', { name: '완료 기록' }).click();
+  const titles = page.locator('main .section-title');
+  await expect(titles.nth(0)).toHaveText(/오늘\s*2/);
+  await expect(titles.nth(1)).toHaveText(/어제\s*1/);
+  await expect(titles.nth(2)).toHaveText(/\d+월 \d+일 .요일\s*1/);
 });

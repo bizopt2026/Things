@@ -29,13 +29,13 @@
 @media (max-width: 899px) {
   .sidebar { display: none; }
   .page { padding: calc(12px + env(safe-area-inset-top)) 18px 140px; }
-  .back { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); height: 40px; font-size: 17px; margin-left: -6px; }
+  .back { display: inline-flex; align-items: center; gap: 2px; color: var(--accent-ink); height: 40px; font-size: 17px; margin-left: -6px; }
 }
 .home { padding: calc(20px + env(safe-area-inset-top)) 12px 140px; }
 .home .side-item { height: 46px; font-size: 17px; border-radius: 10px; }
 .home .side-group { background: var(--bg-side); border-radius: 12px; padding: 4px; }
 .home-actions { display: flex; justify-content: flex-end; padding: 0 8px 12px; }
-.home-actions button { color: var(--accent); font-size: 16px; padding: 6px 8px; }
+.home-actions button { color: var(--accent-ink); font-size: 16px; padding: 6px 8px; }
 .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #2c2c2e; color: #fff;
   border-radius: 10px; padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 14px; font-size: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.25); z-index: 50; }
 .toast button { color: #8ab4ff; font-weight: 600; padding: 4px 6px; }

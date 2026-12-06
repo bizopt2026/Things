@@ -45,7 +45,7 @@ export function UpcomingPage() {
   const opts = (t: Parameters<typeof contextLabel>[0]) => ({ context: contextLabel(t, s), showStar: false });
   return (
     <div className="page upcoming">
-      <PageHead icon={<CalendarIcon style={{ color: '#e5484d' }} />} title={NAV[2]!.label}>
+      <PageHead icon={<CalendarIcon style={{ color: 'var(--due)' }} />} title={NAV[2]!.label}>
         <button className="ghost-btn head-action" aria-label="새 일정" onClick={() => cal.openEvent(undefined, Temporal.PlainDate.from(today).add({ days: 1 }).toZonedDateTime({ timeZone: ctx.zone, plainTime: '09:00' }).toString())}>
           <PlusIcon />일정
         </button>

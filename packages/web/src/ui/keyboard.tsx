@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { moveTodo, setWhen, trashTodo } from '../store/actions';
 import { useReplica, useStoreInstance } from '../store/useStore';
 import { navigate, type Route } from './Router';
-import { NAV } from './nav';
+import { SIDEBAR_NAV } from './nav';
+import { Shortcuts } from './Shortcuts';
 import { todayStr, useCtx } from './time';
 import { useUi } from './uiState';
 import { useQuick } from './quick/QuickEntry';
@@ -18,6 +19,7 @@ const reveal = (id: string) => document.querySelector(`main li[data-todo-id="${i
 export function useKeyboard(route: Route, createHere: () => string) {
   const store = useStoreInstance(); const ui = useUi(); const quick = useQuick(); const cal = useCalendar();
   const s = useReplica().state; const ctx = useCtx();
+  const [help, setHelp] = useState(false);
   const [finder, setFinder] = useState<{ kind: 'travel'; initial: string } | { kind: 'move'; ids: string[] } | null>(null);
 
   useEffect(() => {
@@ -27,18 +29,20 @@ export function useKeyboard(route: Route, createHere: () => string) {
   }, []);
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      const k = e.key, ctrl = e.ctrlKey || e.metaKey, lower = k.toLowerCase();
+      // Letters by physical key, so T/E/S/D/B also work while the keyboard is in Korean (ㅅ, ㄷ, ㄴ, ㅇ, ㅠ).
+      const k = e.key, ctrl = e.ctrlKey || e.metaKey, lower = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : k.toLowerCase();
       if (e.code === 'KeyN' && (e.altKey || (ctrl && e.shiftKey))) { e.preventDefault(); quick.openQuick(); return; }
       if (e.code === 'KeyK' && ctrl) { e.preventDefault(); setFinder({ kind: 'travel', initial: '' }); return; }
       if (e.defaultPrevented || (!(ctrl || e.altKey) && (e.target as HTMLElement).closest?.('.timeline')) || isTyping(e) || quick.prefill || finder || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       const sel = ui.selected ? [ui.selected, ...[...ui.multi].filter((x) => x !== ui.selected)] : [];
       const ids = rowIds();
 
-      if (e.altKey && !ctrl && /^Digit[1-7]$/.test(e.code)) { e.preventDefault(); navigate(NAV[Number(e.code.slice(5)) - 1]!.path); return; }
+      if (e.altKey && !ctrl && /^Digit[1-7]$/.test(e.code)) { e.preventDefault(); navigate(SIDEBAR_NAV[Number(e.code.slice(5)) - 1]!.path); return; }
       if (ctrl && lower === 'z') { e.preventDefault(); const l = e.shiftKey ? store.redo() : store.undo(); if (l) ui.showToast(`${e.shiftKey ? '다시 실행' : '되돌렸습니다'}: ${l}`); return; }
       if (ctrl && (k === 'Enter' || k === '.')) { if (sel.length) { e.preventDefault(); sel.forEach((id) => ui.toggleComplete(id)); } return; }
       if (ctrl && e.shiftKey && lower === 'm') { if (sel.length) { e.preventDefault(); setFinder({ kind: 'move', ids: sel }); } return; }
       if (ctrl || e.altKey) return;
+      if (k === '?') { e.preventDefault(); setHelp(true); return; }
 
       if (k === 'ArrowDown' || k === 'ArrowUp') {
         if (!ids.length || ui.openCard) return;
@@ -74,7 +78,7 @@ export function useKeyboard(route: Route, createHere: () => string) {
         if (lower === 'b') { e.preventDefault(); cal.openTimeSheet(sel[0]!); return; }
       }
       // Type Travel: start typing anywhere with nothing selected.
-      if (!sel.length && k.length === 1 && /\S/.test(k)) { e.preventDefault(); setFinder({ kind: 'travel', initial: k }); }
+      if (!sel.length && ((k.length === 1 && /\S/.test(k)) || k === 'Process')) { e.preventDefault(); setFinder({ kind: 'travel', initial: k === 'Process' ? '' : k }); }
     };
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
@@ -88,6 +92,7 @@ export function useKeyboard(route: Route, createHere: () => string) {
     ui.showToast(`${withRo(label)} 옮겼습니다`);
   }) : null, [s, finder, store, ui]);
 
+  if (help) return <Shortcuts onClose={() => setHelp(false)} />;
   if (!finder) return null;
   return finder.kind === 'travel'
     ? <Finder label="찾아 가기" placeholder="리스트, 프로젝트, 태그, 할 일 찾기" initial={finder.initial} items={travel} onClose={() => setFinder(null)} />

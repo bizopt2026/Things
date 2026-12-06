@@ -2,7 +2,7 @@
   user-select: none; touch-action: pan-y pinch-zoom; }
 .row:hover { background: var(--bg-hover); }
 .row.selected { background: var(--bg-selected); }
-.check { width: 16px; height: 16px; flex: none; border: 1.5px solid var(--line-strong); border-radius: 4px; display: grid; place-items: center;
+.check { width: 16px; height: 16px; flex: none; border: 1.5px solid var(--check); border-radius: 4px; display: grid; place-items: center;
   transition: background .15s var(--ease), border-color .15s var(--ease); }
 .check:hover { border-color: var(--text-3); }
 .check[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
@@ -24,5 +24,5 @@
 .deadline.soon, .deadline.overdue { color: var(--due); font-weight: 600; }
 .row-input { flex: 1; border: 0; outline: 0; background: transparent; padding: 0; min-width: 0; }
 .row-context { color: var(--text-3); font-size: var(--fs-small); flex: none; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row-action { font-size: 12px; color: var(--accent); padding: 2px 8px; border-radius: 5px; }
+.row-action { font-size: 12px; color: var(--accent-ink); padding: 2px 8px; border-radius: 5px; }
 .row-action:hover { background: var(--bg-hover); }

@@ -9,13 +9,13 @@
 .week-head { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 6px 6px; border-bottom: 1px solid var(--line); border-left: 1px solid color-mix(in srgb, var(--line) 60%, transparent); min-width: 0; }
 .week-dow { font-size: 12px; color: var(--text-3); }
 .week-date { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.week-head.today .week-date { color: #fff; background: var(--due); border-radius: 999px; padding: 1px 7px; }
+.week-head.today .week-date { color: #fff; background: var(--accent); border-radius: 999px; padding: 1px 7px; }
 .week-head .allday { flex-direction: column; align-items: stretch; width: 100%; margin: 4px 0 0; gap: 3px; }
 .week-head .allday-pill { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .week-gutter { position: relative; height: calc(var(--hours) * 40px); }
 .week-gutter span { position: absolute; right: 6px; transform: translateY(-1px); font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .week-col { border-left: 1px solid color-mix(in srgb, var(--line) 60%, transparent); min-width: 0; }
-.week-col.today { background: color-mix(in srgb, var(--due) 4%, transparent); }
+.week-col.today { background: color-mix(in srgb, var(--accent) 5%, transparent); }
 .week-col .tl-item { font-size: 11px; }
 .week-todos-title { font-size: 15px; font-weight: 700; margin: 0 0 6px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .week-todos-title span { font-size: 12px; font-weight: 400; color: var(--text-3); }

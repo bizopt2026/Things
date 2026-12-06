@@ -40,3 +40,28 @@ test('the card toolbar has a visible 시간 잡기 button', async ({ page }) => 
   await page.getByRole('toolbar', { name: '속성' }).getByRole('button', { name: '시간 잡기' }).click();
   await expect(page.getByRole('dialog', { name: '시간 잡기' })).toBeVisible();
 });
+
+test('T works while the keyboard is in Korean mode (key ㅅ, physical T)', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await seed(page, `a.createTodo(store, { title: '한글 모드' });`);
+  await page.getByText('한글 모드').click();
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ㅅ', code: 'KeyT', bubbles: true, cancelable: true })));
+  await expect(page.getByText('한글 모드')).toBeHidden();
+  await expect(page.getByText('오늘로 옮겼습니다')).toBeVisible();
+});
+
+test('Alt+digits follow the sidebar order (Alt+4 is 주간)', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await page.keyboard.press('Alt+4');
+  await expect(page).toHaveURL(/\/week$/);
+  await page.keyboard.press('Alt+7');
+  await expect(page).toHaveURL(/\/logbook$/);
+});
+
+test('? opens the shortcut list', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await page.keyboard.press('Shift+Slash');
+  const sheet = page.getByRole('dialog', { name: '단축키' });
+  await expect(sheet).toContainText('시간 잡기');
+  await expect(sheet).toContainText('Alt+N');
+});

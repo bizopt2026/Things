@@ -2,8 +2,8 @@
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --fs: 15px; --fs-small: 13px; --fs-title: 28px; --lh: 1.45;
   --bg: #ffffff; --bg-side: #f5f5f7; --bg-hover: rgba(0, 0, 0, 0.035); --bg-selected: #e7effd; --bg-card: #ffffff;
-  --text: #1d1d1f; --text-2: #6e6e73; --text-3: #a1a1a6; --line: #e5e5ea; --line-strong: #d1d1d6;
-  --star: #f2b705; --due: #e5484d; --evening: #7c8cf8; --accent: #2f7bf6; --outlook: #8a8f98; --personal: #2f7bf6;
+  --text: #1d1d1f; --text-2: #58585d; --text-3: #6e6e73; --line: #e5e5ea; --line-strong: #d1d1d6; --check: #8e8e93;
+  --star: #f2b705; --due: #d93036; --evening: #7c8cf8; --accent: #1f6feb; --accent-ink: #1f6feb; --outlook: #8a8f98; --personal: #1f6feb;
   --block: rgba(242, 183, 5, 0.3); --someday: #c9a56a; --done: #34a853;
   --radius: 8px; --row-h: 34px; --shadow-card: 0 1px 2px rgba(0,0,0,.04), 0 6px 24px rgba(0,0,0,.08);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -12,7 +12,8 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #1c1c1e; --bg-side: #232326; --bg-hover: rgba(255, 255, 255, 0.05); --bg-selected: #233a5e; --bg-card: #2a2a2d;
-    --text: #f2f2f7; --text-2: #a1a1a6; --text-3: #6e6e73; --line: #38383b; --line-strong: #48484a;
+    --text: #f2f2f7; --text-2: #b4b4b9; --text-3: #98989d; --line: #38383b; --line-strong: #48484a; --check: #8e8e93;
+    --accent-ink: #6ea8fe; --due: #ff6b6b;
     --shadow-card: 0 1px 2px rgba(0,0,0,.3), 0 8px 28px rgba(0,0,0,.45);
   }
 }

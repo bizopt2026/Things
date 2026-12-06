@@ -20,7 +20,7 @@
 .cal-day { height: 28px; border-radius: 6px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .cal-day:hover { background: var(--bg-hover); }
 .cal-day.past { color: var(--text-3); }
-.cal-day.today { color: var(--accent); font-weight: 700; }
+.cal-day.today { color: var(--accent-ink); font-weight: 700; }
 .cal-day.sel { background: var(--accent); color: #fff; }
 .seg { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0; }
 .seg button { padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); font-size: 13px; }

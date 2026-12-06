@@ -12,20 +12,21 @@
 .tl-now { position: absolute; left: 46px; right: 0; height: 2px; background: var(--due); z-index: 3; pointer-events: none; }
 .tl-now::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--due); }
 .tl-guide { position: absolute; left: 46px; right: 0; height: 0; border-top: 2px solid var(--accent); z-index: 4; pointer-events: none; }
-.tl-guide span { position: absolute; left: -46px; top: -9px; font-size: 11px; font-weight: 600; color: var(--accent); background: var(--bg); padding: 0 2px; }
+.tl-guide span { position: absolute; left: -46px; top: -9px; font-size: 11px; font-weight: 600; color: var(--accent-ink); background: var(--bg); padding: 0 2px; }
 .tl-item { position: absolute; display: flex; align-items: flex-start; gap: 6px; padding: 3px 8px; border-radius: 6px; overflow: hidden; text-align: left;
-  font-size: 13px; line-height: 16px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 11%, var(--bg)); color: var(--text); z-index: 2; }
+  font-size: 13px; line-height: 16px; border: 1px solid color-mix(in srgb, var(--personal) 40%, var(--bg)); background: color-mix(in srgb, var(--personal) 12%, var(--bg)); color: var(--text); z-index: 2; }
 .tl-item.short { align-items: center; padding-top: 0; padding-bottom: 0; }
-.tl-item.external { border-left-color: var(--text-3); background: var(--bg-hover); color: var(--text-2); }
-.tl-item.block { border-left-color: var(--star); background: color-mix(in srgb, var(--star) 16%, var(--bg)); cursor: grab; touch-action: none; }
+.tl-item.external { border-color: color-mix(in srgb, var(--outlook) 45%, var(--bg)); background: color-mix(in srgb, var(--outlook) 13%, var(--bg)); color: var(--text); }
+.tl-item.block { border-color: color-mix(in srgb, var(--star) 60%, var(--bg)); background: color-mix(in srgb, var(--star) 18%, var(--bg)); cursor: grab; touch-action: none; }
 .tl-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tl-time { color: var(--text-2); font-variant-numeric: tabular-nums; flex: none; }
 .tl-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.tl-tag { flex: none; font-size: 10px; font-weight: 600; letter-spacing: 0.02em; color: var(--text-3); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; line-height: 14px; }
+.tl-tag { flex: none; font-size: 10px; font-weight: 600; letter-spacing: 0.02em; color: var(--text-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; line-height: 14px; }
 .tl-x { flex: none; width: 16px; height: 16px; border-radius: 4px; color: var(--text-3); opacity: 0; line-height: 14px; }
 .tl-item.block:hover .tl-x, .tl-item.block:focus-within .tl-x { opacity: 1; }
 .tl-resize { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; cursor: ns-resize; }
 .sheet-backdrop { position: fixed; inset: 0; z-index: 70; background: rgb(0 0 0 / 0.18); display: flex; align-items: flex-start; justify-content: center; padding: 12vh 12px 12px; overflow: auto; }
+.sheet:focus { outline: none; }
 .sheet { width: min(460px, 100%); background: var(--bg-card); border-radius: 12px; box-shadow: var(--shadow-card); padding: 14px 16px 12px; }
 @media (prefers-color-scheme: dark) { .sheet { border: 1px solid var(--line); } }
 @media (max-width: 899px) { .sheet-backdrop { align-items: flex-end; padding: 0; } .sheet { width: 100%; border-radius: 14px 14px 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); } }
@@ -52,3 +53,19 @@
 .timeline.compact .tl-now, .timeline.compact .tl-guide { left: 0; }
 .timeline.compact .tl-now::before { display: none; }
 .timeline.compact .tl-guide span { left: 2px; top: 2px; }
+
+/* Shortcut list */
+.shortcuts { width: min(520px, 100%); max-height: 86dvh; overflow-y: auto; }
+.shortcuts .ee-title-static { font-size: 17px; margin: 2px 0 10px; }
+.sc-group { margin: 0 0 14px; }
+.sc-group h3 { font-size: 12px; font-weight: 600; color: var(--text-2); margin: 0 0 4px; }
+.sc-group dl { margin: 0; display: grid; gap: 2px; }
+.sc-group dl > div { display: grid; grid-template-columns: 170px 1fr; align-items: baseline; gap: 12px; padding: 3px 0; }
+.sc-group dt, .sc-group dd { margin: 0; font-size: 14px; }
+kbd { font: 12px/1.6 var(--font); font-variant-numeric: tabular-nums; padding: 1px 6px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; background: var(--bg); color: var(--text); white-space: nowrap; }
+
+/* Week columns are narrow: the title comes first, the time under it, and the grey fill alone marks Outlook. */
+.timeline.compact .tl-item { flex-direction: column; gap: 0; padding: 2px 5px; }
+.timeline.compact .tl-title { order: -1; width: 100%; }
+.timeline.compact .tl-item.short .tl-time, .timeline.compact .tl-tag, .week-head .allday-pill .tl-tag { display: none; }
+.timeline.compact .tl-item.short { justify-content: center; padding-top: 0; padding-bottom: 0; }

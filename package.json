@@ -7,7 +7,7 @@
   ],
   "scripts": {
     "test": "npm test --workspaces --if-present",
-    "typecheck": "tsc --noEmit -p packages/core"
+    "typecheck": "tsc --noEmit -p packages/core && tsc --noEmit -p packages/server"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

@@ -1,0 +1,26 @@
+{
+  "name": "@todo/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "start": "node --import tsx src/main.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@js-temporal/polyfill": "^0.5.1",
+    "@todo/core": "*",
+    "better-sqlite3": "^13.2.0",
+    "hono": "^4.13.23",
+    "tsx": "^4.23.15",
+    "web-push": "^4.0.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.11",
+    "@types/web-push": "^3.6.4",
+    "@types/ws": "^8.18.2"
+  }
+}

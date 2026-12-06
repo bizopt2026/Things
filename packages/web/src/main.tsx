@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { emptyReplica } from '@todo/core';
 import { Store, idbPersist } from './store/store';
 import * as actions from './store/actions';
 import { StoreContext } from './store/useStore';
@@ -20,7 +21,7 @@ export function startSync(store: Store) {
 }
 
 const store = await Store.open(idbPersist());
-(window as unknown as { __todo: unknown }).__todo = { store, actions };
+(window as unknown as { __todo: unknown }).__todo = { store, actions, resetAll: async () => { store.reset(emptyReplica(), 0); await store.flush(); } };
 window.addEventListener('pagehide', () => void store.flush());
 startSync(store);
 createRoot(document.getElementById('root')!).render(

@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
-import { COLLECTIONS, type Op } from '@todo/core';
+import { COLLECTIONS, isHlc, type Op } from '@todo/core';
 import type { Db } from './db';
 import { createHub, type Hub } from './hub';
-import { consumePairCode, createPairCode, deviceForToken, registerDevice, revokeDevice, safeEqual } from './auth';
+import { clearFailedAttempts, consumePairCode, createPairCode, deviceForToken, recordFailedAttempt, registerDevice, registrationLocked, revokeDevice, safeEqual } from './auth';
 
 export interface Deps { db: Db; adminSecret: string; now: () => number; hub?: Hub; extend?: (app: Hono<Env>, hub: Hub) => void }
 export type Env = { Variables: { device: string } };
@@ -12,7 +12,7 @@ const PUBLIC_PATHS = new Set(['/api/push/key']);
 function isOp(x: unknown): x is Op {
   if (!x || typeof x !== 'object') return false;
   const o = x as Record<string, unknown>;
-  if (typeof o.id !== 'string' || !o.id || typeof o.hlc !== 'string' || !COLLECTIONS.includes(o.collection as never)) return false;
+  if (typeof o.id !== 'string' || !o.id || !isHlc(o.hlc) || !COLLECTIONS.includes(o.collection as never)) return false;
   if (o.kind === 'del') return true;
   return o.kind === 'put' && !!o.fields && typeof o.fields === 'object' && !Array.isArray(o.fields);
 }
@@ -25,17 +25,22 @@ export function createApp(deps: Deps): Hono<Env> {
   app.get('/api/health', (c) => c.json({ ok: true }));
 
   app.post('/api/devices', async (c) => {
-    const body = (await c.req.json().catch(() => ({}))) as { name?: string; secret?: string; code?: string };
+    if (registrationLocked(db, now())) return c.json({ error: 'too many attempts' }, 429);
+    const text = await c.req.text();
+    if (text.length > 2048) return c.json({ error: 'too large' }, 413);
+    let body: { name?: string; secret?: string; code?: string } = {};
+    try { body = JSON.parse(text || '{}'); } catch { /* treated as a failed attempt */ }
     const ok = (typeof body.secret === 'string' && safeEqual(body.secret, deps.adminSecret)) ||
       (typeof body.code === 'string' && consumePairCode(db, body.code, now()));
-    if (!ok) return c.json({ error: 'unauthorized' }, 401);
+    if (!ok) { recordFailedAttempt(db, now()); return c.json({ error: 'unauthorized' }, 401); }
+    clearFailedAttempts(db);
     return c.json(registerDevice(db, String(body.name ?? 'device'), now()));
   });
 
   app.use('/api/*', async (c, next) => {
     if (PUBLIC_PATHS.has(c.req.path)) return next();
     const auth = c.req.header('authorization') ?? '';
-    const token = auth.startsWith('Bearer ') ? auth.slice(7) : c.req.query('token') ?? '';
+    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
     const device = token ? deviceForToken(db, token) : undefined;
     if (!device) return c.json({ error: 'unauthorized' }, 401);
     c.set('device', device);

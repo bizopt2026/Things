@@ -19,3 +19,6 @@ export function receive(c: Clock, remote: Hlc, nowMs: number): Clock {
     : ms === c.ms ? c.counter + 1 : ms === r.ms ? r.counter + 1 : 0;
   return { ...c, ms, counter };
 }
+
+export const HLC_PATTERN = /^\d{15}-\d{5}-[A-Za-z0-9_-]{1,64}$/;
+export const isHlc = (h: unknown): h is Hlc => typeof h === 'string' && HLC_PATTERN.test(h);

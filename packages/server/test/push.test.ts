@@ -12,7 +12,7 @@ const z = (s: string) => `${s}+09:00[Asia/Seoul]`;
 const ms = (s: string) => Temporal.ZonedDateTime.from(z(s)).epochMilliseconds;
 const reminderOp = (id: string, at: string) => ({ kind: 'put' as const, collection: 'todos' as const, id,
   fields: { title: '약 먹기', status: 'open', reminders: [z(at)], notes: '', location: { kind: 'inbox' }, when: { kind: 'none' },
-    tagIds: [], checklist: [], order: 'a', links: [] }, hlc: '1-0-A' });
+    tagIds: [], checklist: [], order: 'a', links: [] }, hlc: '000000000000001-00000-A' });
 
 function fixture(file = ':memory:') {
   const db = openDb(file); const hub = createHub(db);

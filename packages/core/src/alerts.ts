@@ -13,15 +13,19 @@ export function dueAlerts(state: State, from: Temporal.Instant, to: Temporal.Ins
   const inWindow = (ms: number) => ms > f && ms <= t;
   const out: Alert[] = [];
   for (const todo of state.todos) {
-    if (todo.status !== 'open') continue;
+    if (todo.status !== 'open' || !Array.isArray(todo.reminders)) continue;
     for (const r of todo.reminders) {
-      if (!inWindow(toZoned(r).epochMilliseconds)) continue;
+      if (typeof r !== 'string') continue;
+      let atMs: number;
+      try { atMs = toZoned(r).epochMilliseconds; } catch { continue; }
+      if (!inWindow(atMs)) continue;
       const body = todo.deadline?.kind === 'at' ? `마감 ${hhmm(toZoned(todo.deadline.at))}` : '리마인더';
       out.push({ key: `r:${todo.id}:${r}`, at: r, title: todo.title, body, url: `/todo/${todo.id}` });
     }
   }
   for (const ev of state.events) {
-    if (ev.alertMinutes === null) continue;
+    if (typeof ev.alertMinutes !== 'number' || typeof ev.start !== 'string' || typeof ev.end !== 'string') continue;
+    try {
     const zone = toZoned(ev.start).timeZoneId;
     const lead = ev.alertMinutes;
     const fromDay = Temporal.Instant.fromEpochMilliseconds(f).toZonedDateTimeISO(zone).toPlainDate().toString();
@@ -32,6 +36,7 @@ export function dueAlerts(state: State, from: Temporal.Instant, to: Temporal.Ins
       if (!inWindow(at.epochMilliseconds)) continue;
       out.push({ key: `e:${ev.id}:${o.start}`, at: at.toString(), title: ev.title, body: `${hhmm(start)} 시작`, url: '/today' });
     }
+    } catch { /* malformed event: skip it, keep the rest */ }
   }
   return out.sort((a, b) => toZoned(a.at).epochMilliseconds - toZoned(b.at).epochMilliseconds);
 }

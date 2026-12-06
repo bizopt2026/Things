@@ -16,33 +16,46 @@ export const emptyReplica = (): Replica => ({
 
 type Row = { id: string } & Record<string, unknown>;
 
-export function applyOp(r: Replica, op: Op): Replica {
-  const key = `${op.collection}:${op.id}`;
-  const prev: Meta = r.meta[key] ?? { fields: {} };
-  const rows = r.state[op.collection] as unknown as Row[];
-  if (op.kind === 'del') {
-    if (prev.deleted && prev.deleted >= op.hlc) return r;
-    return {
-      state: { ...r.state, [op.collection]: rows.filter((x) => x.id !== op.id) },
-      meta: { ...r.meta, [key]: { ...prev, deleted: op.hlc } },
-    };
+/** Applies ops in one pass: copies each touched collection once, so replay is linear in the op count. */
+export function applyOps(r: Replica, ops: Op[]): Replica {
+  if (!ops.length) return r;
+  const meta: Record<string, Meta> = { ...r.meta };
+  const cols = new Map<Collection, Map<string, Row>>();
+  const col = (c: Collection) => {
+    let m = cols.get(c);
+    if (!m) { m = new Map((r.state[c] as unknown as Row[]).map((x) => [x.id, x])); cols.set(c, m); }
+    return m;
+  };
+  for (const op of ops) {
+    const key = `${op.collection}:${op.id}`;
+    const prev: Meta = meta[key] ?? { fields: {} };
+    if (op.kind === 'del') {
+      if (prev.deleted && prev.deleted >= op.hlc) continue;
+      col(op.collection).delete(op.id);
+      meta[key] = { ...prev, deleted: op.hlc };
+      continue;
+    }
+    if (prev.deleted) continue;
+    const rows = col(op.collection);
+    const row: Row = { ...(rows.get(op.id) ?? {}), id: op.id };
+    const fields = { ...prev.fields };
+    let changed = false;
+    for (const [f, v] of Object.entries(op.fields)) {
+      if (f === 'id') continue;
+      const cur = fields[f];
+      if (cur !== undefined && cur >= op.hlc) continue;
+      fields[f] = op.hlc;
+      if (v === undefined || v === null) delete row[f]; else row[f] = v;
+      changed = true;
+    }
+    if (!changed && rows.has(op.id)) continue;
+    rows.set(op.id, row);
+    meta[key] = { fields };
   }
-  if (prev.deleted) return r;
-  const existing = rows.find((x) => x.id === op.id);
-  const row: Row = { ...(existing ?? {}), id: op.id };
-  const fields = { ...prev.fields };
-  let changed = false;
-  for (const [f, v] of Object.entries(op.fields)) {
-    if (f === 'id') continue;
-    const cur = fields[f];
-    if (cur !== undefined && cur >= op.hlc) continue;
-    fields[f] = op.hlc;
-    if (v === undefined || v === null) delete row[f]; else row[f] = v;
-    changed = true;
-  }
-  if (!changed && existing) return r;
-  const next = [...rows.filter((x) => x.id !== op.id), row].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  return { state: { ...r.state, [op.collection]: next }, meta: { ...r.meta, [key]: { fields } } };
+  const state = { ...r.state };
+  for (const [c, m] of cols)
+    (state as Record<Collection, unknown>)[c] = [...m.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return { state, meta };
 }
 
-export const applyOps = (r: Replica, ops: Op[]): Replica => ops.reduce(applyOp, r);
+export const applyOp = (r: Replica, op: Op): Replica => applyOps(r, [op]);

@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod active_url;
+mod outlook;
 
 use std::path::PathBuf;
 use std::str::FromStr;
@@ -43,16 +44,23 @@ fn save_config(app: &AppHandle, c: &Config) -> Result<(), String> {
     }
     std::fs::write(p, serde_json::to_string_pretty(c).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
 }
-fn server(app: &AppHandle) -> Option<String> {
+pub(crate) fn server(app: &AppHandle) -> Option<String> {
     app.state::<State>().0.lock().ok()?.server.clone()
 }
 
 /// The main window on the server's Today list, or the local setup page when no server is saved yet.
 fn show_main(app: &AppHandle) {
+    open_main(app, true);
+}
+
+/// Creates the main window if needed. Hidden, it still runs the web app, which keeps Outlook's busy time up to date.
+fn open_main(app: &AppHandle, visible: bool) {
     if let Some(w) = app.get_webview_window("main") {
-        let _ = w.unminimize();
-        let _ = w.show();
-        let _ = w.set_focus();
+        if visible {
+            let _ = w.unminimize();
+            let _ = w.show();
+            let _ = w.set_focus();
+        }
         return;
     }
     let url = match server(app).and_then(|s| Url::parse(&format!("{s}/today")).ok()) {
@@ -63,6 +71,7 @@ fn show_main(app: &AppHandle) {
         .title("할 일")
         .inner_size(1180.0, 800.0)
         .min_inner_size(420.0, 520.0)
+        .visible(visible)
         .build();
 }
 
@@ -170,7 +179,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![set_server])
+        .invoke_handler(tauri::generate_handler![set_server, outlook::outlook_busy_sync])
         .setup(|app| {
             let handle = app.handle().clone();
             let cfg = load_config(&handle);
@@ -181,9 +190,12 @@ fn main() {
                 eprintln!("global shortcut {combo} unavailable: {e}");
             }
             build_tray(&handle)?;
-            // Started at login with --hidden: stay in the tray until asked.
+            // Started at login with --hidden: stay in the tray until asked, but load the app in a hidden window so
+            // Outlook's busy time keeps up (only once a server is saved; the setup page has nothing to run).
             if !std::env::args().any(|a| a == "--hidden") {
                 show_main(&handle);
+            } else if server(&handle).is_some() {
+                open_main(&handle, false);
             }
             Ok(())
         })

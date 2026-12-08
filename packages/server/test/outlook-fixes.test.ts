@@ -124,6 +124,19 @@ describe('outlook review fixes', () => {
     expect(s.hub.replica().state.external.map((e) => e.title)).toEqual(['팀 회의']);
   });
 
+  test('ICS import also skips the placeholders the Windows app wrote into desktop Outlook (no server rows)', async () => {
+    const ics = ['BEGIN:VCALENDAR',
+      'BEGIN:VEVENT', 'UID:x1', 'SUMMARY:바쁨', 'DTSTART;TZID=Korea Standard Time:20261207T100000', 'DTEND;TZID=Korea Standard Time:20261207T110000', 'END:VEVENT',
+      'BEGIN:VEVENT', 'UID:x3', 'SUMMARY:바쁨', 'DTSTART;TZID=Korea Standard Time:20261207T140000', 'DTEND;TZID=Korea Standard Time:20261207T150000', 'END:VEVENT',
+      'END:VCALENDAR'].join('\r\n');
+    const ms = fakeMs({ ics }); const s = setup(ms);
+    s.putEvent(ev('a', '2026-12-07T10:00', '2026-12-07T11:00'));
+    saveConn(s.d, { level: 3, status: 'ok', icsUrl: 'https://o.example/calendar.ics' });
+    await createOutlookSync(s.deps).importNow();
+    // 10–11 is our own placeholder; a company "바쁨" at 14–15 that matches nothing of ours stays.
+    expect(s.hub.replica().state.external.map((e) => e.title)).toEqual(['바쁨']);
+  });
+
   test('switching to ICS or disconnecting removes our placeholders from Outlook while the account still works', async () => {
     const ms = fakeMs({ ics: 'BEGIN:VCALENDAR\r\nEND:VCALENDAR' }); const s = setup(ms); const token = await s.register();
     s.putEvent(ev('a', '2026-12-07T10:00', '2026-12-07T11:00'));

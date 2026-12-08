@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-outlook-busy-sync"
+description = "Enables the outlook_busy_sync command without any pre-configured scope."
+commands.allow = ["outlook_busy_sync"]
+
+[[permission]]
+identifier = "deny-outlook-busy-sync"
+description = "Denies the outlook_busy_sync command without any pre-configured scope."
+commands.deny = ["outlook_busy_sync"]

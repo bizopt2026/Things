@@ -17,7 +17,7 @@ const fx = (id: string) => (eventsFx.events as KakaoEvent[]).find((e) => e.id ==
  * A fake Kakao: kauth token endpoint + kapi events/calendars, recording every request.
  * Every events request returns the full list, as if each event spanned every chunk boundary.
  */
-function fakeKakao(opts: { events?: KakaoEvent[]; failChunk?: number } = {}) {
+function fakeKakao(opts: { events?: KakaoEvent[]; failChunk?: number; tokenError?: Record<string, string> } = {}) {
   const calls: { url: string; method: string; body: string }[] = [];
   let events = opts.events ?? (eventsFx.events as KakaoEvent[]);
   let refreshFails = false, failChunk = opts.failChunk, chunk = 0;
@@ -25,6 +25,7 @@ function fakeKakao(opts: { events?: KakaoEvent[]; failChunk?: number } = {}) {
     const url = String(input); const body = String(init?.body ?? '');
     calls.push({ url, method: init?.method ?? 'GET', body });
     if (url.startsWith('https://kauth.kakao.com/oauth/token')) {
+      if (opts.tokenError && body.includes('grant_type=authorization_code')) return new Response(JSON.stringify(opts.tokenError), { status: 401 });
       if (body.includes('grant_type=refresh_token') && refreshFails) return new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 });
       return Response.json({ access_token: 'kat-' + calls.length, refresh_token: 'krt-secret', expires_in: 3600, refresh_token_expires_in: 86400 * 60 });
     }
@@ -143,6 +144,19 @@ describe('kakao import', () => {
     const res = await s.app.request('/api/kakao/callback?error=access_denied&state=x');
     expect(res.status).toBe(400);
     expect(await res.text()).toContain('연결하지 못했습니다');
+  });
+
+  test('a refused code exchange shows Kakao\'s error code and a hint, and logs it', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const s = setup(fakeKakao({ tokenError: { error: 'invalid_client', error_description: 'Bad client <credentials>', error_code: 'KOE010' } }));
+    const { res } = await connect(s);
+    expect(res.status).toBe(400);
+    const html = await res.text();
+    expect(html).toContain('KOE010');
+    expect(html).toContain('클라이언트 시크릿');
+    expect(html).toContain('Bad client &lt;credentials&gt;');
+    expect(err).toHaveBeenCalledWith('kakao token', expect.stringContaining('KOE010'));
+    err.mockRestore();
   });
 
   test('events from subscribed calendars are skipped', async () => {

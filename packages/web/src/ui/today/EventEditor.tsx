@@ -11,7 +11,7 @@ import { busyNotMirrored, useOutlook } from '../../sync/outlook';
 import { desktopWriterOn } from '../../sync/desktopOutlook';
 
 type Open = { kind: 'event'; id?: string; start?: ZonedStr; allDay?: boolean } | { kind: 'time'; todoId: string } | null;
-interface CalCtx { openEvent(id?: string, start?: ZonedStr, allDay?: boolean): void; openTimeSheet(todoId: string): void; showOutlook(): void }
+interface CalCtx { openEvent(id?: string, start?: ZonedStr, allDay?: boolean): void; openTimeSheet(todoId: string): void; showExternal(id: string): void }
 const Ctx = createContext<CalCtx | null>(null);
 export const useCalendar = () => { const c = useContext(Ctx); if (!c) throw new Error('CalendarProvider missing'); return c; };
 
@@ -20,8 +20,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const ui = useUi();
   const openEvent = useCallback((id?: string, start?: ZonedStr, allDay?: boolean) => setOpen({ kind: 'event', id, start, allDay }), []);
   const openTimeSheet = useCallback((todoId: string) => setOpen({ kind: 'time', todoId }), []);
-  const showOutlook = useCallback(() => ui.showToast('Outlook 일정은 Outlook에서 고칩니다'), [ui]);
-  const value = useMemo(() => ({ openEvent, openTimeSheet, showOutlook }), [openEvent, openTimeSheet, showOutlook]);
+  const showExternal = useCallback((id: string) => ui.showToast(id.startsWith('k:') ? '카카오 일정은 카카오톡에서 고칩니다' : 'Outlook 일정은 Outlook에서 고칩니다'), [ui]);
+  const value = useMemo(() => ({ openEvent, openTimeSheet, showExternal }), [openEvent, openTimeSheet, showExternal]);
   const close = () => setOpen(null);
   return (
     <Ctx.Provider value={value}>

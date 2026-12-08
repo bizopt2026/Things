@@ -7,7 +7,7 @@ import { clearFailedAttempts, consumePairCode, createPairCode, deviceForToken, r
 export interface Deps { db: Db; adminSecret: string; now: () => number; hub?: Hub; extend?: (app: Hono<Env>, hub: Hub) => void }
 export type Env = { Variables: { device: string } };
 export const SYNC_PAGE = 5000;
-const PUBLIC_PATHS = new Set(['/api/push/key', '/api/outlook/callback']);
+const PUBLIC_PATHS = new Set(['/api/push/key', '/api/outlook/callback', '/api/kakao/callback']);
 
 function isOp(x: unknown): x is Op {
   if (!x || typeof x !== 'object') return false;

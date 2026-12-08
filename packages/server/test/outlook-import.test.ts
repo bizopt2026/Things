@@ -3,6 +3,7 @@ import { openDb } from '../src/nodeDb';
 import { createHub } from '../src/hub';
 import { createApp } from '../src/app';
 import { openToken, sealToken } from '../src/outlook/crypto';
+import { importExternal } from '../src/outlook/importer';
 import { outlookRoutes, createOutlookSync, type OutlookDeps } from '../src/outlook/routes';
 
 const SECRET = 'admin-secret-0123456789';
@@ -150,5 +151,24 @@ describe('outlook import', () => {
     expect(st.settings).toMatchObject({ workHours: { start: '08:30' }, busySubject: '회의 중' });
     await s.call('DELETE', '/api/outlook', undefined, token);
     expect(((await (await s.call('GET', '/api/outlook', undefined, token)).json()) as { level: number | null }).level).toBeNull();
+  });
+
+  test('each source replaces only its own external rows', () => {
+    const { hub } = setup();
+    const ev = (t: string) => ({ title: t, start: '2026-12-08T10:00:00+09:00[Asia/Seoul]', end: '2026-12-08T11:00:00+09:00[Asia/Seoul]', allDay: false });
+    importExternal(hub, [{ ...ev('회의'), sourceId: 'g1' }], 1, 'o:');
+    importExternal(hub, [{ ...ev('저녁 약속'), sourceId: 'k1' }], 2, 'k:');
+    importExternal(hub, [], 3, 'o:');
+    expect(hub.replica().state.external.map((e) => e.title)).toEqual(['저녁 약속']);
+    expect(hub.replica().state.external[0]!.id.startsWith('k:')).toBe(true);
+  });
+
+  test('outlook disconnect keeps kakao events', async () => {
+    const s = setup(); const { token } = await connect(s);
+    const ev = { title: '저녁 약속', start: '2026-12-08T10:00:00+09:00[Asia/Seoul]', end: '2026-12-08T11:00:00+09:00[Asia/Seoul]', allDay: false };
+    importExternal(s.hub, [{ ...ev, sourceId: 'g1' }], 1, 'o:');
+    importExternal(s.hub, [{ ...ev, title: '카톡 일정', sourceId: 'k1' }], 2, 'k:');
+    await s.call('DELETE', '/api/outlook', undefined, token);
+    expect(s.hub.replica().state.external.map((e) => e.title)).toEqual(['카톡 일정']);
   });
 });

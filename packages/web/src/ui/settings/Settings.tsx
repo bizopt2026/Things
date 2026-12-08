@@ -10,6 +10,7 @@ import { PageHead } from '../pages';
 import { GearIcon } from '../icons';
 import { useUi } from '../uiState';
 import { OutlookSection } from './OutlookSection';
+import { KakaoSection } from './KakaoSection';
 import { SolboxSection } from './SolboxSection';
 import './settings.css';
 
@@ -27,6 +28,7 @@ export function SettingsPage() {
       <SyncSection conn={conn} setConn={setConn} />
       {conn ? <NotifySection conn={conn} /> : <NeedsSync title="알림" what="마감·일정 알림은 서버가 보냅니다. 받으려면" />}
       {conn ? <OutlookSection conn={conn} /> : <NeedsSync title="Outlook" what="회사 일정은 서버가 가져옵니다. 가져오고 바쁨을 표시하려면" />}
+      {conn ? <KakaoSection conn={conn} /> : <NeedsSync title="카카오 톡캘린더" what="카카오 일정은 서버가 가져옵니다. 가져오려면" />}
       <SolboxSection />
       {isIos() && !isStandalone() && (
         <section className="set-card hint" aria-label="홈 화면에 추가">

@@ -63,6 +63,19 @@ function connectedKakao(d: KakaoDeps): KakaoClient | null {
   return kakaoClient(getToken, d.fetchImpl);
 }
 
+type Row = Parameters<typeof importExternal>[1][number];
+/**
+ * Kakao can hand over one event twice (e.g. a shared calendar and your own copy, with different ids): show it once.
+ * Same title, start, end and all-day = same event; the smallest source id wins, so the kept row stays the same.
+ */
+export function onlyOnce(events: Row[]): Row[] {
+  const seen = new Set<string>();
+  return [...events].sort((a, b) => (a.sourceId < b.sourceId ? -1 : a.sourceId > b.sourceId ? 1 : 0)).filter((e) => {
+    const k = `${e.title}|${e.start}|${e.end}|${e.allDay}`;
+    return seen.has(k) ? false : (seen.add(k), true);
+  });
+}
+
 /** Events of the Talk Calendar's iCal address for the import window, keyed by UID (+ occurrence). */
 async function icsEvents(d: KakaoDeps, url: string) {
   const res = await d.fetchImpl(url.replace(/^webcal:/i, 'https:'));
@@ -93,7 +106,7 @@ export function createKakaoSync(d: KakaoDeps) {
       const events = [...byId.entries()]
         .filter(([, e]) => !(e.calendar_id && subscribed.has(e.calendar_id)))
         .map(([sourceId, e]) => ({ ...fromKakao(e, d.zone), sourceId }));
-      const n = importExternal(d.hub, events, d.now(), 'k:');
+      const n = importExternal(d.hub, onlyOnce(events), d.now(), 'k:');
       const c = loadConn(d.db); if (c) saveConn(d.db, { ...c, status: 'ok', lastImport: d.now(), lastError: undefined });
       return n;
     } catch (e) {
@@ -105,7 +118,7 @@ export function createKakaoSync(d: KakaoDeps) {
   }
   async function importIcs(sealed: string): Promise<number> {
     try {
-      const n = importExternal(d.hub, await icsEvents(d, openToken(d.adminSecret, sealed) as string), d.now(), 'k:');
+      const n = importExternal(d.hub, onlyOnce(await icsEvents(d, openToken(d.adminSecret, sealed) as string)), d.now(), 'k:');
       const c = loadConn(d.db); if (c) saveConn(d.db, { ...c, status: 'ok', lastImport: d.now(), lastError: undefined });
       return n;
     } catch (e) {
@@ -180,7 +193,7 @@ export function kakaoRoutes(d: KakaoDeps, onChange: () => void = () => {}) {
           const events = await icsEvents(d, url);
           saveConn(d.db, { ics: sealToken(d.adminSecret, url), status: 'ok', lastImport: d.now() });
           d.db.kvSet('kakao.pending', 'null');
-          importExternal(d.hub, events, d.now(), 'k:');
+          importExternal(d.hub, onlyOnce(events), d.now(), 'k:');
           return true;
         } catch (e) { console.error('kakao ics', String(e)); return false; }
       });

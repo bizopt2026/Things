@@ -42,15 +42,20 @@ export function itemsOn(state: State, date: DateStr, zone: string): TimelineItem
     toZoned(itemStart(a)).epochMilliseconds - toZoned(itemStart(b)).epochMilliseconds || KIND_RANK[a.kind] - KIND_RANK[b.kind]);
 }
 
+/** Open projects whose deadline is today or already past, soonest first. They belong to Today and its count. */
+export function dueProjects(state: State, ctx: Ctx): Project[] {
+  const today = todayIn(ctx.now, ctx.zone);
+  const due = (p: Project) => deadlineDate(p.deadline!, ctx.zone);
+  return state.projects.filter((p) => p.status === 'open' && !p.trashedAt && p.deadline && due(p) <= today)
+    .sort((a, b) => (due(a) < due(b) ? -1 : due(a) > due(b) ? 1 : byOrder(a, b)));
+}
+
 export function buildToday(state: State, ctx: Ctx): TodayView {
   const today = todayIn(ctx.now, ctx.zone);
   const items = itemsOn(state, today, ctx.zone);
   const inToday = state.todos.filter((t) => isToday(t, state, ctx)).sort(byOrder);
-  const due = (p: Project) => deadlineDate(p.deadline!, ctx.zone);
-  const projects = state.projects.filter((p) => p.status === 'open' && !p.trashedAt && p.deadline && due(p) <= today)
-    .sort((a, b) => (due(a) < due(b) ? -1 : due(a) > due(b) ? 1 : byOrder(a, b)));
   return {
-    projects,
+    projects: dueProjects(state, ctx),
     allDay: items.filter(isAllDay),
     timeline: items.filter((i) => !isAllDay(i)),
     todos: inToday.filter((t) => !isEvening(t, state, ctx)),

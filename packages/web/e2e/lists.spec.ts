@@ -66,6 +66,16 @@ test('sidebar counts update', async ({ page }) => {
   await expect(page.getByRole('link', { name: /^오늘/ })).toContainText('1');
 });
 
+test('the 오늘 count includes projects due today or overdue, not later ones', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await seed(page, `const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+    a.createTodo(store, { title: 't1', when: { kind: 'date', date: day(0), evening: false } });
+    a.createProject(store, { title: '오늘 마감', deadline: { kind: 'date', date: day(0) } });
+    a.createProject(store, { title: '지난 마감', deadline: { kind: 'date', date: day(-3) } });
+    a.createProject(store, { title: '나중 마감', deadline: { kind: 'date', date: day(5) } });`);
+  await expect(page.locator('.sidebar').getByRole('link', { name: /^오늘/ }).locator('.count')).toHaveText('3');
+});
+
 test('project progress pie reflects completed/total', async ({ page }) => {
   await freshApp(page, '/today');
   await seed(page, `const p = a.createProject(store, { title: '이사 준비' });

@@ -1,4 +1,4 @@
-import { openDb } from '@todo/server/src/db';
+import { openDb } from '@todo/server/src/nodeDb';
 import { createApp } from '@todo/server/src/app';
 import { Store, memoryPersist } from '../src/store/store';
 import { createTodo, updateTodo } from '../src/store/actions';

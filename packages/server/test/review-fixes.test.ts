@@ -1,5 +1,5 @@
 import { Temporal } from '@js-temporal/polyfill';
-import { openDb } from '../src/db';
+import { openDb } from '../src/nodeDb';
 import { createHub } from '../src/hub';
 import { createScheduler, saveSubscription } from '../src/push';
 import { setup } from './helpers';

@@ -9,6 +9,7 @@ import { attachWs } from './ws';
 import { createScheduler, pushRoutes, webPushSender } from './push';
 import { backupDb } from './backup';
 import { createOutlookSync, outlookRoutes, type OutlookDeps } from './outlook/routes';
+import { createKakaoSync, kakaoRoutes, type KakaoDeps } from './kakao/routes';
 import type { Hono } from 'hono';
 
 const env = process.env;
@@ -25,7 +26,12 @@ const outlook: OutlookDeps = {
   cfg: env.MS_CLIENT_ID ? { clientId: env.MS_CLIENT_ID, tenant: env.MS_TENANT ?? 'organizations', redirectUri: `${publicUrl}/api/outlook/callback`, clientSecret: env.MS_CLIENT_SECRET } : undefined,
 };
 const outlookSync = createOutlookSync(outlook);
-const extras: ((app: Hono<Env>, hub: ReturnType<typeof createHub>) => void)[] = [pushRoutes(db), outlookRoutes(outlook)];
+const kakao: KakaoDeps = {
+  db, hub, adminSecret: env.ADMIN_SECRET, fetchImpl: fetch, now: Date.now, zone,
+  cfg: env.KAKAO_CLIENT_ID ? { clientId: env.KAKAO_CLIENT_ID, clientSecret: env.KAKAO_CLIENT_SECRET, redirectUri: `${publicUrl}/api/kakao/callback` } : undefined,
+};
+const kakaoSync = createKakaoSync(kakao);
+const extras: ((app: Hono<Env>, hub: ReturnType<typeof createHub>) => void)[] = [pushRoutes(db), outlookRoutes(outlook), kakaoRoutes(kakao)];
 const webDir = env.WEB_DIR && existsSync(env.WEB_DIR) ? resolve(env.WEB_DIR) : undefined;
 
 const app = createApp({
@@ -53,11 +59,13 @@ const runAlerts = async () => {
 void runAlerts();
 let minute = 0;
 const runOutlook = async () => { try { await outlookSync.importNow(); await outlookSync.reconcileNow(); } catch (e) { console.error('outlook', e); } };
+const runKakao = async () => { try { await kakaoSync.importNow(); } catch (e) { console.error('kakao', e); } };
 // Personal events and blocks change on devices: mirror them to Outlook 30s after the last change.
 let busyTimer: ReturnType<typeof setTimeout> | undefined;
 hub.subscribe(() => { clearTimeout(busyTimer); busyTimer = setTimeout(() => void outlookSync.reconcileNow().catch((e) => console.error('outlook busy', e)), 30_000); });
 void runOutlook();
-setInterval(() => { if (++minute % 15 === 0) void runOutlook(); }, 60_000);
+void runKakao();
+setInterval(() => { if (++minute % 15 === 0) { void runOutlook(); void runKakao(); } }, 60_000);
 setTimeout(() => { void runAlerts(); setInterval(runAlerts, 60_000); }, 60_000 - (Date.now() % 60_000));
 const backup = () => backupDb(db, join(dataDir, 'backups'), new Date()).catch((e) => console.error('backup', e));
 backup();

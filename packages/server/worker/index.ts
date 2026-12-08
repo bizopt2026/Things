@@ -9,6 +9,7 @@ import { createHub, type Hub } from '../src/hub';
 import { createApp } from '../src/app';
 import { createScheduler, pushRoutes, webPushSender } from '../src/push';
 import { createOutlookSync, outlookRoutes, type OutlookDeps } from '../src/outlook/routes';
+import { createKakaoSync, kakaoRoutes, type KakaoDeps } from '../src/kakao/routes';
 import { deviceForToken, onDeviceRevoked } from '../src/auth';
 
 export interface Env {
@@ -21,6 +22,8 @@ export interface Env {
   MS_CLIENT_ID?: string;
   MS_TENANT?: string;
   MS_CLIENT_SECRET?: string;
+  KAKAO_CLIENT_ID?: string;
+  KAKAO_CLIENT_SECRET?: string;
 }
 
 const secretOk = (env: Env) => !!env.ADMIN_SECRET && env.ADMIN_SECRET.length >= 16;
@@ -44,6 +47,7 @@ export class TodoServer extends DurableObject<Env> {
   private hub: Hub;
   private app: ReturnType<typeof createApp>;
   private outlook: ReturnType<typeof createOutlookSync>;
+  private kakao: ReturnType<typeof createKakaoSync>;
   private scheduler: ReturnType<typeof createScheduler>;
   private snapshotSeq = 0;
 
@@ -65,9 +69,18 @@ export class TodoServer extends DurableObject<Env> {
       },
     };
     this.outlook = createOutlookSync(outlookDeps);
+    const kakaoDeps: KakaoDeps = {
+      db, hub: this.hub, adminSecret: env.ADMIN_SECRET ?? '', fetchImpl: (...a) => fetch(...a), now: Date.now, zone,
+      get cfg() {
+        if (!env.KAKAO_CLIENT_ID) return undefined;
+        const publicUrl = (env.PUBLIC_URL ?? db.kvGet('public_url') ?? '').replace(/\/+$/, '');
+        return { clientId: env.KAKAO_CLIENT_ID, clientSecret: env.KAKAO_CLIENT_SECRET, redirectUri: `${publicUrl}/api/kakao/callback` };
+      },
+    };
+    this.kakao = createKakaoSync(kakaoDeps);
     this.app = createApp({
       db, hub: this.hub, adminSecret: env.ADMIN_SECRET ?? '', now: Date.now,
-      extend: (a, h) => { pushRoutes(db)(a); outlookRoutes(outlookDeps)(a); void h; },
+      extend: (a, h) => { pushRoutes(db)(a); outlookRoutes(outlookDeps)(a); kakaoRoutes(kakaoDeps)(a); void h; },
     });
     this.scheduler = createScheduler({ db, hub: this.hub, send: webPushSender(db, env.VAPID_SUBJECT ?? 'mailto:admin@localhost'), now: Date.now });
     this.hub.subscribe((seq) => {
@@ -119,7 +132,7 @@ export class TodoServer extends DurableObject<Env> {
   webSocketMessage() { /* clients only listen */ }
   webSocketClose(ws: WebSocket, code: number) { try { ws.close(code === 1005 ? 1000 : code); } catch { /* already closed */ } }
 
-  /** Called every minute by the cron trigger: reminders, Outlook (every 15 minutes, or after changes), snapshot. */
+  /** Called every minute by the cron trigger: reminders, Outlook and Kakao (every 15 minutes; Outlook also after changes), snapshot. */
   async tick(nowMs = Date.now()): Promise<{ alerts: number }> {
     let alerts = 0;
     try { alerts = await this.scheduler.runOnce(); } catch (e) { console.error('alerts', e); }
@@ -127,6 +140,9 @@ export class TodoServer extends DurableObject<Env> {
       if (new Date(nowMs).getUTCMinutes() % 15 === 0) { await this.outlook.importNow(); await this.outlook.reconcileNow(); this.db.kvSet('outlook.busy_dirty', '0'); }
       else if (this.db.kvGet('outlook.busy_dirty') === '1') { this.db.kvSet('outlook.busy_dirty', '0'); await this.outlook.reconcileNow(); }
     } catch (e) { console.error('outlook', e); }
+    try {
+      if (new Date(nowMs).getUTCMinutes() % 15 === 0) await this.kakao.importNow();
+    } catch (e) { console.error('kakao', e); }
     this.saveSnapshot();
     return { alerts };
   }

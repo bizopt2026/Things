@@ -2,7 +2,7 @@
 
 > 서버를 직접 운영하지 않으려면 [Cloudflare 무료 배포](deploy-cloudflare.md)를 보세요.
 
-한 사람이 쓰는 서버 하나에 웹앱·동기화·알림·Outlook 연동이 모두 들어 있습니다. 서버는 HTTPS 주소로 열어야 합니다(iPhone 알림과 오프라인 동작이 HTTPS에서만 됩니다).
+한 사람이 쓰는 서버 하나에 웹앱·동기화·알림·Outlook·카카오 톡캘린더 연동이 모두 들어 있습니다. 서버는 HTTPS 주소로 열어야 합니다(iPhone 알림과 오프라인 동작이 HTTPS에서만 됩니다).
 
 ## 1. 서버 띄우기
 
@@ -50,6 +50,8 @@ PUBLIC_URL=https://todo.example.com npm start
 | `MS_CLIENT_ID` | 없음 | Azure 앱(클라이언트) ID. 있으면 설정에 “회사 계정 연결”이 켜진다. |
 | `MS_TENANT` | `organizations` | 회사 테넌트 ID 또는 `organizations` |
 | `MS_CLIENT_SECRET` | 없음 | Azure 앱을 “웹” 플랫폼(기밀 클라이언트)으로 등록했을 때만 |
+| `KAKAO_CLIENT_ID` | 없음 | 카카오 앱의 REST API 키. 있으면 설정에 카카오 연결이 켜진다. |
+| `KAKAO_CLIENT_SECRET` | 없음 | 카카오 앱에서 클라이언트 시크릿을 사용 설정했을 때만 |
 
 ## 2. HTTPS로 열기
 
@@ -89,6 +91,19 @@ tailscale funnel --bg 8787
 4. 앱 설정 → Outlook → “회사 계정 연결(읽기·쓰기)”.
 
 토큰은 서버 DB에만 AES-256-GCM으로 암호화해 저장합니다. Outlook에는 설정한 문구(기본 “바쁨”)만 비공개·바쁨 상태로 쓰고, 개인 일정의 제목·장소·메모는 보내지 않습니다.
+
+## 3-1. 카카오 앱 등록 (톡캘린더 가져오기용)
+
+1. [Kakao Developers](https://developers.kakao.com)에서 **애플리케이션 추가하기**로 앱을 만듭니다.
+2. **제품 설정 → 카카오 로그인**을 활성화합니다.
+3. 같은 화면의 **Redirect URI**에 `<PUBLIC_URL>/api/kakao/callback`(예: `https://todo.example.com/api/kakao/callback`)을 등록합니다(로컬 시험용은 `http://localhost:8799/api/kakao/callback`).
+4. **동의항목**에서 `talk_calendar`(톡캘린더 읽기)를 설정합니다.
+5. **앱 키**의 **REST API 키**를 `KAKAO_CLIENT_ID`에 넣습니다. 보안 메뉴에서 **클라이언트 시크릿**을 사용 설정했다면 그 값을 `KAKAO_CLIENT_SECRET`에 넣습니다.
+6. 앱 설정 → 카카오에서 연결합니다.
+
+앱을 만든 본인이 앱 멤버이므로, 본인 계정만 쓰는 한 사용 권한(추가 기능) 신청은 필요 없습니다.
+
+리디렉션 URI는 `PUBLIC_URL` + `/api/kakao/callback`입니다. 서버는 15분마다 톡캘린더 일정을 가져옵니다.
 
 ## 4. 기기 연결
 

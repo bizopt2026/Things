@@ -9,6 +9,7 @@ PC를 켜 둘 필요가 없고 도메인도 필요 없습니다. Cloudflare 무�
 | 실시간 동기화 | WebSocket (Hibernation API) |
 | 마감·리마인더 알림 | 1분마다 도는 Cron Trigger와 Web Push |
 | Outlook 가져오기 | 같은 Cron에서 15분마다 실행 |
+| 카카오 톡캘린더 가져오기 | 같은 Cron에서 15분마다 실행 |
 
 주소는 `https://things.<계정이름>.workers.dev`입니다. 서버 코드는 Node 서버와 같고, Cloudflare 진입점은 `packages/server/worker/index.ts`, 설정은 저장소 루트의 `wrangler.jsonc`에 있습니다.
 
@@ -60,6 +61,27 @@ npx wrangler secret put ADMIN_SECRET   # 16자 이상 입력
 | `VAPID_SUBJECT` | 알림 발신자 연락처. 기본값 `mailto:admin@localhost` |
 | `PUBLIC_URL` | 비워 두면 첫 요청의 주소를 씁니다 |
 | `MS_CLIENT_ID`, `MS_TENANT`, `MS_CLIENT_SECRET` | Outlook 1·2단계 연결(Graph)용. 리디렉션 URI는 `https://<주소>/api/outlook/callback` |
+| `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET` | 카카오 톡캘린더 가져오기용. 리디렉션 URI는 `https://<주소>/api/kakao/callback`, 동의 항목은 `talk_calendar`. 시크릿은 클라이언트 시크릿을 사용 설정한 경우에만 |
+
+### 카카오 톡캘린더 연결
+
+터미널에서 넣을 때는 다음처럼 합니다.
+
+```bash
+npx wrangler secret put KAKAO_CLIENT_ID
+npx wrangler secret put KAKAO_CLIENT_SECRET   # 클라이언트 시크릿을 쓰는 경우만
+```
+
+카카오 앱 설정 순서:
+
+1. [Kakao Developers](https://developers.kakao.com)에서 **애플리케이션 추가하기**로 앱을 만듭니다.
+2. **제품 설정 → 카카오 로그인**을 활성화합니다.
+3. 같은 화면의 **Redirect URI**에 `https://<주소>/api/kakao/callback`을 등록합니다(로컬 시험용은 `http://localhost:8799/api/kakao/callback`).
+4. **동의항목**에서 `talk_calendar`(톡캘린더 읽기)를 설정합니다.
+5. **앱 키**의 **REST API 키**를 `KAKAO_CLIENT_ID`에 넣습니다. 보안 메뉴에서 **클라이언트 시크릿**을 사용 설정했다면 그 값을 `KAKAO_CLIENT_SECRET`에 넣습니다.
+6. 앱 설정 → 카카오에서 연결합니다.
+
+앱을 만든 본인이 앱 멤버이므로, 본인 계정만 쓰는 한 사용 권한(추가 기능) 신청은 필요 없습니다.
 
 ## 무료 한도
 

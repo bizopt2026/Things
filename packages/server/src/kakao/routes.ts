@@ -7,7 +7,7 @@ import type { Env } from '../app';
 import { openToken, sealToken } from '../outlook/crypto';
 import { importExternal } from '../outlook/importer';
 import { IMPORT_AHEAD_DAYS, IMPORT_BACK_DAYS } from '../outlook/routes';
-import { exchangeKakaoCode, fromKakao, kakaoAuthorizeUrl, kakaoClient, KakaoAuthError, refreshKakaoTokens, type KakaoClient, type KakaoConfig, type KakaoEvent, type KakaoTokens } from './api';
+import { exchangeKakaoCode, fromKakao, kakaoAuthorizeUrl, kakaoClient, KakaoAuthError, KakaoTokenError, refreshKakaoTokens, type KakaoClient, type KakaoConfig, type KakaoEvent, type KakaoTokens } from './api';
 
 export interface KakaoDeps { db: Db; hub: Hub; adminSecret: string; cfg?: KakaoConfig; fetchImpl: typeof fetch; now: () => number; zone: string }
 export interface KakaoConn { sealed: string; status: 'ok' | 'reauth' | 'error'; lastImport?: number; lastError?: string }
@@ -93,9 +93,25 @@ export function createKakaoSync(d: KakaoDeps) {
   }
 }
 
-const page = (title: string, msg: string) => `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title>
+const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ESC[ch]!);
+const TOKEN_HINTS: Record<string, string> = {
+  KOE010: '클라이언트 시크릿이 맞지 않습니다. Kakao Developers의 클라이언트 시크릿 코드와 Worker의 KAKAO_CLIENT_SECRET이 같은지 확인하세요.',
+  KOE006: 'Redirect URI가 등록되어 있지 않습니다. Kakao Developers의 카카오 로그인 → Redirect URI를 확인하세요.',
+  KOE303: 'Redirect URI가 로그인할 때와 다릅니다. Kakao Developers의 Redirect URI와 서버 주소를 확인하세요.',
+  KOE320: '로그인 코드가 만료됐거나 이미 쓰였습니다. 설정에서 다시 연결하세요.',
+  KOE101: '앱 키(KAKAO_CLIENT_ID)가 올바르지 않습니다. REST API 키인지 확인하세요.',
+};
+/** The callback's failure text: Kakao's code and description, with a hint for the common ones. */
+function tokenFailure(e: unknown): string {
+  if (!(e instanceof KakaoTokenError)) return '토큰을 받지 못했습니다. 잠시 뒤 다시 시도하세요.';
+  const hint = (e.code && TOKEN_HINTS[e.code]) ?? '토큰을 받지 못했습니다.';
+  const detail = [e.code, e.error, e.description].filter(Boolean).join(' · ');
+  return `${esc(hint)}<br><small>카카오 응답: ${esc(detail)}</small>`;
+}
+const page = (title: string, msg: string, close = true) => `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title>
 <body style="font:16px system-ui;margin:20vh auto;max-width:420px;text-align:center;color:#1c1c1e"><h1 style="font-size:20px">${title}</h1><p>${msg}</p>
-<script>setTimeout(()=>{try{window.close()}catch(e){}},1500)</script></body></html>`;
+${close ? '<script>setTimeout(()=>{try{window.close()}catch(e){}},1500)</script>' : ''}</body></html>`;
 
 export function kakaoRoutes(d: KakaoDeps, onChange: () => void = () => {}) {
   const sync = createKakaoSync(d);
@@ -119,7 +135,10 @@ export function kakaoRoutes(d: KakaoDeps, onChange: () => void = () => {}) {
       try {
         const t = await exchangeKakaoCode(d.cfg, code, d.fetchImpl, d.now());
         saveConn(d.db, { sealed: sealToken(d.adminSecret, t), status: 'ok' });
-      } catch { return c.html(page('연결하지 못했습니다', '토큰을 받지 못했습니다. 잠시 뒤 다시 시도하세요.'), 400); }
+      } catch (e) {
+        console.error('kakao token', String(e));
+        return c.html(page('연결하지 못했습니다', tokenFailure(e), false), 400); // stay open so the reason can be read
+      }
       void sync.importNow().then(onChange).catch(() => {});
       return c.html(page('카카오에 연결했습니다', '이 창을 닫고 앱으로 돌아가세요.'));
     });

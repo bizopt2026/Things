@@ -3,7 +3,12 @@ import type { ExternalEvent } from '@todo/core';
 
 export interface KakaoConfig { clientId: string; redirectUri: string; clientSecret?: string }
 export interface KakaoTokens { access: string; refresh: string; expiresAt: number; refreshExpiresAt?: number }
-export class KakaoAuthError extends Error {}
+/** A refused token request, with Kakao's own error code (KOE…) and description when it gave them. */
+export class KakaoTokenError extends Error {
+  constructor(readonly error: string, readonly code?: string, readonly description?: string) { super([code, error, description].filter(Boolean).join(' ')); }
+}
+/** The grant itself was refused: the user has to connect again. */
+export class KakaoAuthError extends KakaoTokenError {}
 
 const AUTH = 'https://kauth.kakao.com/oauth';
 const API_HOST = 'kapi.kakao.com';
@@ -19,10 +24,10 @@ export function kakaoAuthorizeUrl(cfg: KakaoConfig, state: string): string {
 async function token(cfg: KakaoConfig, form: Record<string, string>, prev: KakaoTokens | undefined, f: typeof fetch, now: number): Promise<KakaoTokens> {
   const body = new URLSearchParams({ client_id: cfg.clientId, ...(cfg.clientSecret ? { client_secret: cfg.clientSecret } : {}), ...form });
   const res = await f(`${AUTH}/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded;charset=utf-8' }, body: body.toString() });
-  const j = (await res.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; refresh_token_expires_in?: number; error?: string };
+  const j = (await res.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; refresh_token_expires_in?: number; error?: string; error_code?: string; error_description?: string };
   // Only a refusal of the grant needs the user to sign in again; outages and throttling are retried later.
-  if ((res.status === 400 || res.status === 401) && /invalid_grant|invalid_client|unauthorized_client/.test(j.error ?? '')) throw new KakaoAuthError(j.error!);
-  if (!res.ok || !j.access_token) throw new Error(j.error ?? `token ${res.status}`);
+  if ((res.status === 400 || res.status === 401) && /invalid_grant|invalid_client|unauthorized_client/.test(j.error ?? '')) throw new KakaoAuthError(j.error!, j.error_code, j.error_description);
+  if (!res.ok || !j.access_token) throw new KakaoTokenError(j.error ?? `token ${res.status}`, j.error_code, j.error_description);
   // On refresh Kakao omits refresh_token(+expiry) until the old one nears expiry: keep the previous values.
   const refreshExpiresAt = j.refresh_token_expires_in != null ? now + j.refresh_token_expires_in * 1000 : prev?.refreshExpiresAt;
   return { access: j.access_token, refresh: j.refresh_token ?? prev?.refresh ?? '', expiresAt: now + (j.expires_in ?? 3600) * 1000, ...(refreshExpiresAt != null ? { refreshExpiresAt } : {}) };

@@ -93,3 +93,10 @@
 }
 .ghost-btn.with-icon { display: inline-flex; align-items: center; gap: 4px; }
 .ghost-btn.with-icon .icon { width: 14px; height: 14px; }
+/* Project deadline sits under the title, on the same indent as the notes. */
+.page-meta { position: relative; display: flex; align-items: center; gap: 8px; margin: -8px 0 16px 38px; }
+@media (min-width: 900px) { .page-meta .popover { left: 0; top: calc(100% + 4px); } }
+.area-projects .side-item .deadline { margin-left: auto; font-size: var(--fs-small); color: var(--text-2); }
+.area-projects .side-item .deadline.soon, .area-projects .side-item .deadline.overdue { color: var(--due); }
+.area-projects .side-item .deadline .icon { width: 13px; height: 13px; }
+.page-meta + .page-notes { margin-top: -6px; }

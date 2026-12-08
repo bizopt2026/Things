@@ -9,12 +9,13 @@ import { XIcon } from './icons';
 import type { Heading } from '@todo/core';
 import { SectionedList } from './list/ListView';
 import { anytimeTodos, byOrder, contextLabel, inboxTodos, projectProgress, somedayTodos } from './lists';
-import { longDate, todayStr, useCtx } from './time';
+import { deadlineLabel, longDate, todayStr, useCtx } from './time';
+import { DeadlinePicker } from './pickers/DeadlinePicker';
 import { useCalendar } from './today/EventEditor';
 import { atMinutes } from './today/zoned';
 import { useUi } from './uiState';
 import { Link, navigate, type Route } from './Router';
-import { PlusIcon, TrashIcon, BoxIcon, ChevronLeft, InboxIcon, LayersIcon, LogbookIcon, MoonIcon, PieIcon, StarIcon } from './icons';
+import { FlagIcon, PlusIcon, TrashIcon, BoxIcon, ChevronLeft, InboxIcon, LayersIcon, LogbookIcon, MoonIcon, PieIcon, StarIcon } from './icons';
 
 export function PageHead({ icon, title, children }: { icon?: ReactNode; title: ReactNode; children?: ReactNode }) {
   return (
@@ -162,7 +163,7 @@ function HeadingTitle({ h }: { h: Heading }) {
 
 export function ProjectPage({ id }: { id: string }) {
   const store = useStoreInstance(); const ui = useUi();
-  const s = useReplica().state;
+  const s = useReplica().state; const ctx = useCtx(); const [picking, setPicking] = useState(false);
   const p = s.projects.find((x) => x.id === id);
   // Leaving a project that was never named and holds nothing discards it.
   useEffect(() => () => {
@@ -177,14 +178,22 @@ export function ProjectPage({ id }: { id: string }) {
   const mine = s.todos.filter((t) => t.location.kind === 'project' && t.location.projectId === id && t.status === 'open' && !t.trashedAt).sort(byOrder);
   const headings = s.headings.filter((h) => h.projectId === id && !h.archived).sort(byOrder);
   const inHeading = (hid?: string) => mine.filter((t) => t.location.kind === 'project' && t.location.headingId === hid);
+  const dl = p.deadline ? deadlineLabel(p.deadline, ctx) : null;
   return (
     <div className="page">
       <PageHead icon={<span style={{ color: 'var(--accent-ink)' }}><PieIcon value={projectProgress(s, id)} /></span>}
         title={<NameInput label="프로젝트 이름" placeholder="새 프로젝트" value={p.title} autoFocus={!p.title} onSave={(v) => { if (v) updateProject(store, id, { title: v }); }} />}>
         <PageMenu label="프로젝트 메뉴" items={[
+          { label: p.deadline ? '마감 바꾸기' : '마감 정하기', run: () => setPicking(true) },
           { label: '프로젝트 삭제', danger: true, run: () => { trashProject(store, id); navigate('/'); ui.showToast('프로젝트를 지웠습니다'); } },
         ]} />
       </PageHead>
+      {(dl || picking) && (
+        <div className="page-meta">
+          {dl && <button className={`chip deadline project-deadline ${dl.state}`} onClick={() => setPicking(true)}><FlagIcon />마감 {dl.text}</button>}
+          {picking && <DeadlinePicker value={p.deadline} onChange={(d) => updateProject(store, id, { deadline: d })} onClose={() => setPicking(false)} />}
+        </div>
+      )}
       {p.notes && <p className="page-notes">{p.notes}</p>}
       <SectionedList sections={[
         { key: 'loose', todos: inHeading(undefined) },
@@ -223,7 +232,9 @@ export function AreaPage({ id }: { id: string }) {
         ]} />
       </PageHead>
       {projects.length > 0 && <nav className="side-group area-projects" aria-label="프로젝트">{projects.map((p) => (
-        <Link key={p.id} to={`/project/${p.id}`} className="side-item"><PieIcon value={projectProgress(s, p.id)} /><span>{p.title}</span></Link>))}</nav>}
+        <Link key={p.id} to={`/project/${p.id}`} className="side-item"><PieIcon value={projectProgress(s, p.id)} /><span>{p.title}</span>
+          {p.deadline && (() => { const d = deadlineLabel(p.deadline, ctx); return <span className={`deadline ${d.state}`} aria-label={`마감 ${d.text}`}><FlagIcon aria-hidden />{d.text}</span>; })()}
+        </Link>))}</nav>}
       <SectionedList sections={[{ key: 'todos', todos, rowOptions: (t) => ({ showStar: t.when.kind === 'date' && t.when.date <= today }) }]} />
     </div>
   );

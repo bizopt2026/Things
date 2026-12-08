@@ -111,3 +111,28 @@ test('emptying the trash asks inside the app', async ({ page }) => {
   await page.getByRole('dialog', { name: '휴지통 비우기' }).getByRole('button', { name: '영구히 지우기' }).click();
   await expect(page.getByText('버릴 것')).toHaveCount(0);
 });
+
+test('a project deadline is set from the project menu, shown under the title and in its area, and can be cleared', async ({ page }) => {
+  native = noNativeDialogs(page);
+  await freshApp(page, '/inbox');
+  const ids = await page.evaluate(() => {
+    const { store, actions: A } = (window as any).__todo;
+    const areaId = A.createArea(store, '회사');
+    return { areaId, pid: A.createProject(store, { title: '분기 보고서', areaId }) };
+  });
+  await goto(page, `/project/${ids.pid}`);
+  await expect(page.locator('.project-deadline')).toHaveCount(0);
+  await page.getByRole('button', { name: '프로젝트 메뉴' }).click();
+  await page.getByRole('menuitem', { name: '마감 정하기' }).click();
+  await page.getByRole('dialog', { name: '마감' }).locator('.popover-input').fill('내일');
+  await page.keyboard.press('Enter');
+  const chip = page.getByRole('button', { name: /^마감 내일/ });
+  await expect(chip).toBeVisible();
+  await goto(page, `/area/${ids.areaId}`);
+  await expect(page.locator('.area-projects .side-item', { hasText: '분기 보고서' }).getByLabel(/마감 내일/)).toBeVisible();
+  await goto(page, `/project/${ids.pid}`);
+  await page.getByRole('button', { name: /^마감 내일/ }).click();
+  await page.getByRole('dialog', { name: '마감' }).getByRole('button', { name: '마감 지우기' }).click();
+  await expect(page.locator('.project-deadline')).toHaveCount(0);
+  await expect.poll(() => page.evaluate((id) => (window as any).__todo.store.replica.state.projects.find((p: any) => p.id === id).deadline ?? null, ids.pid)).toBe(null);
+});

@@ -1,11 +1,25 @@
 //! Desktop (classic) Outlook through its COM object model, called directly from the app (late-bound IDispatch).
 //! No helper process is started. Each run uses its own single-threaded apartment on a fresh thread.
 
-use shell_core::outlook_busy::{Op, OpResult};
+use std::collections::BTreeSet;
+
+use shell_core::outlook_busy::{DesktopEvent, Op, OpResult};
 
 #[cfg(not(windows))]
 pub fn run(_ops: &[Op]) -> Result<Vec<OpResult>, String> {
     Err("Outlook 쓰기는 Windows에서만 됩니다".into())
+}
+
+#[cfg(not(windows))]
+pub fn read(_filter: &str, _own: &BTreeSet<String>) -> Result<Vec<DesktopEvent>, String> {
+    Err("Outlook 읽기는 Windows에서만 됩니다".into())
+}
+
+/// Company events in the default calendar matching `filter` (an Items.Restrict filter), recurrences expanded.
+#[cfg(windows)]
+pub fn read(filter: &str, own: &BTreeSet<String>) -> Result<Vec<DesktopEvent>, String> {
+    let (filter, own) = (filter.to_string(), own.clone());
+    std::thread::spawn(move || imp::read(&filter, &own)).join().map_err(|_| "Outlook 작업이 중단되었습니다".to_string())?
 }
 
 #[cfg(windows)]
@@ -18,7 +32,9 @@ pub fn run(ops: &[Op]) -> Result<Vec<OpResult>, String> {
 mod imp {
     use std::mem::ManuallyDrop;
 
-    use shell_core::outlook_busy::{ole_date, parse_utc_ms, Op, OpResult};
+    use std::collections::BTreeSet;
+
+    use shell_core::outlook_busy::{clean_events, ms_from_ole, ole_date, parse_utc_ms, DesktopEvent, Op, OpResult};
     use windows::core::{w, BSTR, GUID, HSTRING, PCWSTR};
     use windows::Win32::Foundation::{DISP_E_EXCEPTION, VARIANT_FALSE, VARIANT_TRUE};
     use windows::Win32::System::Com::{
@@ -34,6 +50,11 @@ mod imp {
     const OL_APPOINTMENT_ITEM: i32 = 1;
     const OL_BUSY: i32 = 2;
     const OL_PRIVATE: i32 = 2;
+    const OL_APPOINTMENT_CLASS: i32 = 26;
+    const OL_MEETING_CANCELED: i32 = 5;
+    const OL_MEETING_RECEIVED_AND_CANCELED: i32 = 7;
+    /// Enough for two months of a busy calendar; stops a runaway recurrence.
+    const READ_LIMIT: usize = 5000;
 
     /// An owned VARIANT, cleared on drop. Same layout as VARIANT, so a slice of these is a VARIANT array.
     #[repr(transparent)]
@@ -75,6 +96,15 @@ mod imp {
         }
         fn string(&self) -> Option<String> {
             (self.vt() == VT_BSTR).then(|| unsafe { self.0.Anonymous.Anonymous.Anonymous.bstrVal.to_string() })
+        }
+        fn f64(&self) -> Option<f64> {
+            (self.vt() == VT_DATE).then(|| unsafe { self.0.Anonymous.Anonymous.Anonymous.date })
+        }
+        fn int(&self) -> Option<i32> {
+            (self.vt() == VT_I4).then(|| unsafe { self.0.Anonymous.Anonymous.Anonymous.lVal })
+        }
+        fn truthy(&self) -> bool {
+            self.vt() == VT_BOOL && unsafe { self.0.Anonymous.Anonymous.Anonymous.boolVal } != VARIANT_FALSE
         }
         fn object(&self) -> Option<Obj> {
             if self.vt() != VT_DISPATCH {
@@ -139,11 +169,68 @@ mod imp {
         }
     }
 
-    pub fn run(ops: &[Op]) -> Result<Vec<OpResult>, String> {
+    /// Runs `f` inside a single-threaded COM apartment on this thread.
+    fn in_apartment<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
         unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.ok().map_err(|e| format!("COM을 시작하지 못했습니다: {}", e.message()))?;
-        let r = run_in_apartment(ops);
+        let r = f();
         unsafe { CoUninitialize() };
         r
+    }
+
+    pub fn run(ops: &[Op]) -> Result<Vec<OpResult>, String> {
+        in_apartment(|| run_in_apartment(ops))
+    }
+
+    pub fn read(filter: &str, own: &BTreeSet<String>) -> Result<Vec<DesktopEvent>, String> {
+        in_apartment(|| {
+            let (ns, _) = open()?;
+            let items = ns.call_obj("GetDefaultFolder", vec![Var::i4(OL_FOLDER_CALENDAR)])?.get_obj("Items")?;
+            // Recurrences expand only on a collection sorted by Start, before Restrict; Count is then meaningless.
+            items.call("Sort", vec![Var::bstr("[Start]")])?;
+            items.put("IncludeRecurrences", Var::boolean(true))?;
+            let found = items.call_obj("Restrict", vec![Var::bstr(filter)])?;
+            let mut rows = Vec::new();
+            let mut next = found.call("GetFirst", vec![])?.object();
+            while let Some(it) = next {
+                if rows.len() >= READ_LIMIT {
+                    break;
+                }
+                if let Some(row) = event(&it) {
+                    rows.push(row);
+                }
+                next = found.call("GetNext", vec![])?.object();
+            }
+            Ok(clean_events(rows, own))
+        })
+    }
+
+    /// One calendar item as (EntryID, event); None for non-appointments, cancelled meetings or unreadable items.
+    fn event(it: &Obj) -> Option<(String, DesktopEvent)> {
+        if it.get("Class").ok()?.int()? != OL_APPOINTMENT_CLASS {
+            return None;
+        }
+        let status = it.get("MeetingStatus").ok().and_then(|v| v.int()).unwrap_or(0);
+        if status == OL_MEETING_CANCELED || status == OL_MEETING_RECEIVED_AND_CANCELED {
+            return None;
+        }
+        let entry_id = it.entry_id().ok()?;
+        let uid = it.get("GlobalAppointmentID").ok().and_then(|v| v.string()).filter(|s| !s.is_empty()).unwrap_or_else(|| entry_id.clone());
+        let start = ms_from_ole(it.get("StartUTC").ok()?.f64()?);
+        let end = ms_from_ole(it.get("EndUTC").ok()?.f64()?);
+        let text = |name: &str| it.get(name).ok().and_then(|v| v.string()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+        Some((
+            entry_id,
+            DesktopEvent { uid, title: text("Subject").unwrap_or_default(), start, end: end.max(start), all_day: it.get("AllDayEvent").map(|v| v.truthy()).unwrap_or(false), location: text("Location") },
+        ))
+    }
+
+    /// Outlook's MAPI namespace, and the application object that owns it.
+    fn open() -> Result<(Obj, Obj), String> {
+        let clsid = unsafe { CLSIDFromProgID(w!("Outlook.Application")) }.map_err(|_| "클래식 Outlook을 찾지 못했습니다(새 Outlook에서는 쓸 수 없습니다)".to_string())?;
+        let app: IDispatch = unsafe { CoCreateInstance(&clsid, None, CLSCTX_LOCAL_SERVER) }.map_err(|e| format!("Outlook을 열지 못했습니다: {}", e.message()))?;
+        let app = Obj(app);
+        let ns = app.call_obj("GetNamespace", vec![Var::bstr("MAPI")])?;
+        Ok((ns, app))
     }
 
     struct Outlook {
@@ -153,10 +240,7 @@ mod imp {
     }
 
     fn run_in_apartment(ops: &[Op]) -> Result<Vec<OpResult>, String> {
-        let clsid = unsafe { CLSIDFromProgID(w!("Outlook.Application")) }.map_err(|_| "클래식 Outlook을 찾지 못했습니다(새 Outlook에서는 쓸 수 없습니다)".to_string())?;
-        let app: IDispatch = unsafe { CoCreateInstance(&clsid, None, CLSCTX_LOCAL_SERVER) }.map_err(|e| format!("Outlook을 열지 못했습니다: {}", e.message()))?;
-        let app = Obj(app);
-        let ns = app.call_obj("GetNamespace", vec![Var::bstr("MAPI")])?;
+        let (ns, _app) = open()?;
         let items = ns.call_obj("GetDefaultFolder", vec![Var::i4(OL_FOLDER_CALENDAR)])?.get_obj("Items")?;
         let trash = ns.call_obj("GetDefaultFolder", vec![Var::i4(OL_FOLDER_DELETED_ITEMS)])?.entry_id()?;
         let ol = Outlook { ns, items, trash };

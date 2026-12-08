@@ -3,7 +3,7 @@ import { Temporal } from '@js-temporal/polyfill';
 import { toZoned, wantedBusy, type State } from '@todo/core';
 import type { Store } from '../store/store';
 import { localZone } from '../store/actions';
-import { loadConn } from './connection';
+import { loadConn, type Conn } from './connection';
 import { refreshOutlook, type OutlookSettings, type OutlookStatus } from './outlook';
 
 /**
@@ -13,12 +13,20 @@ import { refreshOutlook, type OutlookSettings, type OutlookStatus } from './outl
  */
 export const AHEAD_DAYS = 60;
 const KEY = 'todo.outlookDesktop';
-const EVERY_MS = 5 * 60_000;
+const EVERY_MS = 2 * 60_000;
+/** The company-event window the server imports (same as its ICS import: a week back, 60 days ahead). */
+const READ_BACK_DAYS = 7;
 const DEBOUNCE_MS = 5_000;
 
 type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
 interface Report { created: number; updated: number; deleted: number; error: string | null }
-export interface DesktopState { on: boolean; lastRun: number | null; error: string | null; running: boolean }
+export interface DesktopState {
+  /** Write busy time into this PC's Outlook. */ on: boolean; lastRun: number | null; error: string | null;
+  /** Read company events from this PC's Outlook (faster than the published ICS). */ read: boolean; lastRead: number | null; readError: string | null;
+  running: boolean;
+}
+/** A company event as the shell reads it from desktop Outlook (times in epoch ms). */
+export interface DesktopEvent { uid: string; title: string; start: number; end: number; allDay: boolean; location?: string }
 export interface WantedSlot { key: string; start: string; end: string; endMs: number }
 
 /** The shell's command bridge, when running inside the Windows app. */
@@ -39,15 +47,17 @@ export function desktopWanted(state: State, settings: OutlookSettings, zone: str
 /** Server already writes through Graph: the PC must not write a second copy. */
 export const serverWrites = (o: OutlookStatus | null) => !!o?.canWrite;
 
-const read = (): Pick<DesktopState, 'on' | 'lastRun' | 'error'> => {
-  try { return { on: false, lastRun: null, error: null, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { on: false, lastRun: null, error: null }; }
+type Saved = Omit<DesktopState, 'running'>;
+const DEFAULTS: Saved = { on: false, lastRun: null, error: null, read: false, lastRead: null, readError: null };
+const load = (): Saved => {
+  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { ...DEFAULTS }; }
 };
-let current: DesktopState = { ...read(), running: false };
+let current: DesktopState = { ...load(), running: false };
 const subs = new Set<() => void>();
 function set(p: Partial<DesktopState>) {
   current = { ...current, ...p };
-  const { on, lastRun, error } = current;
-  try { localStorage.setItem(KEY, JSON.stringify({ on, lastRun, error })); } catch { /* private mode */ }
+  const { running: _, ...saved } = current;
+  try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* private mode */ }
   subs.forEach((f) => f());
 }
 export const useDesktopOutlook = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => current);
@@ -58,7 +68,25 @@ let store: Store | null = null;
 let queued: Promise<void> | null = null;
 let again = false;
 
-/** One sync with the shell; `clear` removes this app's upcoming placeholders (switching off). */
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** Company events from desktop Outlook → the server (which then stops waiting for the published ICS). */
+async function readCompanyEvents(invoke: Invoke, conn: Conn, today: string): Promise<void> {
+  try {
+    const d = Temporal.PlainDate.from(today);
+    const events = (await invoke('outlook_read_events', {
+      from: d.subtract({ days: READ_BACK_DAYS }).toString(), toExclusive: d.add({ days: AHEAD_DAYS + 1 }).toString(),
+    })) as DesktopEvent[];
+    const res = await fetch(`${conn.server}/api/outlook/desktop`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${conn.token}` }, body: JSON.stringify({ events }),
+    });
+    const body = (await res.json().catch(() => ({}))) as { error?: string; skipped?: boolean };
+    if (!res.ok) throw new Error(body.error || '서버에 보내지 못했습니다');
+    set({ lastRead: Date.now(), readError: body.skipped ? '서버가 회사 계정으로 직접 읽고 있어 이 PC에서 읽지 않습니다' : null });
+  } catch (e) { set({ readError: message(e) }); }
+}
+
+/** One round with the shell: busy time into Outlook (or out of it when switched off), then company events out. */
 async function syncOnce(clear = false): Promise<void> {
   const invoke = desktopInvoke(); const conn = loadConn();
   if (!invoke || !store || !conn) return;
@@ -68,11 +96,15 @@ async function syncOnce(clear = false): Promise<void> {
     const o = await refreshOutlook(conn);
     const zone = localZone();
     const today = Temporal.Now.plainDateISO(zone).toString();
-    const wanted = clear || serverWrites(o) ? [] : desktopWanted(store.replica.state, o.settings, zone, today);
-    const rep = (await invoke('outlook_busy_sync', { wanted, subject: o.settings.busySubject })) as Report;
-    set({ lastRun: Date.now(), error: rep.error ?? null });
+    try {
+      const wanted = clear || serverWrites(o) ? [] : desktopWanted(store.replica.state, o.settings, zone, today);
+      const rep = (await invoke('outlook_busy_sync', { wanted, subject: o.settings.busySubject })) as Report;
+      if (current.on) set({ lastRun: Date.now(), error: rep.error ?? null });
+    } catch (e) { if (current.on) set({ error: message(e) }); }
+    // Read after writing, so this app's own placeholders are known and left out.
+    if (current.read) await readCompanyEvents(invoke, conn, today);
   } catch (e) {
-    set({ error: e instanceof Error ? e.message : String(e) });
+    set(current.read && !current.on ? { readError: message(e) } : { error: message(e) });
   } finally { set({ running: false }); }
 }
 
@@ -91,13 +123,21 @@ export async function setDesktopOutlook(on: boolean): Promise<void> {
   await syncDesktopOutlook(!on);
 }
 
-/** Keeps Outlook in step: shortly after each change, and every 5 minutes (the day rolls over, the server's settings change). */
+export async function setDesktopRead(read: boolean): Promise<void> {
+  set({ read, readError: null });
+  if (read) await syncDesktopOutlook();
+}
+
+/**
+ * Keeps Outlook in step: busy time shortly after each change, and both directions every 2 minutes (new company
+ * meetings, the day rolling over, the server's settings changing).
+ */
 export function startDesktopOutlook(s: Store): () => void {
   if (!desktopInvoke()) return () => {};
   store = s;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const unsub = s.subscribe(() => { if (!current.on) return; clearTimeout(timer); timer = setTimeout(() => void syncDesktopOutlook(), DEBOUNCE_MS); });
-  const every = setInterval(() => { if (current.on) void syncDesktopOutlook(); }, EVERY_MS);
-  if (current.on) void syncDesktopOutlook();
+  const every = setInterval(() => { if (current.on || current.read) void syncDesktopOutlook(); }, EVERY_MS);
+  if (current.on || current.read) void syncDesktopOutlook();
   return () => { unsub(); clearTimeout(timer); clearInterval(every); store = null; };
 }

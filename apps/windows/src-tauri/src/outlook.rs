@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use shell_core::outlook_busy::{self, Placeholders, Report, Wanted};
+use shell_core::outlook_busy::{self, DesktopEvent, Placeholders, Report, Wanted};
 use tauri::{AppHandle, Manager, Webview};
 
 /// One run at a time: the map file and Outlook are shared.
@@ -35,13 +35,29 @@ fn same_origin(a: &tauri::Url, b: &str) -> bool {
     tauri::Url::parse(b).map(|b| a.origin() == b.origin()).unwrap_or(false)
 }
 
+fn check_page(app: &AppHandle, webview: &Webview) -> Result<(), String> {
+    let server = crate::server(app).ok_or("서버가 연결되어 있지 않습니다")?;
+    let url = webview.url().map_err(|e| e.to_string())?;
+    if same_origin(&url, &server) { Ok(()) } else { Err("이 페이지는 Outlook을 쓸 수 없습니다".into()) }
+}
+
+/// Company events in desktop Outlook from `from` up to `to_exclusive` (local dates), without this app's placeholders.
+#[tauri::command]
+pub async fn outlook_read_events(app: AppHandle, webview: Webview, from: String, to_exclusive: String) -> Result<Vec<DesktopEvent>, String> {
+    check_page(&app, &webview)?;
+    let filter = outlook_busy::restrict_filter(&from, &to_exclusive).ok_or("날짜 형식이 올바르지 않습니다")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+        let own = load(&app).into_values().map(|p| p.entry_id).collect();
+        crate::outlook_com::read(&filter, &own)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 pub async fn outlook_busy_sync(app: AppHandle, webview: Webview, wanted: Vec<Wanted>, subject: String) -> Result<Report, String> {
-    let server = crate::server(&app).ok_or("서버가 연결되어 있지 않습니다")?;
-    let url = webview.url().map_err(|e| e.to_string())?;
-    if !same_origin(&url, &server) {
-        return Err("이 페이지는 Outlook에 쓸 수 없습니다".into());
-    }
+    check_page(&app, &webview)?;
     let subject = subject.trim().chars().take(40).collect::<String>();
     if subject.is_empty() {
         return Err("바쁨 문구가 비어 있습니다".into());

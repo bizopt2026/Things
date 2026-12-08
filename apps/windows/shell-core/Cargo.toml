@@ -6,3 +6,6 @@ description = "Pure helpers for the Windows shell (URL building, server address 
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"

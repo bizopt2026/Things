@@ -185,6 +185,43 @@ pub fn ole_date(ms: i64) -> f64 {
     ms as f64 / 86_400_000.0 + 25_569.0
 }
 
+/// Epoch milliseconds for an OLE Automation date read back from Outlook (rounded to the second).
+pub fn ms_from_ole(ole: f64) -> i64 {
+    (((ole - 25_569.0) * 86_400.0).round() as i64) * 1000
+}
+
+/// A company event read from desktop Outlook, as the server takes it (times in epoch ms).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopEvent {
+    /// GlobalAppointmentID (the same id published calendars use as UID), else EntryID.
+    pub uid: String,
+    pub title: String,
+    pub start: i64,
+    pub end: i64,
+    pub all_day: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub location: Option<String>,
+}
+
+/// Outlook's Restrict filter for items overlapping [from, to_exclusive) (local dates "YYYY-MM-DD").
+/// ISO date text is read the same way under every Windows locale.
+pub fn restrict_filter(from: &str, to_exclusive: &str) -> Option<String> {
+    let ok = |d: &str| d.len() == 10 && d.as_bytes().iter().enumerate().all(|(i, b)| if i == 4 || i == 7 { *b == b'-' } else { b.is_ascii_digit() });
+    (ok(from) && ok(to_exclusive)).then(|| format!("[Start] < '{to_exclusive} 00:00' AND [End] > '{from} 00:00'"))
+}
+
+/// Drops this app's own placeholders and repeated rows (same event and start).
+pub fn clean_events(events: Vec<(String, DesktopEvent)>, own_entry_ids: &std::collections::BTreeSet<String>) -> Vec<DesktopEvent> {
+    let mut seen = std::collections::BTreeSet::new();
+    events
+        .into_iter()
+        .filter(|(entry_id, _)| !own_entry_ids.contains(entry_id))
+        .map(|(_, e)| e)
+        .filter(|e| seen.insert((e.uid.clone(), e.start)))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -278,6 +315,33 @@ mod tests {
         assert_eq!(ole_date(0), 25_569.0);
         // 2026-12-07 01:00 UTC is OLE day 46363 + 1/24.
         assert!((ole_date(1_796_605_200_000) - (46_363.0 + 1.0 / 24.0)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn ole_dates_read_back_as_epoch_ms() {
+        assert_eq!(ms_from_ole(25_569.0), 0);
+        assert_eq!(ms_from_ole(ole_date(1_796_605_200_000)), 1_796_605_200_000);
+        assert_eq!(ms_from_ole(46_363.0 + 1.0 / 24.0 + 0.4 / 86_400.0), 1_796_605_200_000);
+    }
+
+    #[test]
+    fn restrict_filter_takes_only_plain_dates() {
+        assert_eq!(restrict_filter("2026-12-01", "2027-02-07").as_deref(), Some("[Start] < '2027-02-07 00:00' AND [End] > '2026-12-01 00:00'"));
+        assert_eq!(restrict_filter("2026-12-01' OR '1", "2027-02-07"), None);
+        assert_eq!(restrict_filter("2026/12/01", "2027-02-07"), None);
+    }
+
+    #[test]
+    fn own_placeholders_and_repeats_are_dropped_from_read_events() {
+        let ev = |uid: &str, start: i64| DesktopEvent { uid: uid.into(), title: "회의".into(), start, end: start + 1, all_day: false, location: None };
+        let own = ["OURS".to_string()].into_iter().collect();
+        let out = clean_events(vec![("E1".into(), ev("A", 1)), ("OURS".into(), ev("B", 1)), ("E1".into(), ev("A", 1)), ("E1".into(), ev("A", 2))], &own);
+        assert_eq!(out.iter().map(|e| (e.uid.as_str(), e.start)).collect::<Vec<_>>(), [("A", 1), ("A", 2)]);
+        assert_eq!(serde_json_like(&out[0]), r#"{"uid":"A","title":"회의","start":1,"end":2,"allDay":false}"#);
+    }
+
+    fn serde_json_like(e: &DesktopEvent) -> String {
+        serde_json::to_string(e).unwrap()
     }
 
     #[test]

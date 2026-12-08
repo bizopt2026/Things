@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-outlook-read-events"
+description = "Enables the outlook_read_events command without any pre-configured scope."
+commands.allow = ["outlook_read_events"]
+
+[[permission]]
+identifier = "deny-outlook-read-events"
+description = "Denies the outlook_read_events command without any pre-configured scope."
+commands.deny = ["outlook_read_events"]

@@ -1,7 +1,7 @@
 import { ConfirmSheet } from '../manage';
 import { useEffect, useState } from 'react';
 import type { Conn } from '../../sync/connection';
-import { desktopInvoke, serverWrites, setDesktopOutlook, syncDesktopOutlook, useDesktopOutlook } from '../../sync/desktopOutlook';
+import { desktopInvoke, serverWrites, setDesktopOutlook, setDesktopRead, syncDesktopOutlook, useDesktopOutlook } from '../../sync/desktopOutlook';
 import { connectGraph, connectIcs, disconnectOutlook, importOutlookNow, refreshOutlook, saveOutlookSettings, useOutlook, type OutlookStatus } from '../../sync/outlook';
 
 const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
@@ -143,7 +143,14 @@ function DesktopWriter() {
       <p className="set-sub">이 PC의 클래식 Outlook에 직접 씁니다(회사 계정 동의 필요 없음). 앱이 켜져 있을 때 반영되며, 끄면 앞으로의 바쁨 일정을 지웁니다.</p>
       {status && <p className="set-sub" role="status">{status}</p>}
       {d.error && <p className="set-error" role="alert">{d.error}</p>}
-      {d.on && <button className="set-btn" disabled={d.running} onClick={() => void syncDesktopOutlook()}>지금 반영</button>}
+      <label className="set-check">
+        <input type="checkbox" checked={d.read} disabled={d.running} onChange={(e) => void setDesktopRead(e.target.checked)} />
+        이 PC의 Outlook에서 회사 일정 읽기
+      </label>
+      <p className="set-sub">Teams·Outlook에 잡힌 회의를 2분 안에 가져옵니다(ICS는 몇 시간 늦을 수 있음). 이 PC 앱이 꺼져 있으면 ICS로 가져옵니다.</p>
+      {d.read && d.lastRead && !d.readError && <p className="set-sub" role="status">마지막 읽기 {when(d.lastRead)}</p>}
+      {d.readError && <p className="set-error" role="alert">{d.readError}</p>}
+      {(d.on || d.read) && <button className="set-btn" disabled={d.running} onClick={() => void syncDesktopOutlook()}>지금 반영</button>}
     </div>
   );
 }

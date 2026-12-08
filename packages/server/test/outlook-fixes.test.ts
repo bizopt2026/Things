@@ -60,7 +60,7 @@ function setup(ms: ReturnType<typeof fakeMs>, tokens = { access: 'a', refresh: '
     app.request(path, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
   const register = async () => ((await (await call('POST', '/api/devices', { name: 'pc', secret: SECRET })).json()) as { token: string }).token;
   const putEvent = (e: CalendarEvent) => hub.append('pc', [{ kind: 'put', collection: 'events', id: e.id, hlc: `${String(Date.now() + Math.random() * 1000 | 0).padStart(15, '0')}-00000-pc`, fields: { ...e } }]);
-  return { d, hub, deps, call, register, putEvent };
+  return { d, hub, deps, call, register, putEvent, now };
 }
 const tick = (ms = 60) => new Promise((r) => setTimeout(r, ms));
 
@@ -135,6 +135,41 @@ describe('outlook review fixes', () => {
     await createOutlookSync(s.deps).importNow();
     // 10–11 is our own placeholder; a company "바쁨" at 14–15 that matches nothing of ours stays.
     expect(s.hub.replica().state.external.map((e) => e.title)).toEqual(['바쁨']);
+  });
+
+  test('the Windows app sends company events read from desktop Outlook; ICS stays out while they are fresh', async () => {
+    const ics = ['BEGIN:VCALENDAR',
+      'BEGIN:VEVENT', 'UID:ABC', 'SUMMARY:팀 회의', 'DTSTART;TZID=Korea Standard Time:20261207T100000', 'DTEND;TZID=Korea Standard Time:20261207T110000', 'END:VEVENT',
+      'END:VCALENDAR'].join('\r\n');
+    const ms = fakeMs({ ics }); const s = setup(ms); const token = await s.register();
+    saveConn(s.d, { level: 3, status: 'ok', icsUrl: 'https://o.example/calendar.ics' });
+    await createOutlookSync(s.deps).importNow();
+    const icsRow = s.hub.replica().state.external[0]!;
+    const events = [
+      // Same meeting as the ICS one (UID = GlobalAppointmentID): keeps its row, gets the new title.
+      { uid: 'ABC', title: '팀 회의 (변경)', start: Date.parse('2026-12-07T01:00:00Z'), end: Date.parse('2026-12-07T02:00:00Z'), allDay: false },
+      { uid: 'TEAMS1', title: 'Teams 회의', start: Date.parse('2026-12-08T05:00:00Z'), end: Date.parse('2026-12-08T05:30:00Z'), allDay: false, location: 'Microsoft Teams' },
+      { uid: 'HOL', title: '창립기념일', start: Date.parse('2026-12-09T15:00:00Z'), end: Date.parse('2026-12-10T15:00:00Z'), allDay: true },
+    ];
+    const res = await s.call('POST', '/api/outlook/desktop', { events }, token);
+    expect(res.status).toBe(200);
+    const ext = s.hub.replica().state.external;
+    expect(ext.map((e) => e.title).sort()).toEqual(['Teams 회의', '창립기념일', '팀 회의 (변경)']);
+    expect(ext.find((e) => e.title === '팀 회의 (변경)')!.id).toBe(icsRow.id);
+    expect(ext.find((e) => e.title === 'Teams 회의')).toMatchObject({ start: '2026-12-08T14:00:00+09:00[Asia/Seoul]', end: '2026-12-08T14:30:00+09:00[Asia/Seoul]', location: 'Microsoft Teams' });
+    expect(ext.find((e) => e.title === '창립기념일')).toMatchObject({ start: '2026-12-10T00:00:00+09:00[Asia/Seoul]', end: '2026-12-11T00:00:00+09:00[Asia/Seoul]', allDay: true });
+    // The (older) published calendar does not overwrite fresher desktop data.
+    await createOutlookSync(s.deps).importNow();
+    expect(s.hub.replica().state.external).toHaveLength(3);
+    expect((await (await s.call('GET', '/api/outlook', undefined, token)).json()).desktopImport).toBe(s.now);
+  });
+
+  test('desktop events are refused when the server itself reads Outlook through Graph, and bad input is rejected', async () => {
+    const ms = fakeMs(); const s = setup(ms); const token = await s.register();
+    expect((await (await s.call('POST', '/api/outlook/desktop', { events: [] }, token)).json())).toEqual({ skipped: true });
+    saveConn(s.d, { level: 3, status: 'ok', icsUrl: 'https://o.example/calendar.ics' });
+    expect((await s.call('POST', '/api/outlook/desktop', { events: [{ uid: 1 }] }, token)).status).toBe(400);
+    expect((await s.call('POST', '/api/outlook/desktop', { events: 'x' }, token)).status).toBe(400);
   });
 
   test('switching to ICS or disconnecting removes our placeholders from Outlook while the account still works', async () => {

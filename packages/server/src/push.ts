@@ -1,5 +1,4 @@
-import * as webpushNs from 'web-push';
-const webpush = ((webpushNs as unknown as { default?: typeof webpushNs }).default ?? webpushNs) as typeof webpushNs;
+import { generateVapidKeys, sendWebPush, type VapidKeys } from './webpush';
 import { Temporal } from '@js-temporal/polyfill';
 import { dueAlerts } from '@todo/core';
 import type { Hono } from 'hono';
@@ -11,10 +10,12 @@ export interface PushSub { endpoint?: string; keys?: Record<string, string> }
 export type Sender = (sub: PushSub, payload: string) => Promise<{ statusCode: number }>;
 export const MISSED_ALERT_WINDOW_MS = 15 * 60_000;
 
-export function ensureVapid(db: Db): { publicKey: string; privateKey: string } {
+export async function ensureVapid(db: Db): Promise<VapidKeys> {
   const saved = db.kvGet('vapid');
   if (saved) return JSON.parse(saved);
-  const keys = webpush.generateVAPIDKeys();
+  const keys = await generateVapidKeys();
+  const again = db.kvGet('vapid'); // another request may have saved keys while these were made
+  if (again) return JSON.parse(again);
   db.kvSet('vapid', JSON.stringify(keys));
   return keys;
 }
@@ -25,20 +26,13 @@ export function saveSubscription(db: Db, device: string, sub: PushSub) {
     .run(sub.endpoint, device, JSON.stringify(sub));
 }
 
-export function webPushSender(db: Db, subject: string): Sender {
-  const { publicKey, privateKey } = ensureVapid(db);
-  return async (sub, payload) => {
-    try {
-      return await webpush.sendNotification(sub as webpushNs.PushSubscription, payload, { vapidDetails: { subject, publicKey, privateKey }, TTL: 3600 });
-    } catch (e) {
-      return { statusCode: (e as { statusCode?: number }).statusCode ?? 500 };
-    }
-  };
+export function webPushSender(db: Db, subject: string, fetchImpl?: typeof fetch): Sender {
+  return async (sub, payload) => sendWebPush(sub, payload, { keys: await ensureVapid(db), subject, ttl: 3600, fetchImpl });
 }
 
 export function pushRoutes(db: Db) {
   return (app: Hono<Env>) => {
-    app.get('/api/push/key', (c) => c.json({ publicKey: ensureVapid(db).publicKey }));
+    app.get('/api/push/key', async (c) => c.json({ publicKey: (await ensureVapid(db)).publicKey }));
     app.post('/api/push/subscribe', async (c) => {
       const body = (await c.req.json().catch(() => null)) as { subscription?: PushSub } | null;
       if (!body?.subscription?.endpoint) return c.json({ error: 'bad request' }, 400);

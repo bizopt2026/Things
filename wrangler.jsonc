@@ -1,0 +1,20 @@
+// Cloudflare Workers deployment (free plan): see docs/deploy-cloudflare.md.
+// Build first: `npm run build:web`. Deploy: `npx wrangler deploy`. Secret: `npx wrangler secret put ADMIN_SECRET`.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "things-todo",
+  "main": "packages/server/worker/index.ts",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "packages/web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": { "bindings": [{ "name": "TODO", "class_name": "TodoServer" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TodoServer"] }],
+  "triggers": { "crons": ["* * * * *"] },
+  "vars": { "TIME_ZONE": "Asia/Seoul" },
+  "observability": { "enabled": true }
+}

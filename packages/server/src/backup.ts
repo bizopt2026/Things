@@ -1,9 +1,9 @@
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Db } from './db';
+import type { NodeDb } from './nodeDb';
 
 /** Daily snapshot `todo-YYYY-MM-DD.sqlite` (UTC date); keeps the newest `keep`. */
-export async function backupDb(db: Db, dir: string, now: Date, keep = 7): Promise<string> {
+export async function backupDb(db: NodeDb, dir: string, now: Date, keep = 7): Promise<string> {
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `todo-${now.toISOString().slice(0, 10)}.sqlite`);
   rmSync(file, { force: true });

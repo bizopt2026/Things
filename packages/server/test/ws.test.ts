@@ -1,6 +1,6 @@
 import { WebSocket } from 'ws';
 import { serve } from '@hono/node-server';
-import { openDb } from '../src/db';
+import { openDb } from '../src/nodeDb';
 import { createHub } from '../src/hub';
 import { createApp } from '../src/app';
 import { attachWs } from '../src/ws';

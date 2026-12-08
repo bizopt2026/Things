@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { CalendarEvent, State, WorkHours } from '@todo/core';
 import { emptyReplica } from '@todo/core';
-import { openDb } from '../src/db';
+import { openDb } from '../src/nodeDb';
 import { createHub } from '../src/hub';
 import { createApp } from '../src/app';
 import { GraphNotFound, type BusyBody, type GraphClient } from '../src/outlook/graph';

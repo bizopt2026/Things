@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { openDb } from './db';
+import { openDb } from './nodeDb';
 import { createHub } from './hub';
 import { createApp, type Env } from './app';
 import { attachWs } from './ws';

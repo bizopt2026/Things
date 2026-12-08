@@ -17,7 +17,7 @@
 | `packages/web` | React PWA |
 | `apps/windows` | Tauri 2 Windows 껍데기(트레이, 전역 단축키) |
 | `apps/chrome-extension` | Chrome MV3 확장 |
-| `docs/` | 설계, 구현 계획, [배포 안내](docs/deploy.md), [M0 회사 환경 점검표](docs/m0-company-environment-checklist.md) |
+| `docs/` | 설계, 구현 계획, [배포 안내](docs/deploy.md), [Cloudflare 무료 배포](docs/deploy-cloudflare.md), [M0 회사 환경 점검표](docs/m0-company-environment-checklist.md) |
 
 ## 개발
 
@@ -32,4 +32,4 @@ cd apps/windows && cargo test -p shell-core
 
 로컬 실행: `PORT=8799 ADMIN_SECRET=dev-secret-0123456789 npm start -w packages/server`와 `npm run dev -w packages/web`(`/api`는 8799로 프록시)을 띄우고 설정에서 서버 주소와 비밀번호로 연결합니다.
 
-배포는 [docs/deploy.md](docs/deploy.md), 회사 PC에서 무엇이 되는지는 [M0 점검표](docs/m0-company-environment-checklist.md)부터 보세요.
+배포는 [Cloudflare 무료 배포](docs/deploy-cloudflare.md)(PC·도메인 불필요)나 [docs/deploy.md](docs/deploy.md)(직접 운영하는 서버), 회사 PC에서 무엇이 되는지는 [M0 점검표](docs/m0-company-environment-checklist.md)부터 보세요.

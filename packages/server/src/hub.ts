@@ -7,9 +7,10 @@ export interface Hub {
   subscribe(fn: (seq: number) => void): () => void;
 }
 
-export function createHub(db: Db): Hub {
-  let replica = emptyReplica();
-  for (let since = 0; ;) {
+/** Rebuilds the replica from the op log, starting from `start` (a saved snapshot) when given. */
+export function createHub(db: Db, start?: { seq: number; replica: Replica }): Hub {
+  let replica = start?.replica ?? emptyReplica();
+  for (let since = start?.seq ?? 0; ;) {
     const rows = db.opsSince(since, 10_000);
     if (!rows.length) break;
     replica = applyOps(replica, rows.map((r) => r.op));

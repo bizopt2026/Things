@@ -1,1 +1,0 @@
-- 빠른 입력에서 시각을 쓰면 할 일이 일정으로 바뀌고 Outlook 바쁨(outlookBusy auto)으로 만들어지는 동작 (QuickEntry.tsx 자동 전환): 의도된 동작. 2026-12-08 크리틱 F2.

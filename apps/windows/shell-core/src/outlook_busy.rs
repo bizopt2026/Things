@@ -236,7 +236,7 @@ pub fn clean_events(items: Vec<ReadItem>, own_entry_ids: &std::collections::BTre
     let mut seen = std::collections::BTreeSet::new();
     items
         .into_iter()
-        .filter(|it| it.things_key.as_deref().map_or(true, |k| k.trim().is_empty()) && !own_entry_ids.contains(&it.entry_id))
+        .filter(|it| !it.things_key.as_deref().is_some_and(|k| !k.trim().is_empty()) && !own_entry_ids.contains(&it.entry_id))
         .map(|it| it.event)
         .filter(|e| seen.insert((e.uid.clone(), e.start)))
         .collect()

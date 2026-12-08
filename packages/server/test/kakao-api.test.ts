@@ -128,8 +128,9 @@ describe('fromKakao', () => {
     expect(r.start).toBe('2026-12-10T00:00:00+09:00[Asia/Seoul]');
     expect(r.end).toBe('2026-12-11T00:00:00+09:00[Asia/Seoul]');
   });
-  test('missing title becomes (제목 없음)', () => {
-    expect(fromKakao(ev('e6'), 'Asia/Seoul').title).toBe('(제목 없음)');
+  test('missing title becomes 카카오 일정 (Kakao sends only the time to apps without Talk Calendar permission)', () => {
+    expect(fromKakao(ev('e6'), 'Asia/Seoul').title).toBe('카카오 일정');
+    expect(fromKakao({ time: ev('e1').time } as KakaoEvent, 'Asia/Seoul').title).toBe('카카오 일정');
   });
   const allDay = (start_at: string, end_at: string): KakaoEvent => ({ id: 'a', title: '종일', time: { start_at, end_at, time_zone: 'Asia/Seoul', all_day: true } });
   test('all-day event in the documented UTC-midnight form keeps its dates', () => {

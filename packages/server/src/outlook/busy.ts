@@ -1,39 +1,12 @@
-import { Temporal } from '@js-temporal/polyfill';
-import { expandEventOccurrences, overlapsDay, shouldMarkBusy, toZoned, type CalendarEvent, type State, type WorkHours, type ZonedStr } from '@todo/core';
+import { toZoned, type Wanted, type ZonedStr } from '@todo/core';
 import type { Db } from '../db';
 import { GraphNotFound, type GraphClient } from './graph';
 
-export interface Wanted { key: string; start: ZonedStr; end: ZonedStr }
+export { wantedBusy, type Wanted } from '@todo/core';
+
 interface Row { source_key: string; graph_id: string; start: string; end: string; subject: string; user_deleted: number }
 /** Rows older than this past `keepBefore` are forgotten (beyond the import window, so ICS cannot see them either). */
 const FORGET_AFTER_MS = 8 * 24 * 3600_000;
-
-/**
- * Busy placeholders Outlook should hold for [from, to] (dates): work-hours personal events (per occurrence) and time blocks.
- * Keys are stable across a reschedule (a one-off event by its id, a series occurrence by id + date), so moving an
- * event updates its placeholder — and one the user deleted stays deleted.
- */
-export function wantedBusy(state: State, wh: WorkHours, from: string, to: string): Wanted[] {
-  const out: Wanted[] = [];
-  for (const ev of state.events)
-    if (!ev.trashedAt) for (const o of expandEventOccurrences(ev, from, to, wh.zone))
-      if (shouldMarkBusy({ ...ev, start: o.start, end: o.end }, wh)) {
-        const key = ev.repeat ? `event:${ev.id}:${toZoned(o.start).withTimeZone(wh.zone).toPlainDate().toString()}` : `event:${ev.id}`;
-        out.push({ key, start: o.start, end: o.end });
-      }
-  const inWindow = (s: ZonedStr, e: ZonedStr) => {
-    for (let d = Temporal.PlainDate.from(from); Temporal.PlainDate.compare(d, Temporal.PlainDate.from(to)) <= 0; d = d.add({ days: 1 }))
-      if (overlapsDay(s, e, d.toString(), wh.zone)) return true;
-    return false;
-  };
-  for (const b of state.blocks) {
-    const t = state.todos.find((x) => x.id === b.todoId);
-    if (!t || t.trashedAt || b.trashedAt || t.status === 'canceled' || !inWindow(b.start, b.end)) continue;
-    const asEvent: CalendarEvent = { id: b.id, title: '', start: b.start, end: b.end, allDay: false, notes: '', alertMinutes: null, outlookBusy: 'auto' };
-    if (shouldMarkBusy(asEvent, wh)) out.push({ key: `block:${b.id}`, start: b.start, end: b.end });
-  }
-  return out;
-}
 
 const utc = (z: ZonedStr) => toZoned(z).withTimeZone('UTC').toPlainDateTime().toString({ smallestUnit: 'second' });
 

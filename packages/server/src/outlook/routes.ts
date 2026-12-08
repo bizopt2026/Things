@@ -88,7 +88,11 @@ export function createOutlookSync(d: OutlookDeps) {
           const subjects = new Set([loadSettings(d.db).busySubject, ...rows.map((r) => r.subject).filter(Boolean)]);
           const ms = (z: string) => { try { return toZoned(z).epochMilliseconds; } catch { return NaN; } };
           const ours = new Set(rows.map((r) => `${ms(r.start)}/${ms(r.end)}`));
-          events = parseIcs(await res.text(), today.subtract({ days: IMPORT_BACK_DAYS }).toString(), today.add({ days: IMPORT_AHEAD_DAYS }).toString(), d.zone)
+          const from = today.subtract({ days: IMPORT_BACK_DAYS }).toString(), to = today.add({ days: IMPORT_AHEAD_DAYS }).toString();
+          // The Windows app writes the same placeholders straight into desktop Outlook; they come back here too.
+          const { workHours } = loadSettings(d.db);
+          for (const w of wantedBusy(d.hub.replica().state, { ...workHours, zone: d.zone }, from, to)) ours.add(`${ms(w.start)}/${ms(w.end)}`);
+          events = parseIcs(await res.text(), from, to, d.zone)
             .filter((e) => !(subjects.has(e.title) && ours.has(`${ms(e.start)}/${ms(e.end)}`)))
             .map(({ id, ...e }) => ({ ...e, sourceId: id }));
         } else {

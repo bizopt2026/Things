@@ -24,19 +24,17 @@ test('"보고서 금 3pm까지" creates a todo with Friday 15:00 deadline', asyn
   await expect(page.getByText('보고서')).toBeVisible();
 });
 
-test('"토 2pm 치과" creates an event', async ({ page }) => {
+test('"토 2pm 치과" stays a todo on Saturday and offers 일정, never writing an event on its own', async ({ page }) => {
   await freshApp(page, '/inbox');
   await open(page);
   await page.keyboard.type('토 2pm 치과');
-  await expect(page.getByRole('radio', { name: '일정' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: '할 일' })).toBeChecked();
+  await expect(page.getByRole('button', { name: '14:00–15:00 일정으로' })).toBeVisible();
   await page.keyboard.press('Enter');
   const sat = await nextDow(page, 6);
   const s = await state(page);
-  expect(s.events.find((e) => e.title === '치과')?.start).toBe(`${sat}T14:00:00+09:00[Asia/Seoul]`);
-  expect(s.todos).toHaveLength(0);
-  await page.evaluate(() => (window as unknown as { __todo: { store: { flush(): Promise<void> } } }).__todo.store.flush());
-  await page.goto('/upcoming');
-  await expect(page.locator(`section.up-day[data-date="${sat}"]`)).toContainText('치과');
+  expect(s.events).toHaveLength(0);
+  expect(s.todos[0]).toMatchObject({ title: '치과', when: { kind: 'date', date: sat } });
 });
 
 test('clicking the highlighted 내일 keeps "내일" in the title and no date', async ({ page }) => {
@@ -49,16 +47,20 @@ test('clicking the highlighted 내일 keeps "내일" in the title and no date', 
   expect(s.todos[0]).toMatchObject({ title: '내일 전화', when: { kind: 'none' } });
 });
 
-test('kind toggle turns an event into a todo with when', async ({ page }) => {
+test('the 일정으로 chip makes "토 2pm 치과" a Saturday 14:00 event', async ({ page }) => {
   await freshApp(page, '/inbox');
   await open(page);
   await page.keyboard.type('토 2pm 치과');
-  await page.getByRole('radio', { name: '할 일' }).click();
+  await page.getByRole('button', { name: '14:00–15:00 일정으로' }).click();
+  await expect(page.getByRole('radio', { name: '일정' })).toBeChecked();
   await page.getByRole('textbox', { name: '빠른 입력' }).press('Enter');
   const sat = await nextDow(page, 6);
   const s = await state(page);
-  expect(s.events).toHaveLength(0);
-  expect(s.todos[0]).toMatchObject({ title: '치과', when: { kind: 'date', date: sat } });
+  expect(s.events.find((e) => e.title === '치과')?.start).toBe(`${sat}T14:00:00+09:00[Asia/Seoul]`);
+  expect(s.todos).toHaveLength(0);
+  await page.evaluate(() => (window as unknown as { __todo: { store: { flush(): Promise<void> } } }).__todo.store.flush());
+  await page.goto('/upcoming');
+  await expect(page.locator(`section.up-day[data-date="${sat}"]`)).toContainText('치과');
 });
 
 test('/add?title=x&url=https://a.b opens prefilled and saves the link', async ({ page }) => {

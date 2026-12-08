@@ -11,6 +11,8 @@ import { interpret, rangeKey, type Kind } from './interpret';
 import { ParsedPreview } from './ParsedPreview';
 import { getSyncClient } from '../syncStatus';
 import { loadConn } from '../../sync/connection';
+import { marksOutlookBusy, useOutlook } from '../../sync/outlook';
+import { desktopWriterOn } from '../../sync/desktopOutlook';
 import './quick.css';
 import { useBackdropClose } from '../backdrop';
 
@@ -68,6 +70,9 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
   const input = useRef<HTMLInputElement>(null);
   const mirror = useRef<HTMLDivElement>(null);
   const it = interpret(text, ignored, kind, ctx);
+  const outlook = useOutlook();
+  const busy = it.kind === 'event' && !!it.event
+    && marksOutlookBusy(outlook, desktopWriterOn(), { id: 'new', title: '', notes: '', alertMinutes: null, outlookBusy: 'auto', ...it.event }, ctx.zone);
   const init = newTodoInit(target(route) as Route, todayStr(ctx));
   const loc = init.location;
   const place = loc?.kind === 'project' ? projects.find((p) => p.id === loc.projectId)?.title ?? '프로젝트'
@@ -90,7 +95,7 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
     if (it.kind === 'event' && it.event) {
       const { repeat: evRepeat, ...ev } = it.event;
       createEvent(store, { title: title || '새 일정', ...ev, ...(evRepeat ? { repeat: evRepeat } : {}), notes, alertMinutes: it.event.allDay ? null : DEFAULT_EVENT_ALERT_MINUTES, outlookBusy: 'auto' });
-      ui.showToast('일정을 추가했습니다');
+      ui.showToast(busy ? '일정을 추가했습니다 · Outlook에 바쁨으로 표시합니다' : '일정을 추가했습니다');
     } else {
       const when = it.when.kind !== 'none' ? it.when : init.when ?? { kind: 'none' as const };
       const id = createTodo(store, {
@@ -127,7 +132,7 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
         initial={{ opacity: 0, y: -8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(); } }}>
         <div className="qe-line">
-          <input ref={input} className="qe-input" aria-label="빠른 입력" enterKeyHint="done" placeholder="새 할 일 — 예: 보고서 금 3pm까지, 토 2pm 치과"
+          <input ref={input} className="qe-input" aria-label="빠른 입력" enterKeyHint="done" placeholder="새 할 일 — 예: 금요일 오후 3시까지 보고서, 내일 저녁 장보기"
             value={text} onScroll={syncScroll} onKeyUp={syncScroll}
             onChange={(e) => { setText(e.target.value); setKind(null); }}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); save(); } }} />
@@ -135,7 +140,7 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
         </div>
         <textarea className="qe-notes" aria-label="메모" placeholder="메모" rows={notes ? 2 : 1} value={notes} onChange={(e) => setNotes(e.target.value)} />
         {prefill.url && <div className="qe-link">{prefill.url}</div>}
-        <ParsedPreview it={it} ctx={ctx} place={place} onKind={setKind} />
+        <ParsedPreview it={it} ctx={ctx} place={place} busy={busy} onKind={setKind} />
         <div className="qe-actions">
           <button type="button" className="qe-btn" onMouseDown={(e) => e.preventDefault()} onClick={finish}>취소</button>
           <button type="button" className="qe-btn primary" onMouseDown={(e) => e.preventDefault()} onClick={save} disabled={!text.trim() && !notes.trim()}>추가</button>

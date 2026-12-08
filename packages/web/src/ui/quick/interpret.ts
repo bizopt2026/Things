@@ -11,6 +11,8 @@ export interface Interpretation {
   spans: Range[];
   /** Whether a date or time was recognized at all (the kind toggle only matters then). */
   dated: boolean;
+  /** A time of day was typed but the item stays a todo: the time it would take as an event (offered, never applied silently). */
+  eventHint?: { start: ZonedStr; end: ZonedStr };
 }
 const IGNORED = '\u0002';
 export const rangeKey = (text: string, r: Range) => `${r.start}:${r.end}:${text.slice(r.start, r.end)}`;
@@ -30,13 +32,14 @@ export function interpret(text: string, ignored: Set<string>, kindOverride: Kind
   const dated = r.spans.length > 0 && r.when.kind !== 'someday';
   const base: Interpretation = { title, kind: r.kind, when: r.when, deadline: r.deadline, spans: r.spans.map(({ start, end }) => ({ start, end })), dated, ...(r.repeat ? { repeat: r.repeat } : {}) };
   if (r.kind === 'event') base.event = { start: r.eventStart!, end: r.eventEnd!, allDay: false, ...(r.eventRepeat ? { repeat: r.eventRepeat } : {}) };
-  const kind = kindOverride ?? r.kind;
+  // A typed time suggests an event but never makes one on its own: events can mark the work Outlook calendar busy.
+  const kind = kindOverride ?? (r.kind === 'event' ? 'todo' : r.kind);
   if (kind === r.kind) return base;
   if (kind === 'todo') {
     const date = toZoned(r.eventStart!).toPlainDate().toString();
     const repeat: TodoRepeat | undefined = r.eventRepeat && { mode: 'schedule', freq: r.eventRepeat.freq, interval: 1, anchorDate: date,
       ...(r.eventRepeat.freq === 'weekly' ? { weekdays: [Temporal.PlainDate.from(date).dayOfWeek] } : {}) };
-    return { ...base, kind, when: { kind: 'date', date, evening: false }, event: undefined, ...(repeat ? { repeat } : {}) };
+    return { ...base, kind, when: { kind: 'date', date, evening: false }, event: undefined, eventHint: { start: r.eventStart!, end: r.eventEnd! }, ...(repeat ? { repeat } : {}) };
   }
   // todo → all-day event on the recognized day (When date, deadline date, or today)
   const day = r.when.kind === 'date' ? r.when.date

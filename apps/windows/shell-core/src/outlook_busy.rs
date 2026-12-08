@@ -9,6 +9,18 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+/// The Outlook user property (text) every placeholder carries, holding its `Wanted` key ("event:…", "block:…").
+/// Reading Outlook directly, an item with this property is this app's own busy time, not a company event —
+/// whatever its subject, and even if the map file on this PC is lost.
+pub const THINGS_PROP: &str = "ThingsKey";
+/// The same property by its MAPI name (user properties live in PS_PUBLIC_STRINGS), for `PropertyAccessor` and DASL.
+pub const THINGS_PROP_DASL: &str = "http://schemas.microsoft.com/mapi/string/{00020329-0000-0000-C000-000000000046}/ThingsKey";
+
+/// `Items.Restrict` filter selecting this app's placeholders (negate with `NOT (...)` to read only company events).
+pub fn things_items_filter() -> String {
+    format!(r#"@SQL="{THINGS_PROP_DASL}" IS NOT NULL"#)
+}
+
 /// Rows whose busy time ended this long ago are forgotten (beyond the import window).
 pub const FORGET_AFTER_MS: i64 = 8 * 24 * 3600_000;
 
@@ -33,6 +45,9 @@ pub struct Placeholder {
     pub subject: String,
     #[serde(default)]
     pub user_deleted: bool,
+    /// The item carries `THINGS_PROP`. Rows saved before tagging load as false and are rewritten once.
+    #[serde(default)]
+    pub tagged: bool,
 }
 
 pub type Placeholders = BTreeMap<String, Placeholder>;
@@ -82,7 +97,7 @@ pub fn plan(rows: &Placeholders, wanted: &[Wanted], subject: &str, now_ms: i64) 
         match row {
             Some(r) if r.user_deleted => {}
             None => ops.push(Op::Create { key: w.key.clone(), start: w.start.clone(), end: w.end.clone(), end_ms: w.end_ms, subject: subject.into() }),
-            Some(r) if r.start != w.start || r.end != w.end || r.subject != subject => ops.push(Op::Update {
+            Some(r) if r.start != w.start || r.end != w.end || r.subject != subject || !r.tagged => ops.push(Op::Update {
                 key: w.key.clone(),
                 id: r.entry_id.clone(),
                 start: w.start.clone(),
@@ -122,7 +137,7 @@ pub fn apply(rows: &mut Placeholders, ops: &[Op], results: &[OpResult], forget: 
         match op {
             Op::Create { key, start, end, end_ms, subject } => {
                 if let (true, Some(id)) = (res.ok, &res.id) {
-                    rows.insert(key.clone(), Placeholder { entry_id: id.clone(), start: start.clone(), end: end.clone(), end_ms: *end_ms, subject: subject.clone(), user_deleted: false });
+                    rows.insert(key.clone(), Placeholder { entry_id: id.clone(), start: start.clone(), end: end.clone(), end_ms: *end_ms, subject: subject.clone(), user_deleted: false, tagged: true });
                     rep.created += 1;
                 }
             }
@@ -138,6 +153,7 @@ pub fn apply(rows: &mut Placeholders, ops: &[Op], results: &[OpResult], forget: 
                     r.end = end.clone();
                     r.end_ms = *end_ms;
                     r.subject = subject.clone();
+                    r.tagged = true;
                     rep.updated += 1;
                 }
             }
@@ -207,7 +223,8 @@ pub fn parse_output(stdout: &str) -> Result<Vec<OpResult>, String> {
 }
 
 /// Writes the ops into the default calendar of desktop (classic) Outlook through its COM object model.
-/// Placeholders are private, busy, without reminder, body or location.
+/// Placeholders are private, busy, without reminder, body or location, and carry their key in `THINGS_PROP`
+/// (not added to the folder's fields, so the calendar views do not change).
 pub const SCRIPT: &str = r#"
 $ErrorActionPreference = 'Stop'
 $ops = @([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim())) | ConvertFrom-Json)
@@ -229,6 +246,9 @@ function Set-Busy($it, $op) {
   $it.BusyStatus = 2
   $it.Sensitivity = 2
   $it.ReminderSet = $false
+  $p = $it.UserProperties.Find('ThingsKey')
+  if ($null -eq $p) { $p = $it.UserProperties.Add('ThingsKey', 1, $false) }
+  $p.Value = $op.key
   $it.Save()
 }
 $out = New-Object System.Collections.ArrayList
@@ -258,7 +278,7 @@ mod tests {
         Wanted { key: key.into(), start: start.into(), end: end.into(), end_ms }
     }
     fn row(id: &str, start: &str, end: &str, end_ms: i64) -> Placeholder {
-        Placeholder { entry_id: id.into(), start: start.into(), end: end.into(), end_ms, subject: "바쁨".into(), user_deleted: false }
+        Placeholder { entry_id: id.into(), start: start.into(), end: end.into(), end_ms, subject: "바쁨".into(), user_deleted: false, tagged: true }
     }
     const NOW: i64 = 1_000_000_000_000;
     const DAY: i64 = 24 * 3600_000;
@@ -353,6 +373,39 @@ mod tests {
         assert_eq!(base64(b"foo"), "Zm9v");
         assert_eq!(unbase64("Zm8=").unwrap(), b"fo");
         assert_eq!(encoded_command("ab"), "YQBiAA==");
+    }
+
+    #[test]
+    fn placeholders_written_before_tagging_are_rewritten_once_to_carry_the_things_key() {
+        let mut rows = Placeholders::new();
+        rows.insert("event:old".into(), Placeholder { tagged: false, ..row("E1", "s", "e", NOW + DAY) });
+        rows.insert("event:done".into(), Placeholder { tagged: false, user_deleted: true, ..row("E2", "s", "e", NOW + DAY) });
+        let wanted = [w("event:old", "s", "e", NOW + DAY), w("event:done", "s", "e", NOW + DAY)];
+        let (ops, forget) = plan(&rows, &wanted, "바쁨", NOW);
+        // Only the live one is touched; one the user deleted stays deleted.
+        assert!(matches!(&ops[..], [Op::Update { key, id, .. }] if key == "event:old" && id == "E1"));
+        apply(&mut rows, &ops, &[OpResult { ok: true, id: Some("E1".into()), ..Default::default() }], &forget);
+        assert!(rows["event:old"].tagged);
+        assert_eq!(plan(&rows, &wanted, "바쁨", NOW).0, vec![]);
+    }
+
+    #[test]
+    fn rows_saved_by_older_versions_load_as_untagged_and_new_ones_as_tagged() {
+        let old: Placeholder = serde_json::from_str(r#"{"entryId":"E1","start":"s","end":"e","endMs":5,"subject":"바쁨"}"#).unwrap();
+        assert!(!old.tagged);
+        let mut rows = Placeholders::new();
+        let (ops, forget) = plan(&rows, &[w("event:a", "s", "e", NOW + DAY)], "바쁨", NOW);
+        apply(&mut rows, &ops, &[OpResult { ok: true, id: Some("E9".into()), ..Default::default() }], &forget);
+        assert!(rows["event:a"].tagged);
+    }
+
+    #[test]
+    fn the_script_stamps_the_things_key_and_readers_can_find_it_by_its_dasl_name() {
+        assert!(SCRIPT.contains("UserProperties.Find('ThingsKey')"));
+        assert!(SCRIPT.contains("UserProperties.Add('ThingsKey', 1, $false)"));
+        assert_eq!(THINGS_PROP, "ThingsKey");
+        assert_eq!(THINGS_PROP_DASL, "http://schemas.microsoft.com/mapi/string/{00020329-0000-0000-C000-000000000046}/ThingsKey");
+        assert_eq!(things_items_filter(), r#"@SQL="http://schemas.microsoft.com/mapi/string/{00020329-0000-0000-C000-000000000046}/ThingsKey" IS NOT NULL"#);
     }
 
     #[test]

@@ -11,13 +11,18 @@ import type { KakaoEvent } from '../src/kakao/api';
 
 const SECRET = 'admin-secret-0123456789';
 const cfg = { clientId: 'kakao-cid', redirectUri: 'https://todo.example/api/kakao/callback' };
+const ICS_URL = 'https://talk-calendar.example/ical/secret.ics';
+const ICS = ['BEGIN:VCALENDAR', 'VERSION:2.0',
+  'BEGIN:VEVENT', 'UID:kk-1', 'SUMMARY:치과 예약', 'DTSTART:20261209T020000Z', 'DTEND:20261209T030000Z', 'END:VEVENT',
+  'BEGIN:VEVENT', 'UID:kk-2', 'SUMMARY:가족 여행', 'DTSTART;VALUE=DATE:20261212', 'DTEND;VALUE=DATE:20261214', 'END:VEVENT',
+  'END:VCALENDAR'].join('\r\n');
 const fx = (id: string) => (eventsFx.events as KakaoEvent[]).find((e) => e.id === id)!;
 
 /**
  * A fake Kakao: kauth token endpoint + kapi events/calendars, recording every request.
  * Every events request returns the full list, as if each event spanned every chunk boundary.
  */
-function fakeKakao(opts: { events?: KakaoEvent[]; failChunk?: number; tokenError?: Record<string, string> } = {}) {
+function fakeKakao(opts: { events?: KakaoEvent[]; failChunk?: number; tokenError?: Record<string, string>; ics?: () => Response } = {}) {
   const calls: { url: string; method: string; body: string }[] = [];
   let events = opts.events ?? (eventsFx.events as KakaoEvent[]);
   let refreshFails = false, failChunk = opts.failChunk, chunk = 0;
@@ -35,6 +40,7 @@ function fakeKakao(opts: { events?: KakaoEvent[]; failChunk?: number; tokenError
       return Response.json({ events, has_next: false });
     }
     if (url.startsWith('https://kapi.kakao.com/v2/api/calendar/calendars')) return Response.json(calsFx);
+    if (url.startsWith(ICS_URL) && opts.ics) return opts.ics();
     return new Response('not found', { status: 404 });
   }) as typeof fetch;
   return {
@@ -264,5 +270,61 @@ describe('kakao import', () => {
     expect((await s.call('GET', '/api/kakao')).status).toBe(401);
     expect((await s.call('POST', '/api/kakao/connect')).status).toBe(401);
     expect((await s.app.request('/api/kakao/callback?code=a&state=b')).status).toBe(400);
+  });
+
+  describe('iCal address', () => {
+    const useIcs = (s: S, token: string, url = ICS_URL) => s.call('POST', '/api/kakao/ics', { url }, token);
+
+    test('imports titled events from the Talk Calendar iCal address, without a Kakao app', async () => {
+      const s = setup(fakeKakao({ ics: () => new Response(ICS) }), false); const token = await s.register();
+      const res = await useIcs(s, token, ICS_URL.replace('https:', 'webcal:'));
+      expect(res.status).toBe(200);
+      const rows = s.kakaoRows().sort((a, b) => a.start.localeCompare(b.start));
+      expect(rows.map((r) => r.title)).toEqual(['치과 예약', '가족 여행']);
+      expect(rows[0]!.start).toBe('2026-12-09T11:00:00+09:00[Asia/Seoul]');
+      expect(rows[1]).toMatchObject({ allDay: true });
+      expect(rows[1]!.start.slice(0, 10)).toBe('2026-12-12');
+      expect(rows[1]!.end.slice(0, 10)).toBe('2026-12-14');
+      expect(await status(s, token)).toMatchObject({ connected: true, source: 'ics', status: 'ok' });
+      expect(s.kk.calls.some((c) => c.url.startsWith(ICS_URL))).toBe(true); // webcal: fetched over https
+      expect(s.db.kvGet('kakao.conn')).not.toContain('secret.ics'); // the private link is stored sealed
+    });
+
+    test('the iCal address replaces the API connection and its untitled events', async () => {
+      const s = setup(fakeKakao({ ics: () => new Response(ICS) }));
+      const { token } = await connect(s);
+      await refresh(s, token);
+      expect(s.kakaoRows().length).toBeGreaterThan(2);
+      await useIcs(s, token);
+      expect(s.kakaoRows().map((r) => r.title).sort()).toEqual(['가족 여행', '치과 예약']);
+      const before = s.kk.calls.filter((c) => c.url.includes('kapi.kakao.com')).length;
+      await refresh(s, token);
+      expect(s.kk.calls.filter((c) => c.url.includes('kapi.kakao.com')).length).toBe(before); // API no longer called
+    });
+
+    test('a non-https address is refused', async () => {
+      const s = setup(); const token = await s.register();
+      const res = await useIcs(s, token, 'http://talk-calendar.example/x.ics');
+      expect(res.status).toBe(400);
+      expect(s.db.kvGet('kakao.conn') ?? 'null').toBe('null');
+    });
+
+    test('an address that fails keeps nothing connected and says so', async () => {
+      const s = setup(fakeKakao({ ics: () => new Response('gone', { status: 404 }) })); const token = await s.register();
+      const res = await useIcs(s, token);
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: string }).error).toContain('가져오지 못했습니다');
+      expect(s.db.kvGet('kakao.conn') ?? 'null').toBe('null');
+    });
+
+    test('a later failed fetch keeps the events already imported', async () => {
+      let ok = true;
+      const s = setup(fakeKakao({ ics: () => (ok ? new Response(ICS) : new Response('oops', { status: 500 })) })); const token = await s.register();
+      await useIcs(s, token);
+      ok = false;
+      await refresh(s, token);
+      expect(s.kakaoRows()).toHaveLength(2);
+      expect(await status(s, token)).toMatchObject({ status: 'error' });
+    });
   });
 });

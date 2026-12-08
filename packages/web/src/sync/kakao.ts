@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { loadConn, type Conn } from './connection';
 
 export interface KakaoStatus {
-  configured: boolean; connected: boolean; status: 'ok' | 'reauth' | 'error' | null;
+  configured: boolean; connected: boolean; source: 'ics' | 'api' | null; status: 'ok' | 'reauth' | 'error' | null;
   lastImport: number | null; lastError: string | null;
 }
 
@@ -22,6 +22,11 @@ async function call<T>(conn: Conn, path: string, init: RequestInit = {}): Promis
 export const refreshKakao = async (conn: Conn) => { set(await call<KakaoStatus>(conn, '')); return current!; };
 export async function connectKakao(conn: Conn): Promise<string> {
   return (await call<{ url: string }>(conn, '/connect', { method: 'POST' })).url;
+}
+/** Import from the Talk Calendar's private iCal address (replaces a Kakao-account connection). */
+export async function connectKakaoIcs(conn: Conn, url: string): Promise<void> {
+  try { await call(conn, '/ics', { method: 'POST', body: JSON.stringify({ url }) }); }
+  finally { await refreshKakao(conn).catch(() => {}); }
 }
 export const importKakaoNow = async (conn: Conn) => { await call(conn, '/refresh', { method: 'POST' }); await refreshKakao(conn); };
 export async function disconnectKakao(conn: Conn): Promise<void> { await call(conn, '', { method: 'DELETE' }); await refreshKakao(conn); }

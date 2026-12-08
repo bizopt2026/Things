@@ -15,3 +15,11 @@ test('settings shows kakao as not connected and not configured', async ({ page }
   await expect(kakao(page).getByRole('button', { name: '카카오 계정 연결' })).toBeDisabled();
   await expect(kakao(page)).toContainText('서버에 KAKAO_CLIENT_ID를 설정하면 연결할 수 있습니다');
 });
+
+test('an iCal address that is not https or webcal is refused with a message', async ({ page }) => {
+  await pair(page);
+  await kakao(page).getByLabel('iCal 주소').fill('http://example.com/cal.ics');
+  await kakao(page).getByRole('button', { name: 'iCal 주소로 연결' }).click();
+  await expect(kakao(page).getByRole('alert')).toContainText('iCal 주소');
+  await expect(kakao(page)).toContainText('연결 안 됨');
+});

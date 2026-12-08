@@ -1,15 +1,16 @@
 import { ConfirmSheet } from '../manage';
 import { useEffect, useState } from 'react';
 import type { Conn } from '../../sync/connection';
-import { connectKakao, disconnectKakao, importKakaoNow, refreshKakao, useKakao, type KakaoStatus } from '../../sync/kakao';
+import { connectKakao, connectKakaoIcs, disconnectKakao, importKakaoNow, refreshKakao, useKakao, type KakaoStatus } from '../../sync/kakao';
 
 const when = (ms: number) => new Date(ms).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 function statusLine(k: KakaoStatus): string {
   if (!k.connected) return '연결 안 됨';
-  if (k.status === 'reauth') return '연결됨 · 다시 연결 필요';
-  if (k.status === 'error') return '연결됨 · 가져오기 실패';
-  return k.lastImport ? `연결됨 · 마지막 가져오기 ${when(k.lastImport)}` : '연결됨';
+  const via = k.source === 'ics' ? 'iCal 주소로 연결됨' : '카카오 계정으로 연결됨';
+  if (k.status === 'error') return `${via} · 가져오기 실패`;
+  if (k.status === 'reauth') return `${via} · 다시 연결 필요`;
+  return k.lastImport ? `${via} · 마지막 가져오기 ${when(k.lastImport)}` : via;
 }
 
 /** Kakao Talk Calendar: connect the account the server imports events from. */
@@ -18,6 +19,8 @@ export function KakaoSection({ conn }: { conn: Conn }) {
   const [err, setErr] = useState('');
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [ics, setIcs] = useState('');
+  const [icsErr, setIcsErr] = useState('');
 
   const run = async (fn: () => Promise<unknown>) => {
     setErr(''); setBusy(true);
@@ -45,6 +48,16 @@ export function KakaoSection({ conn }: { conn: Conn }) {
     <section className="set-card" aria-label="카카오 톡캘린더">
       <h2>카카오 톡캘린더</h2>
       <p className="set-status" role="status" aria-label="카카오 상태">{statusLine(k)}</p>
+      <form className="set-inline" onSubmit={(e) => {
+        e.preventDefault(); setIcsErr(''); setBusy(true);
+        void connectKakaoIcs(conn, ics.trim()).then(() => setIcs(''), (x: Error) => setIcsErr(x.message || 'iCal 주소로 연결하지 못했습니다.')).finally(() => setBusy(false));
+      }}>
+        <label>iCal 주소<input value={ics} onChange={(e) => { setIcs(e.target.value); setIcsErr(''); }} inputMode="url" autoComplete="off" placeholder="webcal://…  또는  https://…"
+          aria-invalid={!!icsErr} aria-describedby={icsErr ? 'kakao-ics-err' : 'kakao-ics-help'} /></label>
+        {icsErr && <p className="set-error" id="kakao-ics-err" role="alert">{icsErr}</p>}
+        <button className="set-btn" type="submit" disabled={busy || !ics.trim()}>iCal 주소로 연결</button>
+        <p className="set-sub" id="kakao-ics-help">카카오톡 → 캘린더 → 설정 → 캘린더 관리에서 iCal 주소를 복사해 붙여 넣으세요. 일정 제목까지 15분마다 가져옵니다. 이 주소는 일정을 볼 수 있는 비밀 링크입니다.</p>
+      </form>
       <div className="set-actions">
         <button className="set-btn" disabled={busy || !k.configured} onClick={connect}>카카오 계정 연결</button>
         {!k.configured && <p className="set-sub">서버에 KAKAO_CLIENT_ID를 설정하면 연결할 수 있습니다</p>}

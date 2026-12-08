@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Todo } from '@todo/core';
 import { moveTodo, reorderTodo } from '../store/actions';
 import type { Store } from '../store/store';
+import { setDragTodo } from './dragState';
 
 export const SWIPE_PX = 60, EDGE_PX = 20, HOLD_MS = 350, SLOP_PX = 10;
 
@@ -29,6 +30,16 @@ export function rowTarget(clientY: number, dragging: string): { id: string; befo
   return { id: rows[rows.length - 1]!.dataset.todoId!, before: false, y: b.bottom, left: b.left, width: b.width };
 }
 
+/** The timeline slot under a finger (date and minute, snapped to 15), when a dragged row is held over Today's timeline. */
+export function timelineTarget(clientX: number, clientY: number): { date: string; min: number } | null {
+  const seg = document.elementsFromPoint(clientX, clientY).find((el) => el instanceof HTMLElement && el.matches('.tl-seg[data-date]')) as HTMLElement | undefined;
+  const first = seg?.querySelector<HTMLElement>('[data-hour]');
+  if (!seg || !first) return null;
+  const top = seg.getBoundingClientRect().top;
+  const min = Number(first.dataset.hour) * 60 + Math.round((((clientY - top) / 40) * 60) / 15) * 15;
+  return { date: seg.dataset.date!, min: Math.max(0, Math.min(1425, min)) };
+}
+
 type Phase = 'idle' | 'pending' | 'swipe' | 'drag' | 'scroll';
 export interface RowGestureHandlers {
   onPointerDown(e: React.PointerEvent): void; onPointerMove(e: React.PointerEvent): void;
@@ -39,7 +50,7 @@ export interface RowGestureHandlers {
  * Touch gestures on a row: horizontal swipe (right ≥60px → multi-select, left ≥60px → When sheet),
  * long-press (350ms) then drag → reorder. Vertical movement first means scroll; edge starts are ignored.
  */
-export function useRowGestures(todo: Todo, store: Store, on: { swipeRight(): void; swipeLeft(): void }) {
+export function useRowGestures(todo: Todo, store: Store, on: { swipeRight(): void; swipeLeft(): void; timeBlock?(date: string, min: number): void }) {
   const [dx, setDx] = useState(0);
   const [drag, setDrag] = useState<{ y: number; line: ReturnType<typeof rowTarget> } | null>(null);
   const st = useRef<{ phase: Phase; x: number; y: number; timer?: ReturnType<typeof setTimeout>; id: number } | null>(null);
@@ -52,7 +63,7 @@ export function useRowGestures(todo: Todo, store: Store, on: { swipeRight(): voi
     return () => document.removeEventListener('touchmove', stop);
   }, [!!drag]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const reset = () => { const s = st.current; if (s?.timer) clearTimeout(s.timer); st.current = null; setDx(0); setDrag(null); };
+  const reset = () => { const s = st.current; if (s?.timer) clearTimeout(s.timer); if (s?.phase === 'drag') setDragTodo(null); st.current = null; setDx(0); setDrag(null); };
   const handlers: RowGestureHandlers = {
     onPointerDown(e) {
       if (e.pointerType !== 'touch' || (e.target as HTMLElement).closest('button, input')) return;
@@ -63,6 +74,7 @@ export function useRowGestures(todo: Todo, store: Store, on: { swipeRight(): voi
         st.current.phase = 'drag';
         try { target.setPointerCapture(pid); } catch { /* pointer gone */ }
         navigator.vibrate?.(10);
+        if (on.timeBlock) setDragTodo(todo.id); // Today's timeline opens its hours as a drop target
         setDrag({ y, line: rowTarget(y, todo.id) });
       }, HOLD_MS) };
     },
@@ -74,13 +86,15 @@ export function useRowGestures(todo: Todo, store: Store, on: { swipeRight(): voi
         if (Math.abs(mx) > SLOP_PX && Math.abs(mx) > Math.abs(my)) { clearTimeout(s.timer); s.phase = 'swipe'; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }
       }
       if (s.phase === 'swipe') setDx(Math.max(-120, Math.min(120, mx)));
-      if (s.phase === 'drag') setDrag({ y: e.clientY, line: rowTarget(e.clientY, todo.id) });
+      if (s.phase === 'drag') setDrag({ y: e.clientY, line: on.timeBlock && timelineTarget(e.clientX, e.clientY) ? null : rowTarget(e.clientY, todo.id) });
     },
     onPointerUp(e) {
       const s = st.current; if (!s || e.pointerId !== s.id) return;
       const mx = e.clientX - s.x;
       if (s.phase === 'swipe') { if (mx >= SWIPE_PX) on.swipeRight(); else if (mx <= -SWIPE_PX) on.swipeLeft(); }
-      if (s.phase === 'drag' && drag?.line) dropRow(store, todo.id, drag.line.id, drag.line.before);
+      const slot = s.phase === 'drag' && on.timeBlock ? timelineTarget(e.clientX, e.clientY) : null;
+      if (slot) on.timeBlock!(slot.date, slot.min);
+      else if (s.phase === 'drag' && drag?.line) dropRow(store, todo.id, drag.line.id, drag.line.before);
       if (s.phase === 'swipe' || s.phase === 'drag') e.preventDefault();
       const suppress = s.phase === 'swipe' || s.phase === 'drag';
       reset();

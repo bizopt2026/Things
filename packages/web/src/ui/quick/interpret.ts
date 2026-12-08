@@ -13,6 +13,8 @@ export interface Interpretation {
   dated: boolean;
   /** A time of day was typed but the item stays a todo: the time it would take as an event (offered, never applied silently). */
   eventHint?: { start: ZonedStr; end: ZonedStr };
+  /** The recognized words that carry the time of day (e.g. "오후 3시"), so they can be kept as plain title text. */
+  timeSpan?: Range;
 }
 const IGNORED = '\u0002';
 export const rangeKey = (text: string, r: Range) => `${r.start}:${r.end}:${text.slice(r.start, r.end)}`;
@@ -31,6 +33,11 @@ export function interpret(text: string, ignored: Set<string>, kindOverride: Kind
   title = title.replace(/\s+/g, ' ').trim();
   const dated = r.spans.length > 0 && r.when.kind !== 'someday';
   const base: Interpretation = { title, kind: r.kind, when: r.when, deadline: r.deadline, spans: r.spans.map(({ start, end }) => ({ start, end })), dated, ...(r.repeat ? { repeat: r.repeat } : {}) };
+  if (r.kind === 'event') {
+    // The span whose removal stops it reading as a timed event is the time of day.
+    const t = r.spans.find((sp) => parseQuickEntry(masked.slice(0, sp.start) + IGNORED.repeat(sp.end - sp.start) + masked.slice(sp.end), ctx).kind !== 'event');
+    if (t) base.timeSpan = { start: t.start, end: t.end };
+  }
   if (r.kind === 'event') base.event = { start: r.eventStart!, end: r.eventEnd!, allDay: false, ...(r.eventRepeat ? { repeat: r.eventRepeat } : {}) };
   // A typed time suggests an event but never makes one on its own: events can mark the work Outlook calendar busy.
   const kind = kindOverride ?? (r.kind === 'event' ? 'todo' : r.kind);

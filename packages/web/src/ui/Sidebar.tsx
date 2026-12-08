@@ -5,7 +5,7 @@ import { Link, navigate } from './Router';
 import { NAV, SIDEBAR_NAV } from './nav';
 import { counts, byOrder, projectProgress } from './lists';
 import { useCtx } from './time';
-import { GearIcon, PieIcon, PlusIcon, BoxIcon, TrashIcon } from './icons';
+import { GearIcon, PieIcon, PlusIcon, AreaIcon, TrashIcon } from './icons';
 import { SYNC_TEXT, useSyncStatus } from './syncStatus';
 
 export function NavGroups({ large = false }: { large?: boolean }) {
@@ -36,7 +36,7 @@ export function NavGroups({ large = false }: { large?: boolean }) {
       )}
       {areas.map((a) => (
         <nav key={a.id} className="side-group area" aria-label={a.title || '새 영역'}>
-          <Link to={`/area/${a.id}`} className="side-item side-area"><BoxIcon /><span>{a.title || '새 영역'}</span></Link>
+          <Link to={`/area/${a.id}`} className="side-item side-area"><AreaIcon /><span>{a.title || '새 영역'}</span></Link>
           {projects.filter((p) => p.areaId === a.id).map(projectLink)}
         </nav>
       ))}
@@ -60,11 +60,18 @@ export function Sidebar() {
   return (
     <aside className="sidebar">
       <NavGroups />
+      {/* Synced is silent; anything else is said in words, above the footer. */}
+      {status !== 'idle' && status !== 'syncing' && (
+        <Link to="/settings" className={`side-sync ${status}`} title={`동기화: ${SYNC_TEXT[status]}`}>
+          <span className={`sync-dot ${status}`} aria-hidden />{status === 'offline' ? '오프라인' : status === 'error' ? '동기화 실패' : '이 기기에만 저장됨'}
+        </Link>
+      )}
       <div className="side-footer">
         <NewListButtons />
+        {/* Keyboard users find the sheet with "?"; everyone else needs to see that it exists. */}
+        <button type="button" className="side-keys" onClick={() => window.dispatchEvent(new Event('todo:shortcuts'))} title="단축키 (?)" aria-label="단축키"><kbd>?</kbd></button>
         <Link to="/settings" className="side-item" style={{ marginLeft: 'auto', padding: '0 8px' }} aria-label="설정">
-          <span className={`sync-dot ${status}`} aria-label={`동기화: ${SYNC_TEXT[status]}`} title={`동기화: ${SYNC_TEXT[status]}`} />
-          {(status === 'offline' || status === 'error') && <span className="sync-word">{status === 'offline' ? '오프라인' : '동기화 실패'}</span>}<GearIcon />
+          {(status === 'idle' || status === 'syncing') && <span className={`sync-dot ${status}`} aria-label={`동기화: ${SYNC_TEXT[status]}`} title={`동기화: ${SYNC_TEXT[status]}`} />}<GearIcon />
         </Link>
       </div>
     </aside>

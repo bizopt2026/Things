@@ -28,10 +28,15 @@ export function useKeyboard(route: Route, createHere: () => string) {
     return () => window.removeEventListener('todo:move', on);
   }, []);
   useEffect(() => {
+    const on = () => setHelp(true);
+    window.addEventListener('todo:shortcuts', on);
+    return () => window.removeEventListener('todo:shortcuts', on);
+  }, []);
+  useEffect(() => {
     const on = (e: KeyboardEvent) => {
       // Letters by physical key, so T/E/S/D/B also work while the keyboard is in Korean (ㅅ, ㄷ, ㄴ, ㅇ, ㅠ).
       const k = e.key, ctrl = e.ctrlKey || e.metaKey, lower = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : k.toLowerCase();
-      if (e.code === 'KeyN' && (e.altKey || (ctrl && e.shiftKey))) { e.preventDefault(); quick.openQuick(); return; }
+      if (e.code === 'KeyN' && e.altKey && !ctrl) { e.preventDefault(); quick.openQuick(); return; }
       if (e.code === 'KeyK' && ctrl) { e.preventDefault(); setFinder({ kind: 'travel', initial: '' }); return; }
       if (e.defaultPrevented || (!(ctrl || e.altKey) && (e.target as HTMLElement).closest?.('.timeline')) || isTyping(e) || quick.prefill || finder || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       const sel = ui.selected ? [ui.selected, ...[...ui.multi].filter((x) => x !== ui.selected)] : [];

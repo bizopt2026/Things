@@ -4,14 +4,14 @@ import { useBackdropClose } from '../backdrop';
 import { finePointer } from '../pickers/Popover';
 
 /** Centered modal sheet: Escape or a click on the backdrop closes it; focus moves inside on open. */
-export function Sheet({ label, onClose, children, className = '' }: { label: string; onClose(): void; children: ReactNode; className?: string }) {
+export function Sheet({ label, onClose, children, className = '', focusSelf = false }: { label: string; onClose(): void; children: ReactNode; className?: string; /** Read-only sheets: focus the sheet, so it opens at its top. */ focusSelf?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const backdrop = useBackdropClose(onClose);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     // A finger: focus the sheet itself, so no date wheel or keyboard pops up and no option looks pre-chosen.
     // A sheet with nothing to type into (e.g. the shortcuts list) takes focus itself, so Escape reaches its handler.
-    const first = finePointer() ? ref.current?.querySelector<HTMLElement>('input, select, textarea, button') : null;
+    const first = finePointer() && !focusSelf ? ref.current?.querySelector<HTMLElement>('input, select, textarea, button') : null;
     (first ?? ref.current)?.focus();
     return () => prev?.focus?.();
   }, []);

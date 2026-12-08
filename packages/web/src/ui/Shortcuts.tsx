@@ -11,7 +11,7 @@ const GROUPS: [string, [string, string][]][] = [
 /** "?" — every keyboard shortcut on one sheet. */
 export function Shortcuts({ onClose }: { onClose(): void }) {
   return (
-    <Sheet label="단축키" onClose={onClose} className="shortcuts">
+    <Sheet label="단축키" onClose={onClose} className="shortcuts" focusSelf>
       <h2 className="ee-title-static">단축키</h2>
       {GROUPS.map(([title, rows]) => (
         <section key={title} className="sc-group">

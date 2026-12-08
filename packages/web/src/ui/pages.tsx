@@ -16,7 +16,7 @@ import { useCalendar } from './today/EventEditor';
 import { atMinutes } from './today/zoned';
 import { useUi } from './uiState';
 import { Link, navigate, type Route } from './Router';
-import { FlagIcon, PlusIcon, TrashIcon, BoxIcon, ChevronLeft, InboxIcon, LayersIcon, LogbookIcon, MoonIcon, PieIcon, StarIcon } from './icons';
+import { FlagIcon, PlusIcon, TrashIcon, BoxIcon, AreaIcon, ChevronLeft, InboxIcon, LayersIcon, LogbookIcon, MoonIcon, PieIcon, StarIcon } from './icons';
 
 export function PageHead({ icon, title, children }: { icon?: ReactNode; title: ReactNode; children?: ReactNode }) {
   return (
@@ -229,7 +229,7 @@ export function AreaPage({ id }: { id: string }) {
   const today = todayStr(ctx);
   return (
     <div className="page">
-      <PageHead icon={<BoxIcon />} title={<NameInput label="영역 이름" placeholder="새 영역" value={a.title} autoFocus={!a.title} onSave={(v) => { if (v) updateArea(store, id, { title: v }); }} />}>
+      <PageHead icon={<AreaIcon />} title={<NameInput label="영역 이름" placeholder="새 영역" value={a.title} autoFocus={!a.title} onSave={(v) => { if (v) updateArea(store, id, { title: v }); }} />}>
         <PageMenu label="영역 메뉴" items={[
           { label: '영역 삭제', danger: true, run: () => { trashArea(store, id); navigate('/'); ui.showToast('영역을 지웠습니다. 프로젝트와 할 일은 남아 있습니다'); } },
         ]} />

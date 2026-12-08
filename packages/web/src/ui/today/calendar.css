@@ -104,3 +104,44 @@ kbd { font: 12px/1.6 var(--font); font-variant-numeric: tabular-nums; padding: 1
 .tl-more { display: block; width: 100%; margin-top: 4px; padding: 4px 0; font-size: var(--fs-xs); color: var(--accent-ink); text-align: center; border-radius: 6px; }
 .tl-more:hover { background: var(--bg-hover); }
 @media (pointer: coarse) { .tl-more { min-height: 44px; } }
+/* Free time is a place to put something: the gap opens a new event at its first hour. */
+button.tl-gap.labelled { display: flex; align-items: center; justify-content: space-between; width: calc(100% - 52px); text-align: left; cursor: pointer; border-radius: 0 0 6px 6px; }
+button.tl-gap.labelled:hover { background: var(--bg-hover); }
+.tl-gap-add { font-size: var(--fs-xs); color: var(--accent-ink); padding-right: 8px; opacity: 0; }
+button.tl-gap.labelled:hover .tl-gap-add, button.tl-gap.labelled:focus-visible .tl-gap-add { opacity: 1; }
+@media (pointer: coarse) { button.tl-gap.labelled { min-height: 32px; } .tl-gap-add { opacity: 1; } }
+/* A quiet day keeps a slot for the timeline; a dragged to-do opens 07–22 over it instead of pushing the list down. */
+.tl-band { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; width: 100%; min-height: 40px; padding: 8px 12px; font-size: var(--fs-small); color: var(--text-2); border: 1px dashed var(--line); border-radius: 8px; }
+button.tl-band:hover { background: var(--bg-hover); }
+.timeline.capped.tl-empty { border: 0; padding: 0; position: relative; }
+.tl-band-hint.coarse { display: none; }
+@media (pointer: coarse) { .tl-band-hint.coarse { display: inline; } .tl-band-hint.fine { display: none; } }
+.timeline.capped.tl-empty.dragging .tl-band { border-color: var(--accent); color: var(--accent-ink); }
+.timeline.capped.tl-empty.dragging .tl-scroll { position: absolute; left: 0; right: 0; top: 0; z-index: 6; max-height: 216px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-card); }
+/* Outlook busy mirror, on the block itself. */
+.tl-tag.busy { color: var(--text-2); }
+/* Side-by-side lanes are narrow: lead with the title, time under it (as the week columns do). */
+.tl-item.laned:not(.short) { flex-direction: column; gap: 0; padding: 2px 6px; }
+.tl-item.laned .tl-title { order: -1; flex: none; width: 100%; }
+.tl-item.laned .tl-tag { display: none; }
+.tl-item.block.laned { padding-right: 22px; }
+.tl-item.laned .tl-x { position: absolute; top: 2px; right: 2px; margin: 0; }
+/* A lifted block reads as held: lifted off the grid, outlined, its time riding beside it. */
+.tl-item.block.lifted { transform: scale(1.02); outline: 2px solid var(--accent); outline-offset: 1px; transition: transform 120ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .tl-item.block.lifted { transform: none; transition: none; } }
+/* Fingers: a 15-minute block is 10px tall; give it a 44px target without changing what it shows. */
+@media (pointer: coarse) {
+  .tl-item.short { overflow: visible; }
+  .tl-item.short::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); z-index: -1; }
+  .tl-item.short .tl-time, .tl-item.short .tl-title { line-height: 10px; font-size: var(--fs-xs); }
+}
+/* Weight carries the link colour past AA on its small size. */
+.tl-more { font-weight: var(--fw-medium); }
+@media (max-width: 599px) { .tl-nn-now { display: none; } .tl-nn-now + span > .tl-nn-sep { display: none; } }
+.tl-guide.live { border-top-style: dashed; }
+.tl-guide.live span { top: -8px; }
+.xs-facts { display: grid; gap: 6px; margin: 8px 0 12px; }
+.xs-facts div { display: flex; gap: 12px; }
+.xs-facts dt { width: 48px; flex: none; color: var(--text-2); font-size: var(--fs-small); }
+.xs-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.xs-note { font-size: var(--fs-small); color: var(--text-2); margin: 0 0 8px; }

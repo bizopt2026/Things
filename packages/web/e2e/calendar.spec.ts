@@ -77,13 +77,16 @@ test('upcoming shows deadline-only todo under its date', async ({ page }) => {
   await expect(sec).toContainText('세금 신고');
 });
 
-test('outlook event is read-only (no editor opens)', async ({ page }) => {
+test('outlook event opens a read-only detail sheet (no editor)', async ({ page }) => {
   await freshApp(page, '/today');
   const d = await day(page, 0);
   await seed(page, put('external', 'x1', { title: '임원 보고', start: at(d, '10:00'), end: at(d, '11:00'), allDay: false }));
   await page.getByText('임원 보고').click();
   await expect(page.getByRole('dialog', { name: '일정 편집' })).toHaveCount(0);
-  await expect(page.getByText('Outlook 일정은 Outlook에서 고칩니다')).toBeVisible();
+  const sheet = page.getByRole('dialog', { name: '임원 보고' });
+  await expect(sheet).toContainText('10:00–11:00');
+  await expect(sheet).toContainText('Outlook에서 고치면');
+  await expect(sheet.locator('input, select, textarea')).toHaveCount(0);
 });
 
 test('B on a selected todo opens time sheet and books it', async ({ page }) => {

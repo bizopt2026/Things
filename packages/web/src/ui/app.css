@@ -38,7 +38,7 @@
 .home .side-group { background: var(--bg-side); border-radius: 12px; padding: 4px; }
 .home-actions { display: flex; justify-content: flex-end; padding: 0 8px 12px; }
 .home-actions button { color: var(--accent-ink); font-size: var(--fs-input); padding: 6px 8px; }
-.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #2c2c2e; color: #fff;
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); background: #2c2c2e; color: #fff;
   border-radius: 10px; padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 14px; font-size: var(--fs-md); box-shadow: 0 8px 30px rgba(0,0,0,.25); z-index: 50; }
 .toast button, .toast .toast-link { color: #8ab4ff; font-weight: var(--fw-semibold); padding: 4px 6px; text-decoration: none; }
 .pie { width: 16px; height: 16px; flex: none; }
@@ -61,7 +61,6 @@
 .empty-hint kbd { font-size: var(--fs-xs); }
 .on-touch { display: none; }
 @media (pointer: coarse) { .on-fine { display: none; } .on-touch { display: inline; } }
-.sync-word { font-size: var(--fs-xs); color: var(--due); margin-right: 4px; }
 /* names typed in place: page titles, headings */
 .name-input { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; width: 100%; min-width: 0; outline: none; border-radius: 4px; }
 .name-input::placeholder { color: var(--text-3); }
@@ -108,3 +107,11 @@
 .crash.compact { margin: 8px 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
 .crash-title { margin: 0; font-weight: var(--fw-semibold); color: var(--text); }
 .crash-hint { margin: 0 0 4px; font-size: var(--fs-small); color: var(--text-2); }
+
+.side-footer .side-keys { padding: 0 6px; }
+.side-keys kbd { font: inherit; font-size: var(--fs-xs); min-width: 18px; height: 18px; display: inline-grid; place-items: center; border: 1px solid var(--line); border-radius: 4px; }
+@media (pointer: coarse) { .side-footer .side-keys { display: none; } }
+.side-sync { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 6px 10px; font-size: var(--fs-xs); color: var(--text-2); text-decoration: none; border-radius: 6px; }
+.side-sync:hover { background: var(--bg-hover); }
+.side-sync.error { color: var(--due); }
+.side-sync + .side-footer { margin-top: 0; }

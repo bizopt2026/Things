@@ -30,7 +30,10 @@ export function TodayCalendar() {
   return (
     <div className="today-cal">
       <AllDayRow items={v.allDay} />
-      {v.timeline.length > 0 && <p className="tl-nownext">{nowNext(v.timeline, date, ctx)}</p>}
+      {v.timeline.length > 0 && <p className="tl-nownext">{nowNext(v.timeline, date, ctx).split(' · ').map((part, i) => (
+        // The clock is already on the phone's status bar: the first part steps aside there.
+        <span key={i} className={i === 0 ? 'tl-nn-now' : undefined}>{i > 0 && <span className="tl-nn-sep"> · </span>}{part}</span>
+      ))}</p>}
       <Timeline items={v.timeline} date={date} ctx={ctx} label="오늘 일정" capped />
     </div>
   );

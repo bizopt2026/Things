@@ -66,7 +66,8 @@ export function MagicPlus() {
     const id = createTodo(store, { title: '', ...init }, place);
     ui.select(id); ui.setOpenCard(id);
   };
-  const tap = () => (isHome ? quick.openQuick() : newHere({ top: true }));
+  // A tap always means the same thing: quick entry, which files into the list on screen (drag places a row exactly).
+  const tap = () => quick.openQuick();
   const drop = (d: Drop) => {
     if (d.kind === 'inbox') quick.openQuick();
     else if (d.kind === 'timeline') cal.openEvent(undefined, atMinutes(todayStr(ctx), d.min, ctx.zone));

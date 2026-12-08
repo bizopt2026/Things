@@ -10,6 +10,8 @@ export const MoonIcon = (p: P) => <svg {...base(p)} fill="currentColor" stroke="
 export const CalendarIcon = (p: P) => <svg {...base(p)}><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></svg>;
 export const LayersIcon = (p: P) => <svg {...base(p)}><path d="M12 4l8 4-8 4-8-4z" /><path d="M4 12l8 4 8-4M4 16l8 4 8-4" /></svg>;
 export const BoxIcon = (p: P) => <svg {...base(p)}><path d="M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" /><path d="M3 5h18v3H3zM10 12h4" /></svg>;
+/** An Area: a cube (a box is Someday's). */
+export const AreaIcon = (p: P) => <svg {...base(p)}><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></svg>;
 export const LogbookIcon = (p: P) => <svg {...base(p)}><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8.5 12.5l2.5 2.5 4.5-5" /></svg>;
 export const CheckIcon = (p: P) => <svg {...base(p)} strokeWidth={3}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 export const FlagIcon = (p: P) => <svg {...base(p)}><path d="M5 21V4h11l-2 4 2 4H5" /></svg>;

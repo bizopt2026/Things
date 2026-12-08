@@ -1,14 +1,16 @@
 import { test, expect } from '@playwright/test';
 import { freshApp, seed } from './helpers';
 
-test('magic plus tap adds a todo at top (mobile)', async ({ page }) => {
+test('magic plus tap opens quick entry, and what is typed lands in this list (mobile)', async ({ page }) => {
   await freshApp(page, '/inbox');
   await seed(page, `a.createTodo(store, { title: '기존' });`);
   await page.getByRole('button', { name: '새 할 일 추가' }).click();
-  const card = page.getByRole('group', { name: '할 일 편집' });
-  await expect(card).toBeVisible();
-  await expect(page.locator('main li[data-todo-id]').first()).toContainText('', { timeout: 1000 });
-  await expect(page.locator('main li[data-todo-id]').first().getByRole('group', { name: '할 일 편집' })).toBeVisible();
+  const dlg = page.getByRole('dialog', { name: '빠른 입력' });
+  await expect(dlg).toBeVisible();
+  await page.keyboard.type('새 메모');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/inbox$/);
+  await expect(page.locator('main li[data-todo-id]').filter({ hasText: '새 메모' })).toBeVisible();
 });
 
 test('magic plus drag between rows inserts there (mobile)', async ({ page }) => {

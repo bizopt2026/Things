@@ -63,7 +63,7 @@ export const TodoRow = forwardRef<HTMLDivElement, { todo: Todo } & RowOptions>(f
         if (lastPointer.current === 'touch') ui.setOpenCard(todo.id); // tap opens the card, as on iPhone
       }} onDoubleClick={() => { ui.select(todo.id); ui.setOpenCard(todo.id); }}>
       {ui.selecting && <span className="sel-dot" aria-hidden><CheckIcon /></span>}
-      {!ui.selecting && <button role="checkbox" aria-checked={checked} aria-label={`${todo.title || '새 할 일'} 완료로 표시`}
+      {!ui.selecting && <button role="checkbox" tabIndex={-1} aria-checked={checked} aria-label={`${todo.title || '새 할 일'} 완료로 표시`}
         className={`check${todo.status === 'canceled' ? ' canceled' : ''}`} onClick={onCheck} onDoubleClick={(e) => e.stopPropagation()}>
         <CheckIcon />
       </button>}

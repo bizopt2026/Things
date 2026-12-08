@@ -8,6 +8,8 @@ import { TODO_MIME, getDragTodo, setDragTodo, useDragTodo } from '../dragState';
 import { useCalendar } from './EventEditor';
 import { atMinutes, fmtMin, minutesOf, snap } from './zoned';
 import { HOLD_MS, SLOP_PX } from '../gestures';
+import { marksOutlookBusy, useOutlook } from '../../sync/outlook';
+import { desktopWriterOn } from '../../sync/desktopOutlook';
 
 export const HOUR_PX = 40;
 const DRAG_HOURS: [number, number] = [7, 22];
@@ -17,6 +19,12 @@ interface Seg { from: number; to: number; items: Placed[] } // hours [from, to)
 const key = (i: TimelineItem) => (i.kind === 'block' ? `b:${i.block.id}` : i.kind === 'external' ? `x:${i.event.id}` : `e:${i.event.id}:${i.start}`);
 const range = (i: TimelineItem): [string, string] => (i.kind === 'event' ? [i.start, i.end] : i.kind === 'external' ? [i.event.start, i.event.end] : [i.block.start, i.block.end]);
 const title = (i: TimelineItem) => (i.kind === 'block' ? i.todo.title || '할 일' : i.event.title);
+
+/** " · Outlook에 바쁨으로 표시합니다" when a block on `date` at [s, e) minutes is mirrored to the work calendar as busy. */
+export function blockBusyNote(o: ReturnType<typeof useOutlook>, date: string, s: number, e: number, zone: string): string {
+  return marksOutlookBusy(o, desktopWriterOn(),
+    { id: 'b', title: '', notes: '', alertMinutes: null, outlookBusy: 'auto', allDay: false, start: atMinutes(date, s, zone), end: atMinutes(date, e, zone) }, zone) ? ' · Outlook에 바쁨으로 표시합니다' : '';
+}
 
 /** Only the hours that hold something (all of 07–22 while a to-do is being dragged), as contiguous segments. */
 export function layout(items: TimelineItem[], date: string, zone: string, dragging: boolean, extra?: [number, number]): Seg[] {
@@ -59,7 +67,20 @@ export function Timeline({ items, date, ctx, label, hours, compact, capped }: { 
   const [live, setLive] = useState<{ id: string; s: number; e: number } | null>(null);
   const zone = ctx.zone;
   const nowMin = minutesOf(ctx.now.toZonedDateTimeISO(zone).toString(), date, zone);
-  const segs = layout(items, date, zone, !!dragTodo && !hours, hours);
+  const nowInDay = nowMin >= 0 && nowMin < 1440;
+  // Today always shows the current hour (and its red now line), once anything is scheduled.
+  const nowSpan: [number, number] | undefined = capped && nowInDay && items.length ? [Math.floor(nowMin / 60), Math.floor(nowMin / 60) + 1] : undefined;
+  const segs = layout(items, date, zone, !!dragTodo && !hours, hours ?? nowSpan);
+  const outlook = useOutlook();
+  /** " · Outlook에 바쁨" when a block at [s, e) minutes is mirrored to the work calendar as busy. */
+  const busyNote = (s: number, e: number) => blockBusyNote(outlook, date, s, e, zone);
+  // Keyboard moves can carry a block into another hour segment (a remount): give it focus back afterwards.
+  const refocus = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!refocus.current) return;
+    document.querySelector<HTMLElement>(`[data-block-id="${refocus.current}"]`)?.focus({ preventScroll: false });
+    refocus.current = null;
+  });
   const gutter = compact ? 2 : 52;
   const scroller = useRef<HTMLDivElement>(null);
   const restHeight = useRef(0);
@@ -82,7 +103,17 @@ export function Timeline({ items, date, ctx, label, hours, compact, capped }: { 
     const target = hoursEls.find((h) => Number(h.dataset.hour) >= nowHour) ?? hoursEls[hoursEls.length - 1];
     if (target) el.scrollTop += target.getBoundingClientRect().top - el.getBoundingClientRect().top - 8;
   }, [capped, dragging, nowHour, segs.length]);
-  if (!segs.length) return null;
+  if (!segs.length) {
+    if (!capped) return null;
+    // A quiet day still shows where time-blocking happens (and opens 07–22 here while a to-do is dragged).
+    return (
+      <section className="timeline capped tl-empty" aria-label={label}>
+        <button type="button" className="tl-band" onClick={() => cal.openEvent(undefined, atMinutes(date, Math.min(23, nowHour + 1) * 60, zone))}>
+          <span>일정 없음</span><span className="tl-band-hint fine">{"\u00a0· "}할 일을 여기로 끌어 오면 시간을 잡습니다</span><span className="tl-band-hint coarse">{"\u00a0· "}할 일을 길게 눌러 여기로 끌어 오세요</span>
+        </button>
+      </section>
+    );
+  }
 
   const minAt = (seg: Seg, el: HTMLElement, clientY: number) => {
     const r = el.getBoundingClientRect();
@@ -90,7 +121,8 @@ export function Timeline({ items, date, ctx, label, hours, compact, capped }: { 
   };
 
   return (
-    <section className={`timeline${compact ? ' compact' : ''}${capped ? ' capped' : ''}`} aria-label={label}>
+    <section className={`timeline${compact ? ' compact' : ''}${capped ? ' capped' : ''}${capped && !items.length ? ' tl-empty dragging' : ''}`} aria-label={label}>
+      {capped && !items.length && <div className="tl-band" aria-hidden><span>여기에 놓아 시간 잡기</span></div>}
       <div ref={scroller} className="tl-scroll" onScroll={countBelow}
         // Dragging near the top or bottom edge of a capped timeline scrolls it, so every hour can be reached.
         onDragOver={capped ? (e) => { const r = e.currentTarget.getBoundingClientRect(); if (e.clientY < r.top + 28) e.currentTarget.scrollTop -= 12; else if (e.clientY > r.bottom - 28) e.currentTarget.scrollTop += 12; } : undefined}
@@ -99,9 +131,14 @@ export function Timeline({ items, date, ctx, label, hours, compact, capped }: { 
         <div key={seg.from} className="tl-seg-wrap">
           {si > 0 && (compact ? <div className="tl-gap" aria-hidden /> : (() => {
             const from = segs[si - 1]!.to, n = seg.from - from;
-            return <div className="tl-gap labelled"><span>{pad(from)}:00–{pad(seg.from)}:00 · {n}시간 비어 있음</span></div>;
+            return (
+              <button type="button" className="tl-gap labelled" title="이 시간에 일정 추가" aria-label={`${pad(from)}:00–${pad(seg.from)}:00 ${n}시간 비어 있음, 일정 추가`}
+                onClick={() => cal.openEvent(undefined, atMinutes(date, from * 60, zone))}>
+                <span>{pad(from)}:00–{pad(seg.from)}:00 · {n}시간 비어 있음</span><span className="tl-gap-add" aria-hidden>+ 일정</span>
+              </button>
+            );
           })())}
-          <div className="tl-seg" style={{ height: (seg.to - seg.from) * HOUR_PX }}
+          <div className="tl-seg" data-date={date} style={{ height: (seg.to - seg.from) * HOUR_PX }}
             onDragOver={(e) => {
               if (!e.dataTransfer.types.includes(TODO_MIME) && !getDragTodo()) return;
               e.preventDefault(); e.dataTransfer.dropEffect = 'move';
@@ -113,13 +150,17 @@ export function Timeline({ items, date, ctx, label, hours, compact, capped }: { 
               const id = e.dataTransfer.getData(TODO_MIME) || getDragTodo();
               const min = minAt(seg, e.currentTarget, e.clientY);
               setGuide(null); setDragTodo(null);
-              if (id) { addBlock(store, id, atMinutes(date, min, zone), zone); ui.showToast(`${fmtMin(min)}에 시간을 잡았습니다`); }
+              if (id) { addBlock(store, id, atMinutes(date, min, zone), zone); ui.showToast(`${fmtMin(min)}에 시간을 잡았습니다${busyNote(min, min + 60)}`); }
             }}>
             {Array.from({ length: seg.to - seg.from }, (_, i) => (
               <div key={i} className="tl-hour" data-hour={seg.from + i} style={{ top: i * HOUR_PX }}><span>{String(seg.from + i).padStart(2, '0')}:00</span></div>
             ))}
             {nowMin >= seg.from * 60 && nowMin < seg.to * 60 && <div className="tl-now" style={{ top: ((nowMin - seg.from * 60) / 60) * HOUR_PX }} aria-label="현재 시각" />}
             {guide?.seg === seg.from && <div className="tl-guide" data-testid="drop-guide" style={{ top: ((guide.min - seg.from * 60) / 60) * HOUR_PX }}><span>{fmtMin(guide.min)}</span></div>}
+            {live && seg.items.some((p) => p.item.kind === 'block' && p.item.block.id === live.id) && (
+              // The held block's new time, read off the hour column while it moves.
+              <div className="tl-guide live" style={{ top: ((live.s - seg.from * 60) / 60) * HOUR_PX }}><span>{fmtMin(live.s)}</span></div>
+            )}
             {seg.items.map((p) => {
               const isLive = live && p.item.kind === 'block' && live.id === p.item.block.id;
               const s = isLive ? live.s : p.s, e = isLive ? live.e : p.e;
@@ -129,7 +170,9 @@ export function Timeline({ items, date, ctx, label, hours, compact, capped }: { 
               if (p.item.kind === 'block') {
                 const b = p.item.block, todo = p.item.todo;
                 return (
-                  <div key={key(p.item)} className={`tl-item block${height < 30 ? ' short' : ''}${todo.status === 'done' ? ' done' : ''}`} style={style} tabIndex={0} aria-label={`${title(p.item)} ${time} 시간 블록${todo.status === 'done' ? ' (완료)' : ''}`}
+                  <div key={key(p.item)} data-block-id={b.id} className={`tl-item block${height < 30 ? ' short' : ''}${p.lanes > 1 ? ' laned' : ''}${todo.status === 'done' ? ' done' : ''}`} style={style} tabIndex={0}
+                    title={`${title(p.item)} · ${time}${busyNote(s, e) ? ' · Outlook에 바쁨' : ''}`}
+                    aria-label={`${title(p.item)} ${time} 시간 블록${busyNote(s, e) ? ', Outlook에 바쁨' : ''}${todo.status === 'done' ? ' (완료)' : ''}`}
                     onPointerDown={(ev) => {
                       if ((ev.target as HTMLElement).closest('button')) return;
                       const el = ev.currentTarget, pid = ev.pointerId;
@@ -166,8 +209,8 @@ export function Timeline({ items, date, ctx, label, hours, compact, capped }: { 
                           if (touch && wasLifted) return; // held without moving: put it back
                           ui.select(todo.id); if (ev.pointerType !== 'mouse') ui.setOpenCard(todo.id); return; // a finger tap opens the to-do
                         }
-                        if (resize) { const ne = Math.max(p.s + 15, p.e + d); updateBlock(store, b.id, b.start, atMinutes(date, ne, zone)); ui.showToast(`시간 블록 길이를 바꿨습니다: ${fmtMin(p.s)}–${fmtMin(ne)}`); }
-                        else { const ns = Math.max(0, p.s + d); updateBlock(store, b.id, atMinutes(date, ns, zone), atMinutes(date, ns + (p.e - p.s), zone)); ui.showToast(`시간 블록을 옮겼습니다: ${fmtMin(ns)}–${fmtMin(ns + (p.e - p.s))}`); }
+                        if (resize) { const ne = Math.max(p.s + 15, p.e + d); updateBlock(store, b.id, b.start, atMinutes(date, ne, zone)); ui.showToast(`시간 블록 길이를 바꿨습니다: ${fmtMin(p.s)}–${fmtMin(ne)}${busyNote(p.s, ne)}`); }
+                        else { const ns = Math.max(0, p.s + d); updateBlock(store, b.id, atMinutes(date, ns, zone), atMinutes(date, ns + (p.e - p.s), zone)); ui.showToast(`시간 블록을 옮겼습니다: ${fmtMin(ns)}–${fmtMin(ns + (p.e - p.s))}${busyNote(ns, ns + (p.e - p.s))}`); }
                       };
                       window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', end);
                     }}
@@ -179,10 +222,12 @@ export function Timeline({ items, date, ctx, label, hours, compact, capped }: { 
                       if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
                       ev.preventDefault(); ev.stopPropagation();
                       const d = ev.key === 'ArrowUp' ? -15 : 15;
-                      if (ev.shiftKey) { const ne = Math.max(p.s + 15, p.e + d); updateBlock(store, b.id, b.start, atMinutes(date, ne, zone)); ui.showToast(`시간 블록 길이를 바꿨습니다: ${fmtMin(p.s)}–${fmtMin(ne)}`); }
-                      else { const ns = Math.min(Math.max(0, p.s + d), 1440 - (p.e - p.s)); updateBlock(store, b.id, atMinutes(date, ns, zone), atMinutes(date, ns + (p.e - p.s), zone)); ui.showToast(`시간 블록을 옮겼습니다: ${fmtMin(ns)}–${fmtMin(ns + (p.e - p.s))}`); }
+                      refocus.current = b.id;
+                      if (ev.shiftKey) { const ne = Math.max(p.s + 15, p.e + d); updateBlock(store, b.id, b.start, atMinutes(date, ne, zone)); ui.showToast(`시간 블록 길이를 바꿨습니다: ${fmtMin(p.s)}–${fmtMin(ne)}${busyNote(p.s, ne)}`); }
+                      else { const ns = Math.min(Math.max(0, p.s + d), 1440 - (p.e - p.s)); updateBlock(store, b.id, atMinutes(date, ns, zone), atMinutes(date, ns + (p.e - p.s), zone)); ui.showToast(`시간 블록을 옮겼습니다: ${fmtMin(ns)}–${fmtMin(ns + (p.e - p.s))}${busyNote(ns, ns + (p.e - p.s))}`); }
                     }}>
                     <span className="tl-time">{height < 30 ? fmtMin(s) : time}</span><span className="tl-title">{title(p.item)}</span>
+                    {busyNote(s, e) && <span className="tl-tag busy" aria-hidden>바쁨</span>}
                     <button className="tl-x" aria-label="시간 블록 지우기" title="시간 블록 지우기 (Delete)" onClick={() => { deleteBlock(store, b.id); ui.showToast('시간 블록을 지웠습니다'); }}><XIcon /></button>
                     <div className="tl-resize" aria-hidden />
                   </div>
@@ -191,7 +236,7 @@ export function Timeline({ items, date, ctx, label, hours, compact, capped }: { 
               const ext = p.item.kind === 'external';
               const ev = p.item.event;
               return (
-                <button key={key(p.item)} className={`tl-item ${ext ? 'external' : 'event'}${height < 30 ? ' short' : ''}`} style={style} title={`${ev.title} · ${time}${ext ? ` · ${externalSourceLabel(ev.id)}` : ''}`}
+                <button key={key(p.item)} className={`tl-item ${ext ? 'external' : 'event'}${height < 30 ? ' short' : ''}${p.lanes > 1 ? ' laned' : ''}`} style={style} title={`${ev.title} · ${time}${ext ? ` · ${externalSourceLabel(ev.id)}` : ''}`}
                   aria-label={`${ev.title} ${time}${ext ? ` ${externalSourceLabel(ev.id)}` : ''}`}
                   onClick={() => (ext ? cal.showExternal(ev.id) : cal.openEvent(ev.id))}>
                   <span className="tl-time">{height < 30 ? fmtMin(s) : time}</span><span className="tl-title">{ev.title}</span>

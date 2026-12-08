@@ -34,6 +34,20 @@ export function createTodo(s: Store, init: Partial<Todo> & { title: string }, pl
   return id;
 }
 
+/** A new to-do with a time block, in one undo step (quick entry: "회의 자료 준비 오후 3시"). */
+export function createTodoWithBlock(s: Store, init: Partial<Todo> & { title: string }, start: ZonedStr, place?: { top?: boolean }): string {
+  const id = uid();
+  const rows = s.replica.state.todos;
+  const order = place?.top ? generateKeyBetween(null, [...rows].sort((a, b) => (a.order < b.order ? -1 : 1))[0]?.order ?? null) : orderBetween(s, rows);
+  const t: Todo = { notes: '', location: { kind: 'inbox' }, when: { kind: 'none' }, tagIds: [], checklist: [], reminders: [],
+    status: 'open', links: [], ...init, id, order };
+  const bid = uid();
+  const b = { id: bid, ...newBlock(id, start) };
+  const withWhen = applyBlockToTodo(t, b, localZone());
+  s.commit([put('todos', id, { ...withWhen }), put('blocks', bid, { ...b })], '할 일 추가');
+  return id;
+}
+
 export function updateTodo(s: Store, id: string, patch: Partial<Todo>, label = '할 일 변경') {
   const fields: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(patch)) fields[k] = v === undefined ? null : v;

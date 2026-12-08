@@ -46,3 +46,5 @@
   .row-meta { order: 3; flex-basis: 100%; padding: 0 0 8px 30px; margin-top: -6px; flex-wrap: wrap; }
   .row-meta:empty { display: none; }
 }
+/* Dark: the selection tint is darker than the page, so the context line steps up a shade to keep its contrast. */
+@media (prefers-color-scheme: dark) { .row.selected .row-context { color: color-mix(in srgb, var(--text) 82%, var(--text-2)); } }

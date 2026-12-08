@@ -24,17 +24,52 @@ test('"보고서 금 3pm까지" creates a todo with Friday 15:00 deadline', asyn
   await expect(page.getByText('보고서')).toBeVisible();
 });
 
-test('"토 2pm 치과" stays a todo on Saturday and offers 일정, never writing an event on its own', async ({ page }) => {
+test('"토 2pm 치과" stays a todo on Saturday with a 14:00 time block, never an event on its own', async ({ page }) => {
   await freshApp(page, '/inbox');
   await open(page);
   await page.keyboard.type('토 2pm 치과');
   await expect(page.getByRole('radio', { name: '할 일' })).toBeChecked();
-  await expect(page.getByRole('button', { name: '14:00–15:00 일정으로' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /14:00–15:00 시간 잡기/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '일정으로' })).toBeVisible();
   await page.keyboard.press('Enter');
   const sat = await nextDow(page, 6);
-  const s = await state(page);
+  const s = await state(page) as S & { blocks: { todoId: string; start: string }[]; todos: { id: string }[] };
   expect(s.events).toHaveLength(0);
   expect(s.todos[0]).toMatchObject({ title: '치과', when: { kind: 'date', date: sat } });
+  expect(s.blocks).toHaveLength(1);
+  expect(s.blocks[0]).toMatchObject({ todoId: s.todos[0]!.id, start: `${sat}T14:00:00+09:00[Asia/Seoul]` });
+  await expect(page.locator('.toast')).toContainText('예정에 추가하고 14:00에 시간을 잡았습니다');
+});
+
+test('turning the time block off keeps the typed time in the title', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await open(page);
+  await page.keyboard.type('회의 자료 준비 오후 3시');
+  await page.getByRole('button', { name: /시간 잡기/ }).click();
+  await expect(page.getByRole('button', { name: /시간 잡기/ })).toHaveCount(0);
+  await page.getByRole('textbox', { name: '빠른 입력' }).press('Enter');
+  const s = await state(page) as S & { blocks: unknown[] };
+  expect(s.todos[0]!.title).toBe('회의 자료 준비 오후 3시');
+  expect(s.blocks).toHaveLength(0);
+});
+
+test('on Today, quick entry says the item goes to 오늘 (not 수신함)', async ({ page }) => {
+  await freshApp(page, '/today');
+  await open(page);
+  await page.keyboard.type('전화하기');
+  const dlg = page.getByRole('dialog', { name: '빠른 입력' });
+  await expect(dlg.locator('.chip').first()).toHaveText('오늘');
+  await expect(dlg).not.toContainText('수신함');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.toast')).toContainText('오늘에 추가했습니다');
+});
+
+test('/add lands on the list that holds the new item and selects it', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await page.goto('/add?title=' + encodeURIComponent('오늘 장보기'));
+  await page.getByRole('textbox', { name: '빠른 입력' }).press('Enter');
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(page.getByRole('option', { name: '장보기', exact: true })).toHaveAttribute('aria-selected', 'true');
 });
 
 test('clicking the highlighted 내일 keeps "내일" in the title and no date', async ({ page }) => {
@@ -51,7 +86,7 @@ test('the 일정으로 chip makes "토 2pm 치과" a Saturday 14:00 event', asyn
   await freshApp(page, '/inbox');
   await open(page);
   await page.keyboard.type('토 2pm 치과');
-  await page.getByRole('button', { name: '14:00–15:00 일정으로' }).click();
+  await page.getByRole('button', { name: '일정으로' }).click();
   await expect(page.getByRole('radio', { name: '일정' })).toBeChecked();
   await page.getByRole('textbox', { name: '빠른 입력' }).press('Enter');
   const sat = await nextDow(page, 6);

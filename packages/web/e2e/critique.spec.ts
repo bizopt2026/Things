@@ -222,9 +222,9 @@ test.describe('settings', () => {
     await expect(page.getByRole('region', { name: 'Outlook' })).toContainText('동기화를 먼저 연결');
   });
 
-  test('the sidebar sync mark speaks Korean', async ({ page }) => {
+  test('the sidebar says in Korean words when data stays on this device', async ({ page }) => {
     await freshApp(page, '/inbox');
-    await expect(page.getByRole('link', { name: /설정/ }).locator('.sync-dot')).toHaveAttribute('aria-label', '동기화: 이 기기에만 저장됨');
+    await expect(page.locator('aside .side-sync')).toHaveText('이 기기에만 저장됨');
   });
 
   test('settings offers the shortcut list on a computer', async ({ page }) => {

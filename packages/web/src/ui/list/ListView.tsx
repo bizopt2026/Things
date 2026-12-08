@@ -7,6 +7,10 @@ import type { Todo } from '@todo/core';
 import { TodoRow, type RowOptions } from './TodoRow';
 import { useUi } from '../uiState';
 import { TodoCard } from './TodoCard';
+import { addBlock, localZone } from '../../store/actions';
+import { useOutlook } from '../../sync/outlook';
+import { blockBusyNote } from '../today/Timeline';
+import { atMinutes, fmtMin } from '../today/zoned';
 
 export interface Section { key: string; title?: ReactNode; /** Accessible name of the list when the title is not plain text. */ label?: string; className?: string; todos: Todo[]; rowOptions?: (t: Todo) => RowOptions; footer?: ReactNode }
 
@@ -50,9 +54,17 @@ function ListRow({ todo: t, options, tabStop }: { todo: Todo; options?: RowOptio
     if (!a || a === document.body || a.getAttribute('role') === 'option') li.current?.focus({ preventScroll: false });
   }, [ui.selected, ui.openCard, t.id]);
   const reduce = useReducedMotion();
+  const outlook = useOutlook();
   const g = useRowGestures(t, store, {
     swipeRight: () => { ui.setOpenCard(null); ui.setSelecting(true); ui.select(t.id); },
-    swipeLeft: () => ui.setWhenSheet([t.id]),
+    // The sheet acts on this row: mark it so it is plain which to-do is being scheduled.
+    swipeLeft: () => { ui.select(t.id); ui.setWhenSheet([t.id]); },
+    // Long-press drag onto Today's timeline: the same as dropping it there with a mouse.
+    timeBlock: (date, min) => {
+      const zone = localZone();
+      addBlock(store, t.id, atMinutes(date, min, zone), zone);
+      ui.showToast(`${fmtMin(min)}에 시간을 잡았습니다${blockBusyNote(outlook, date, min, min + 60, zone)}`);
+    },
   });
   const open = ui.openCard === t.id;
   return (

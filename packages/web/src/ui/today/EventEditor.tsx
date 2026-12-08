@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { Temporal } from '@js-temporal/polyfill';
-import { DEFAULT_EVENT_ALERT_MINUTES, itemsOn, toZoned, type CalendarEvent, type Freq, type OutlookBusy, type ZonedStr } from '@todo/core';
+import { DEFAULT_EVENT_ALERT_MINUTES, externalSourceLabel, itemsOn, toZoned, type CalendarEvent, type Freq, type OutlookBusy, type ZonedStr } from '@todo/core';
 import { useReplica, useStoreInstance } from '../../store/useStore';
 import { addBlock, createEvent, deleteEvent, localZone, updateBlock, updateEvent } from '../../store/actions';
 import { useUi } from '../uiState';
@@ -10,7 +10,7 @@ import './calendar.css';
 import { busyNotMirrored, useOutlook } from '../../sync/outlook';
 import { desktopWriterOn } from '../../sync/desktopOutlook';
 
-type Open = { kind: 'event'; id?: string; start?: ZonedStr; allDay?: boolean } | { kind: 'time'; todoId: string } | null;
+type Open = { kind: 'event'; id?: string; start?: ZonedStr; allDay?: boolean } | { kind: 'time'; todoId: string } | { kind: 'external'; id: string } | null;
 interface CalCtx { openEvent(id?: string, start?: ZonedStr, allDay?: boolean): void; openTimeSheet(todoId: string): void; showExternal(id: string): void }
 const Ctx = createContext<CalCtx | null>(null);
 export const useCalendar = () => { const c = useContext(Ctx); if (!c) throw new Error('CalendarProvider missing'); return c; };
@@ -20,7 +20,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const ui = useUi();
   const openEvent = useCallback((id?: string, start?: ZonedStr, allDay?: boolean) => setOpen({ kind: 'event', id, start, allDay }), []);
   const openTimeSheet = useCallback((todoId: string) => setOpen({ kind: 'time', todoId }), []);
-  const showExternal = useCallback((id: string) => ui.showToast(id.startsWith('k:') ? '카카오 일정은 카카오톡에서 고칩니다' : 'Outlook 일정은 Outlook에서 고칩니다'), [ui]);
+  const showExternal = useCallback((id: string) => setOpen({ kind: 'external', id }), []);
   const value = useMemo(() => ({ openEvent, openTimeSheet, showExternal }), [openEvent, openTimeSheet, showExternal]);
   const close = () => setOpen(null);
   return (
@@ -28,6 +28,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       {children}
       {open?.kind === 'event' && <EventEditor id={open.id} start={open.start} allDay={open.allDay} onClose={close} />}
       {open?.kind === 'time' && <TimeSheet todoId={open.todoId} onClose={close} />}
+      {open?.kind === 'external' && <ExternalSheet id={open.id} onClose={close} />}
     </Ctx.Provider>
   );
 }
@@ -183,6 +184,33 @@ function TimeSheet({ todoId, onClose }: { todoId: string; onClose(): void }) {
         </div>
         <div className="sheet-actions"><span style={{ flex: 1 }} /><button type="button" onClick={onClose}>취소</button><button type="submit" className="primary">잡기</button></div>
       </form>
+    </Sheet>
+  );
+}
+
+/** An Outlook or 카카오 event: what it is and when, read-only, with where it can be changed. */
+function ExternalSheet({ id, onClose }: { id: string; onClose(): void }) {
+  const ev = useReplica().state.external.find((x) => x.id === id);
+  const zone = localZone();
+  const src = externalSourceLabel(id);
+  const when = (() => {
+    if (!ev) return '';
+    const a = Temporal.ZonedDateTime.from(ev.start).withTimeZone(zone), b = Temporal.ZonedDateTime.from(ev.end).withTimeZone(zone);
+    const day = `${a.month}월 ${a.day}일 (${'월화수목금토일'[a.dayOfWeek - 1]})`;
+    if (ev.allDay) return `${day} · 하루 종일`;
+    const hm = (z: Temporal.ZonedDateTime) => `${String(z.hour).padStart(2, '0')}:${String(z.minute).padStart(2, '0')}`;
+    return `${day} · ${hm(a)}–${hm(b)}`;
+  })();
+  return (
+    <Sheet label={ev?.title || `${src} 일정`} onClose={onClose} className="external-sheet" focusSelf>
+      <p className="sheet-title">{ev?.title || `${src} 일정`}</p>
+      {ev ? <dl className="xs-facts">
+        <div><dt>언제</dt><dd>{when}</dd></div>
+        {ev.location && <div><dt>장소</dt><dd>{ev.location}</dd></div>}
+        <div><dt>캘린더</dt><dd>{src}</dd></div>
+      </dl> : <p className="ts-free">이 일정은 더 이상 없습니다.</p>}
+      <p className="xs-note">{src === '카카오' ? '카카오톡 캘린더' : 'Outlook'}에서 가져온 일정이라 여기서는 고칠 수 없습니다. {src === '카카오' ? '카카오톡' : 'Outlook'}에서 고치면 다음 동기화 때 반영됩니다.</p>
+      <div className="sheet-actions"><span style={{ flex: 1 }} /><button type="button" onClick={onClose}>닫기</button></div>
     </Sheet>
   );
 }

@@ -7,6 +7,7 @@ export interface OutlookStatus {
   graphConfigured: boolean; level: 1 | 2 | 3 | null; status: 'ok' | 'reauth' | 'error' | null;
   lastImport: number | null; lastError: string | null; canWrite: boolean; settings: OutlookSettings;
   /** When the Windows app last sent company events read from desktop Outlook. */ desktopImport?: number | null;
+  /** A Windows app reads desktop Outlook, so the server leaves ICS off. */ desktopRead?: boolean;
 }
 
 let current: OutlookStatus | null = null;

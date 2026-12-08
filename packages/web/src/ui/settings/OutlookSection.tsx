@@ -14,7 +14,7 @@ const when = (ms: number) => new Date(ms).toLocaleString('ko-KR', { month: 'nume
 
 function statusLine(o: OutlookStatus): string {
   if (o.level === null) return '연결 안 됨';
-  const base = LEVEL[o.level];
+  const base = o.level === 3 && o.desktopRead ? 'Windows 앱이 이 PC의 Outlook에서 직접 읽는 중 (ICS 쓰지 않음)' : LEVEL[o.level];
   if (o.status === 'reauth') return `${base} · 다시 연결 필요`;
   if (o.status === 'error') return `${base} · 가져오기 실패`;
   return o.lastImport ? `${base} · 마지막 가져오기 ${when(o.lastImport)}` : base;
@@ -147,7 +147,7 @@ function DesktopWriter() {
         <input type="checkbox" checked={d.read} disabled={d.running} onChange={(e) => void setDesktopRead(e.target.checked)} />
         이 PC의 Outlook에서 회사 일정 읽기
       </label>
-      <p className="set-sub">Teams·Outlook에 잡힌 회의를 2분 안에 가져옵니다(ICS는 몇 시간 늦을 수 있음). 이 PC 앱이 꺼져 있으면 ICS로 가져옵니다.</p>
+      <p className="set-sub">Teams·Outlook에 잡힌 회의를 2분 안에 가져옵니다(ICS는 몇 시간 늦을 수 있음). 켜 두면 ICS는 쓰지 않아 바쁨 일정이 “비공개 약속”으로 중복되지 않습니다. 이 PC가 3일 넘게 꺼져 있으면 ICS로 돌아갑니다.</p>
       {d.read && d.lastRead && !d.readError && <p className="set-sub" role="status">마지막 읽기 {when(d.lastRead)}</p>}
       {d.readError && <p className="set-error" role="alert">{d.readError}</p>}
       {(d.on || d.read) && <button className="set-btn" disabled={d.running} onClick={() => void syncDesktopOutlook()}>지금 반영</button>}

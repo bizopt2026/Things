@@ -147,6 +147,8 @@ test('in the Windows app, company events can be read from this PC’s Outlook an
   await page.route('**/api/outlook', (r) => r.fulfill({ json: { graphConfigured: false, level: 3, status: 'ok', lastImport: null, lastError: null, canWrite: false,
     settings: { workHours: { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' }, busySubject: '바쁨' } } }));
   await page.route('**/api/outlook/desktop', (r) => { posted.push(r.request().postDataJSON()); return r.fulfill({ json: { imported: 1 } }); });
+  let stopped = 0;
+  await page.route('**/api/outlook/desktop/stop', (r) => { stopped++; return r.fulfill({ json: { ok: true, imported: 0 } }); });
   await page.route('**/api/sync', (r) => r.fulfill({ json: { seq: 0, ops: [] } }));
   await page.evaluate(() => localStorage.setItem('todo.conn', JSON.stringify({ server: location.origin, token: 't', deviceId: 'd' })));
   await page.reload();
@@ -163,4 +165,8 @@ test('in the Windows app, company events can be read from this PC’s Outlook an
   expect(readCall.args.toExclusive).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   // Writing busy time stayed off: nothing was asked to be written.
   expect(calls.filter((c) => c.cmd === 'outlook_busy_sync').every((c) => (c.args as unknown as { wanted: unknown[] }).wanted.length === 0)).toBe(true);
+
+  // Switching reading off tells the server, so the published calendar takes over again at once.
+  await read.uncheck();
+  await expect.poll(() => stopped).toBe(1);
 });

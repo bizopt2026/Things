@@ -202,7 +202,7 @@ export function ProjectPage({ id }: { id: string }) {
         { key: 'loose', todos: inHeading(undefined) },
         ...headings.map((h) => ({ key: h.id, title: <HeadingTitle h={h} />, className: 'heading-title', todos: inHeading(h.id), footer: <span /> })),
       ]} empty={<Empty icon={<PieIcon value={0} />} text="이 프로젝트의 할 일이 여기에 모입니다" />} />
-      <div style={{ marginTop: 24, display: 'flex', gap: 8 }}>
+      <div className="page-foot">
         <button className="ghost-btn with-icon" aria-label="머리글 추가" onClick={() => createHeading(store, id, '')}><PlusIcon />머리글</button>
         <button className="ghost-btn" onClick={() => { updateProject(store, id, { status: 'done' }); navigate('/logbook'); }}>프로젝트 완료</button>
       </div>

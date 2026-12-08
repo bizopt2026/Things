@@ -85,3 +85,9 @@ kbd { font: 12px/1.6 var(--font); font-variant-numeric: tabular-nums; padding: 1
 @media (pointer: coarse) {
   .tl-item.block .tl-x { opacity: 1; width: 28px; height: 28px; margin: -6px -6px 0 0; }
 }
+/* Week columns stack title over time: the title keeps its own height so the time sits right under it,
+   and the delete control rides the top corner instead of wrapping onto a third line. */
+.timeline.compact .tl-title { flex: none; }
+.timeline.compact .tl-item.block { padding-right: 18px; }
+.timeline.compact .tl-x { position: absolute; top: 2px; right: 2px; margin: 0; }
+@media (pointer: coarse) { .timeline.compact .tl-item.block { padding-right: 30px; } .timeline.compact .tl-item.block .tl-x { margin: 0; } }

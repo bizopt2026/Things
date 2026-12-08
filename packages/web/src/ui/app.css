@@ -100,3 +100,7 @@
 .project-links .side-item .deadline.soon, .project-links .side-item .deadline.overdue { color: var(--due); }
 .project-links .side-item .deadline .icon { width: 13px; height: 13px; }
 .page-meta + .page-notes { margin-top: -6px; }
+/* Text actions sit on the content edge: the label lines up with the rows, the hover fill hangs into the margin. */
+.page-foot { display: flex; gap: 8px; margin: 24px 0 0 -10px; }
+.page-head .head-action { margin-right: -10px; }
+.project-links .side-item { margin-right: -6px; }

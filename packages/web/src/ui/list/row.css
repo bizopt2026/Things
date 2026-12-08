@@ -30,3 +30,7 @@
 .deadline.block-time .icon { color: color-mix(in srgb, var(--star) 80%, var(--text)); }
 .list > li[role="option"]:focus { outline: none; }
 .list > li[role="option"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
+/* The title is the content: the project/area name gives way first, and drops out when the row is too narrow for both. */
+.row-main { container-type: inline-size; }
+.row-context { flex: 0 1000 auto; min-width: 0; }
+@container (max-width: 260px) { .row-context { display: none; } }

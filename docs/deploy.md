@@ -100,7 +100,7 @@ tailscale funnel --bg 8787
 
 - 앱이 켜져 있을 때(트레이에 있어도 됨) 바뀐 지 몇 초 뒤, 그리고 5분마다 맞춥니다. “로그인 시 실행”을 켜 두세요.
 - Outlook에서 직접 지운 바쁨은 다시 만들지 않습니다. 끄면 앞으로의 바쁨을 지우고, 지난 것은 남깁니다.
-- 앱은 PowerShell로 Outlook의 COM 개체를 씁니다. **새 Outlook**(new Outlook for Windows)에는 이 기능이 없어 안 되고, 회사가 PowerShell이나 Outlook 자동화를 막아 두었으면 설정에 오류가 보입니다.
+- 앱이 Outlook의 COM 개체를 직접 호출합니다(다른 프로그램을 띄우지 않음). **새 Outlook**(new Outlook for Windows)에는 COM이 없어 안 되고, 회사가 Outlook 자동화를 막아 두었으면 설정에 오류가 보입니다.
 - 서버가 Graph로 쓸 수 있는 연결(Outlook 1단계)이면 이 기능은 쓰지 않습니다(두 번 쓰지 않도록).
 - 어떤 바쁨을 썼는지는 PC의 앱 설정 폴더 `outlook_busy.json`에 남습니다.
 

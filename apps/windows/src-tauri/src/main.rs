@@ -4,6 +4,7 @@
 
 mod active_url;
 mod outlook;
+mod outlook_com;
 
 use std::path::PathBuf;
 use std::str::FromStr;

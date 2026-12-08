@@ -37,7 +37,7 @@ pub struct Placeholder {
 
 pub type Placeholders = BTreeMap<String, Placeholder>;
 
-/// One Outlook write, as the PowerShell script reads it.
+/// One Outlook write.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
 pub enum Op {
@@ -46,7 +46,7 @@ pub enum Op {
     Delete { key: String, id: String },
 }
 
-/// What the script did for one op (same order as the ops).
+/// What Outlook did for one op (same order as the ops).
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 pub struct OpResult {
     #[serde(default)]
@@ -108,7 +108,7 @@ pub fn plan(rows: &Placeholders, wanted: &[Wanted], subject: &str, now_ms: i64) 
     (ops, forget)
 }
 
-/// Records what the script did. Ops without a result (the script stopped early) change nothing.
+/// Records what Outlook did. Ops without a result (the run stopped early) change nothing.
 pub fn apply(rows: &mut Placeholders, ops: &[Op], results: &[OpResult], forget: &[String]) -> Report {
     let mut rep = Report::default();
     for k in forget {
@@ -157,101 +157,33 @@ pub fn apply(rows: &mut Placeholders, ops: &[Op], results: &[OpResult], forget: 
     rep
 }
 
-const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-pub fn base64(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for c in bytes.chunks(3) {
-        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
-        for i in 0..4 {
-            if i <= c.len() {
-                out.push(B64[(n >> (18 - 6 * i) & 63) as usize] as char);
-            } else {
-                out.push('=');
-            }
-        }
+/// Milliseconds since 1970 for a UTC ISO time as the web app sends it ("2026-12-07T01:00:00Z", seconds optional).
+pub fn parse_utc_ms(s: &str) -> Option<i64> {
+    let s = s.trim().strip_suffix('Z')?;
+    let (date, time) = s.split_once('T')?;
+    let mut d = date.splitn(3, '-').map(|x| x.parse::<i64>().ok());
+    let (y, m, day) = (d.next()??, d.next()??, d.next()??);
+    let mut t = time.split(':');
+    let h = t.next()?.parse::<i64>().ok()?;
+    let min = t.next()?.parse::<i64>().ok()?;
+    let sec = t.next().map(|x| x.split('.').next().unwrap_or("0").parse::<i64>().ok()).unwrap_or(Some(0))?;
+    if !(1..=12).contains(&m) || !(1..=31).contains(&day) || h > 23 || min > 59 || sec > 60 {
+        return None;
     }
-    out
+    // Days from civil (Howard Hinnant's algorithm).
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(((days * 24 + h) * 60 + min) * 60_000 + sec * 1000)
 }
 
-pub fn unbase64(s: &str) -> Option<Vec<u8>> {
-    let s = s.trim().trim_end_matches('=');
-    let mut out = Vec::with_capacity(s.len() * 3 / 4);
-    let (mut acc, mut bits) = (0u32, 0u32);
-    for ch in s.bytes() {
-        let v = B64.iter().position(|&b| b == ch)? as u32;
-        acc = acc << 6 | v;
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push((acc >> bits & 0xFF) as u8);
-        }
-    }
-    Some(out)
+/// An OLE Automation date (days since 1899-12-30) for Outlook's StartUTC/EndUTC.
+pub fn ole_date(ms: i64) -> f64 {
+    ms as f64 / 86_400_000.0 + 25_569.0
 }
-
-/// `powershell -EncodedCommand` takes the script as base64 of UTF-16LE.
-pub fn encoded_command(script: &str) -> String {
-    base64(&script.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<_>>())
-}
-
-/// The script's stdin: the ops as base64 UTF-8 JSON (keeps Korean text safe from console code pages).
-pub fn script_input(ops: &[Op]) -> String {
-    base64(serde_json::to_string(ops).expect("ops serialize").as_bytes())
-}
-
-/// The script's stdout: base64 UTF-8 JSON array of results.
-pub fn parse_output(stdout: &str) -> Result<Vec<OpResult>, String> {
-    let bytes = unbase64(stdout).ok_or("Outlook 스크립트의 응답을 읽지 못했습니다")?;
-    serde_json::from_slice(&bytes).map_err(|e| format!("Outlook 스크립트의 응답을 읽지 못했습니다: {e}"))
-}
-
-/// Writes the ops into the default calendar of desktop (classic) Outlook through its COM object model.
-/// Placeholders are private, busy, without reminder, body or location.
-pub const SCRIPT: &str = r#"
-$ErrorActionPreference = 'Stop'
-# Windows PowerShell 5.1 emits a JSON array as one object: @(... | ConvertFrom-Json) would nest it, so each "op"
-# would be the whole array. Parse first, then make it an array.
-$parsed = ConvertFrom-Json -InputObject ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim())))
-$ops = @($parsed)
-$ol = New-Object -ComObject Outlook.Application
-$ns = $ol.GetNamespace('MAPI')
-$cal = $ns.GetDefaultFolder(9)
-$trash = $ns.GetDefaultFolder(3).EntryID
-$inv = [Globalization.CultureInfo]::InvariantCulture
-$utc = [Globalization.DateTimeStyles]::AdjustToUniversal -bor [Globalization.DateTimeStyles]::AssumeUniversal
-function Find-Item($id) {
-  try { $it = $ns.GetItemFromID($id) } catch { return $null }
-  if ($it.Parent.EntryID -eq $trash) { return $null }
-  return $it
-}
-function Set-Busy($it, $op) {
-  $it.Subject = $op.subject
-  $it.StartUTC = [datetime]::Parse($op.start, $inv, $utc)
-  $it.EndUTC = [datetime]::Parse($op.end, $inv, $utc)
-  $it.BusyStatus = 2
-  $it.Sensitivity = 2
-  $it.ReminderSet = $false
-  $it.Save()
-}
-$out = New-Object System.Collections.ArrayList
-foreach ($op in $ops) {
-  try {
-    if ($op.op -eq 'create') {
-      $it = $cal.Items.Add(1); Set-Busy $it $op
-      [void]$out.Add(@{ ok = $true; id = $it.EntryID })
-    } elseif ($op.op -eq 'update') {
-      $it = Find-Item $op.id
-      if ($null -eq $it) { [void]$out.Add(@{ gone = $true }) } else { Set-Busy $it $op; [void]$out.Add(@{ ok = $true; id = $it.EntryID }) }
-    } else {
-      $it = Find-Item $op.id
-      if ($null -eq $it) { [void]$out.Add(@{ gone = $true }) } else { $it.Delete(); [void]$out.Add(@{ ok = $true }) }
-    }
-  } catch { [void]$out.Add(@{ error = "$($_.Exception.Message) (줄 $($_.InvocationInfo.ScriptLineNumber))" }) }
-}
-$json = ConvertTo-Json -InputObject @($out) -Compress -Depth 3
-[Console]::Out.Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json)))
-"#;
 
 #[cfg(test)]
 mod tests {
@@ -336,33 +268,16 @@ mod tests {
     }
 
     #[test]
-    fn ops_serialize_for_the_script_and_results_round_trip_through_base64() {
-        let op = Op::Create { key: "event:a".into(), start: "2026-12-07T01:00:00Z".into(), end: "2026-12-07T02:00:00Z".into(), end_ms: 5, subject: "바쁨".into() };
-        let json = String::from_utf8(unbase64(&script_input(&[op])).unwrap()).unwrap();
-        assert_eq!(json, r#"[{"op":"create","key":"event:a","start":"2026-12-07T01:00:00Z","end":"2026-12-07T02:00:00Z","end_ms":5,"subject":"바쁨"}]"#);
-        let out = base64(r#"[{"ok":true,"id":"AB12"},{"gone":true},{"error":"권한 없음"}]"#.as_bytes());
-        let res = parse_output(&out).unwrap();
-        assert_eq!(res[0], OpResult { ok: true, id: Some("AB12".into()), ..Default::default() });
-        assert!(res[1].gone);
-        assert_eq!(res[2].error.as_deref(), Some("권한 없음"));
-        assert!(parse_output("not base64!").is_err());
-    }
-
-    #[test]
-    fn base64_matches_known_values_and_encoded_command_is_utf16le() {
-        assert_eq!(base64(b""), "");
-        assert_eq!(base64(b"f"), "Zg==");
-        assert_eq!(base64(b"fo"), "Zm8=");
-        assert_eq!(base64(b"foo"), "Zm9v");
-        assert_eq!(unbase64("Zm8=").unwrap(), b"fo");
-        assert_eq!(encoded_command("ab"), "YQBiAA==");
-    }
-
-    #[test]
-    fn the_script_does_not_nest_the_parsed_ops_array() {
-        // PowerShell 5.1: @(json | ConvertFrom-Json) is a one-element array holding the whole ops array.
-        assert!(!SCRIPT.contains("@([Text.Encoding]"));
-        assert!(SCRIPT.contains("$ops = @($parsed)"));
+    fn utc_iso_times_become_epoch_ms_and_ole_dates() {
+        assert_eq!(parse_utc_ms("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(parse_utc_ms("2026-12-07T01:00:00Z"), Some(1_796_605_200_000));
+        assert_eq!(parse_utc_ms("2024-02-29T23:59:59.5Z"), Some(1_709_251_199_000));
+        assert_eq!(parse_utc_ms("2026-12-07T01:00Z"), Some(1_796_605_200_000));
+        assert_eq!(parse_utc_ms("2026-12-07T01:00:00+09:00"), None);
+        assert_eq!(parse_utc_ms("2026-13-07T01:00:00Z"), None);
+        assert_eq!(ole_date(0), 25_569.0);
+        // 2026-12-07 01:00 UTC is OLE day 46363 + 1/24.
+        assert!((ole_date(1_796_605_200_000) - (46_363.0 + 1.0 / 24.0)).abs() < 1e-9);
     }
 
     #[test]

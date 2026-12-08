@@ -17,3 +17,8 @@ export async function freshApp(page: Page, path = '/today') {
 export async function seed(page: Page, fn: string) {
   await page.evaluate(`(async () => { const { store, actions: a } = window.__todo; ${fn} })()`);
 }
+/** Opens a collapsible settings row (Outlook, 카카오 톡캘린더, 솔박스) if it is closed. */
+export async function openSetting(page: Page, name: string) {
+  const toggle = page.getByRole('region', { name }).getByRole('button', { name, exact: true });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+}

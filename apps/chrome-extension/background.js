@@ -26,7 +26,7 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
 });
 
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
-  chrome.contextMenus.create({ id: 'todo-add', title: '할 일에 추가', contexts: ['page', 'link', 'selection'] });
+  chrome.contextMenus.create({ id: 'todo-add', title: '띵즈에 추가', contexts: ['page', 'link', 'selection'] });
   if (reason === 'install' && !(await chrome.storage.sync.get('server')).server) await chrome.runtime.openOptionsPage();
 });
 chrome.contextMenus.onClicked.addListener((info, tab) => { if (info.menuItemId === 'todo-add') void openAdd(fromContext(info, tab)); });

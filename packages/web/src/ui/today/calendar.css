@@ -104,3 +104,18 @@ kbd { font: 12px/1.6 var(--font); font-variant-numeric: tabular-nums; padding: 1
 .tl-more { display: block; width: 100%; margin-top: 4px; padding: 4px 0; font-size: var(--fs-xs); color: var(--accent-ink); text-align: center; border-radius: 6px; }
 .tl-more:hover { background: var(--bg-hover); }
 @media (pointer: coarse) { .tl-more { min-height: 44px; } }
+
+/* Minimal pass: back to the first design's quiet calendar — a colour bar on the left instead of a full outline,
+   light hour labels, start time only, plain gaps. */
+.timeline { border-top: 0; border-bottom: 1px solid var(--line); padding: 2px 0 8px; }
+.tl-hour span { font-size: 11px; color: var(--text-3); }
+.tl-hour { border-top-color: color-mix(in srgb, var(--line) 55%, transparent); }
+.tl-hour:first-child { border-top-color: transparent; }
+.tl-item { border: 0; border-left: 3px solid var(--personal); border-radius: 4px 6px 6px 4px;
+  background: color-mix(in srgb, var(--personal) 9%, var(--bg)); }
+.tl-item.external { border: 0; border-left: 3px solid var(--text-3); background: var(--bg-hover); color: var(--text-2); }
+.tl-item.block { border: 0; border-left: 3px solid var(--star); background: color-mix(in srgb, var(--star) 14%, var(--bg)); }
+.tl-time { color: var(--text-3); }
+.tl-title { font-weight: var(--fw-medium); }
+.tl-gap { height: 12px; border-top: 1px dashed var(--line); }
+.today-cal { margin: 0 0 8px; }

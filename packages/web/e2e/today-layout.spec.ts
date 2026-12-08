@@ -14,10 +14,11 @@ test.beforeEach(async ({ page }) => {
     a.createTodo(store, { title: '장보기', when: { kind: 'date', date: '2026-12-08', evening: true } });`);
 });
 
-test('Today answers "now and next" in one line and labels free time between events', async ({ page }) => {
-  await expect(page.locator('.tl-nownext')).toHaveText('지금 09:30 · 다음 10:00 주간 회의 (30분 후)');
-  await expect(page.locator('.timeline')).toContainText('11:00–12:00 · 1시간 비어 있음');
-  await expect(page.locator('.tl-item').first()).toContainText('10:00–11:00');
+test('Today stays quiet: no status line or free-time labels, events show their start time', async ({ page }) => {
+  await expect(page.locator('.tl-nownext')).toHaveCount(0);
+  await expect(page.locator('.timeline')).not.toContainText('비어 있음');
+  await expect(page.locator('.tl-item').first()).toContainText('10:00');
+  await expect(page.locator('.tl-item').first()).toHaveAttribute('aria-label', /10:00–11:00/);
 });
 
 test('a busy day scrolls inside the timeline and says how many events are below', async ({ page }) => {

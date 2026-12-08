@@ -1,3 +1,7 @@
+// Base styles first: the font, tokens and resets must load before any component stylesheet,
+// or the resets win ties with component rules (focus rings on in-place fields, radii on focus).
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+import './ui/tokens.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { emptyReplica } from '@todo/core';
@@ -12,9 +16,6 @@ import { CalendarProvider } from './ui/today/EventEditor';
 import { startSync } from './sync/start';
 import { startDesktopOutlook } from './sync/desktopOutlook';
 import { registerSW } from 'virtual:pwa-register';
-import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
-import './ui/tokens.css';
-
 
 const store = await Store.open(idbPersist());
 (window as unknown as { __todo: unknown }).__todo = { store, actions, resetAll: async () => { store.reset(emptyReplica(), 0); await store.flush(); } };

@@ -18,3 +18,5 @@
 .up-repeat .icon { width: 14px; height: 14px; }
 .up-more { height: 1px; }
 .up-day .project-links { margin: 4px 0 0; }
+/* Rows share the list's edges: times and bars line up with the checkboxes, tags with the right edge. */
+.up-items { margin-left: -6px; margin-right: -6px; }

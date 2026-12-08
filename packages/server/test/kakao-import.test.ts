@@ -302,6 +302,16 @@ describe('kakao import', () => {
       expect(s.kk.calls.filter((c) => c.url.includes('kapi.kakao.com')).length).toBe(before); // API no longer called
     });
 
+    test('the same event twice (two calendars, different UIDs) shows once, and stays one row', async () => {
+      const twice = ICS.replace('END:VCALENDAR', ['BEGIN:VEVENT', 'UID:kk-2-shared', 'SUMMARY:가족 여행', 'DTSTART;VALUE=DATE:20261212', 'DTEND;VALUE=DATE:20261214', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'));
+      const s = setup(fakeKakao({ ics: () => new Response(twice) }), false); const token = await s.register();
+      await useIcs(s, token);
+      expect(s.kakaoRows().map((r) => r.title).sort()).toEqual(['가족 여행', '치과 예약']);
+      const ids = s.kakaoRows().map((r) => r.id).sort();
+      expect(await refresh(s, token)).toBe(0);
+      expect(s.kakaoRows().map((r) => r.id).sort()).toEqual(ids);
+    });
+
     test('a non-https address is refused', async () => {
       const s = setup(); const token = await s.register();
       const res = await useIcs(s, token, 'http://talk-calendar.example/x.ics');

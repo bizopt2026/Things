@@ -10,7 +10,7 @@ PC를 켜 둘 필요가 없고 도메인도 필요 없습니다. Cloudflare 무�
 | 마감·리마인더 알림 | 1분마다 도는 Cron Trigger와 Web Push |
 | Outlook 가져오기 | 같은 Cron에서 15분마다 실행 |
 
-주소는 `https://things-todo.<계정이름>.workers.dev`입니다. 서버 코드는 Node 서버와 같고, Cloudflare 진입점은 `packages/server/worker/index.ts`, 설정은 저장소 루트의 `wrangler.jsonc`에 있습니다.
+주소는 `https://things.<계정이름>.workers.dev`입니다. 서버 코드는 Node 서버와 같고, Cloudflare 진입점은 `packages/server/worker/index.ts`, 설정은 저장소 루트의 `wrangler.jsonc`에 있습니다.
 
 ## 방법 A: GitHub 연결 (PC에 아무것도 설치하지 않음, 권장)
 
@@ -19,7 +19,7 @@ Cloudflare가 GitHub에서 코드를 받아 직접 빌드하고 배포합니다.
 1. https://dash.cloudflare.com 에 가입하고 로그인합니다. 카드 등록은 필요 없습니다.
 2. **Workers & Pages → Create application → Import a repository**에서 GitHub를 연결하고 `Things` 저장소를 고릅니다.
 3. 설정 화면에 아래 값을 넣습니다.
-   - **Project name:** `things-todo`. `wrangler.jsonc`의 `name`과 같아야 합니다.
+   - **Project name:** `things`. `wrangler.jsonc`의 `name`과 같아야 합니다.
    - **Build command:** `npm run build:web`
    - **Deploy command:** `npx wrangler deploy` (기본값)
    - **Root directory:** 비워 둡니다(저장소 루트).
@@ -29,7 +29,7 @@ Cloudflare가 GitHub에서 코드를 받아 직접 빌드하고 배포합니다.
    - 만든 Worker → **Settings → Variables and Secrets → Add**로 들어갑니다.
    - **Type:** `Secret`, **Name:** `ADMIN_SECRET`, **Value:** 16자 이상의 임의 문자열
    - 이 값은 기기를 처음 연결할 때 쓰므로 따로 적어 두세요.
-6. 확인: `https://things-todo.<계정이름>.workers.dev/api/health`가 `{"ok":true}`면 완료입니다.
+6. 확인: `https://things.<계정이름>.workers.dev/api/health`가 `{"ok":true}`면 완료입니다.
 
 비밀번호를 넣기 전에는 `/api/...` 요청이 `503`을 돌려줍니다. 정상입니다.
 

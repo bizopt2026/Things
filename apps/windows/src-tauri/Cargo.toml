@@ -1,6 +1,6 @@
 [package]
 name = "todo-shell"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Windows shell for the personal to-do web app: tray, global quick entry"
 

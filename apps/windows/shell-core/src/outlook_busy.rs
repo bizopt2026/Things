@@ -210,7 +210,10 @@ pub fn parse_output(stdout: &str) -> Result<Vec<OpResult>, String> {
 /// Placeholders are private, busy, without reminder, body or location.
 pub const SCRIPT: &str = r#"
 $ErrorActionPreference = 'Stop'
-$ops = @([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim())) | ConvertFrom-Json)
+# Windows PowerShell 5.1 emits a JSON array as one object: @(... | ConvertFrom-Json) would nest it, so each "op"
+# would be the whole array. Parse first, then make it an array.
+$parsed = ConvertFrom-Json -InputObject ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim())))
+$ops = @($parsed)
 $ol = New-Object -ComObject Outlook.Application
 $ns = $ol.GetNamespace('MAPI')
 $cal = $ns.GetDefaultFolder(9)
@@ -244,7 +247,7 @@ foreach ($op in $ops) {
       $it = Find-Item $op.id
       if ($null -eq $it) { [void]$out.Add(@{ gone = $true }) } else { $it.Delete(); [void]$out.Add(@{ ok = $true }) }
     }
-  } catch { [void]$out.Add(@{ error = $_.Exception.Message }) }
+  } catch { [void]$out.Add(@{ error = "$($_.Exception.Message) (줄 $($_.InvocationInfo.ScriptLineNumber))" }) }
 }
 $json = ConvertTo-Json -InputObject @($out) -Compress -Depth 3
 [Console]::Out.Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json)))
@@ -353,6 +356,13 @@ mod tests {
         assert_eq!(base64(b"foo"), "Zm9v");
         assert_eq!(unbase64("Zm8=").unwrap(), b"fo");
         assert_eq!(encoded_command("ab"), "YQBiAA==");
+    }
+
+    #[test]
+    fn the_script_does_not_nest_the_parsed_ops_array() {
+        // PowerShell 5.1: @(json | ConvertFrom-Json) is a one-element array holding the whole ops array.
+        assert!(!SCRIPT.contains("@([Text.Encoding]"));
+        assert!(SCRIPT.contains("$ops = @($parsed)"));
     }
 
     #[test]

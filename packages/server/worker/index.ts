@@ -7,7 +7,7 @@ import type { Replica } from '@todo/core';
 import { createDb, type Db, type Sql } from '../src/db';
 import { createHub, type Hub } from '../src/hub';
 import { createApp } from '../src/app';
-import { createScheduler, pushRoutes, webPushSender } from '../src/push';
+import { createScheduler, pushRoutes, vapidSubject, webPushSender } from '../src/push';
 import { createOutlookSync, outlookRoutes, type OutlookDeps } from '../src/outlook/routes';
 import { createKakaoSync, kakaoRoutes, type KakaoDeps } from '../src/kakao/routes';
 import { deviceForToken, onDeviceRevoked } from '../src/auth';
@@ -82,7 +82,7 @@ export class TodoServer extends DurableObject<Env> {
       db, hub: this.hub, adminSecret: env.ADMIN_SECRET ?? '', now: Date.now,
       extend: (a, h) => { pushRoutes(db)(a); outlookRoutes(outlookDeps)(a); kakaoRoutes(kakaoDeps)(a); void h; },
     });
-    this.scheduler = createScheduler({ db, hub: this.hub, send: webPushSender(db, env.VAPID_SUBJECT ?? 'mailto:admin@localhost'), now: Date.now, zone });
+    this.scheduler = createScheduler({ db, hub: this.hub, send: webPushSender(db, () => vapidSubject(env.VAPID_SUBJECT, env.PUBLIC_URL ?? db.kvGet('public_url'))), now: Date.now, zone });
     this.hub.subscribe((seq) => {
       const msg = JSON.stringify({ type: 'changed', seq });
       for (const ws of ctx.getWebSockets()) { try { ws.send(msg); } catch { /* closing */ } }

@@ -5,7 +5,7 @@ import { Temporal } from '@js-temporal/polyfill';
 import { openDb } from '../src/nodeDb';
 import { createHub } from '../src/hub';
 import { createApp } from '../src/app';
-import { createScheduler, ensureVapid, pushRoutes, saveSubscription, type Sender } from '../src/push';
+import { createScheduler, ensureVapid, pushRoutes, saveSubscription, vapidSubject, webPushSender, type Sender } from '../src/push';
 import { registerDevice } from '../src/auth';
 
 const z = (s: string) => `${s}+09:00[Asia/Seoul]`;
@@ -89,4 +89,25 @@ test('subscribe requires auth; key endpoint is stable', async () => {
   const { token } = registerDevice(f.db, 'x', Date.now());
   expect((await app.request('/api/push/subscribe', { method: 'POST', body, headers: { authorization: `Bearer ${token}` } })).status).toBe(200);
   expect(f.db.raw.prepare('select count(*) n from push_subs').get()).toEqual({ n: 1 });
+});
+
+describe('VAPID subject (Apple rejects mailto:admin@localhost with 403 BadJwtToken)', () => {
+  test('uses VAPID_SUBJECT when set', () => {
+    expect(vapidSubject('mailto:me@example.com', 'https://things.example.workers.dev')).toBe('mailto:me@example.com');
+  });
+  test('falls back to the public https address, never a localhost mailto', () => {
+    expect(vapidSubject(undefined, 'https://things.example.workers.dev/')).toBe('https://things.example.workers.dev');
+  });
+  test('the sender reads the subject when it sends, so an address learned later is used', async () => {
+    const f = fixture(); let learned = '';
+    const jwts: string[] = [];
+    const fetchImpl = (async (_u: string, init: RequestInit) => { jwts.push((init.headers as Record<string, string>).authorization!); return new Response(null, { status: 201 }); }) as unknown as typeof fetch;
+    const send = webPushSender(f.db, () => vapidSubject(undefined, learned), fetchImpl);
+    learned = 'https://things.example.workers.dev';
+    const b = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair;
+    const p256dh = Buffer.from(await crypto.subtle.exportKey('raw', b.publicKey) as ArrayBuffer).toString('base64url');
+    await send({ endpoint: 'https://web.push.apple.com/abc', keys: { p256dh, auth: 'AAAAAAAAAAAAAAAAAAAAAA' } }, '{}');
+    const claims = JSON.parse(Buffer.from(jwts[0]!.split(' ')[1]!.slice(2).split('.')[1]!, 'base64url').toString());
+    expect(claims.sub).toBe('https://things.example.workers.dev');
+  });
 });

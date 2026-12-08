@@ -6,7 +6,7 @@ import { openDb } from './nodeDb';
 import { createHub } from './hub';
 import { createApp, type Env } from './app';
 import { attachWs } from './ws';
-import { createScheduler, pushRoutes, webPushSender } from './push';
+import { createScheduler, pushRoutes, vapidSubject, webPushSender } from './push';
 import { backupDb } from './backup';
 import { createOutlookSync, outlookRoutes, type OutlookDeps } from './outlook/routes';
 import { createKakaoSync, kakaoRoutes, type KakaoDeps } from './kakao/routes';
@@ -49,7 +49,7 @@ const app = createApp({
 const server = serve({ fetch: app.fetch, port });
 attachWs(server as never, db, hub);
 
-const scheduler = createScheduler({ db, hub, send: webPushSender(db, env.VAPID_SUBJECT ?? 'mailto:admin@localhost'), now: Date.now, zone });
+const scheduler = createScheduler({ db, hub, send: webPushSender(db, vapidSubject(env.VAPID_SUBJECT, publicUrl)), now: Date.now, zone });
 let running = false;
 const runAlerts = async () => {
   if (running) return;

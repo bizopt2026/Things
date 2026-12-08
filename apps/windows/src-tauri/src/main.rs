@@ -69,7 +69,7 @@ fn open_main(app: &AppHandle, visible: bool) {
         None => WebviewUrl::App("index.html".into()),
     };
     let _ = WebviewWindowBuilder::new(app, "main", url)
-        .title("할 일")
+        .title("띵즈")
         .inner_size(1180.0, 800.0)
         .min_inner_size(420.0, 520.0)
         .visible(visible)
@@ -133,7 +133,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let toggle = autostart.clone();
     TrayIconBuilder::with_id("tray")
         .icon(app.default_window_icon().cloned().expect("bundled icon"))
-        .tooltip("할 일")
+        .tooltip("띵즈")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, e| match e.id().as_ref() {

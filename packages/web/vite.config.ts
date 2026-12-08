@@ -10,7 +10,7 @@ export default defineConfig({
       // Pretendard subsets (~90 files) are cached on first use by sw.ts, not precached.
       injectManifest: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], globIgnores: ['**/PretendardVariable.subset.*'] },
       manifest: {
-        name: '할 일', short_name: '할 일', lang: 'ko', display: 'standalone', start_url: '/today', scope: '/',
+        name: '띵즈', short_name: '띵즈', lang: 'ko', display: 'standalone', start_url: '/today', scope: '/',
         theme_color: '#FFFFFF', background_color: '#FFFFFF',
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },

@@ -18,6 +18,6 @@ f.addEventListener('submit', async (e) => {
     if (!ok) throw new Error();
     await chrome.storage.sync.set({ server });
     input.value = server; say('저장했습니다');
-  } catch { say('이 주소에서 할 일 서버를 찾지 못했습니다', true); }
+  } catch { say('이 주소에서 띵즈 서버를 찾지 못했습니다', true); }
   finally { save.disabled = false; }
 });

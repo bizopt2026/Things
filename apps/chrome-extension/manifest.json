@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "할 일 빠른 입력",
+  "name": "띵즈 빠른 입력",
   "description": "지금 보는 페이지를 할 일로 추가합니다 (Ctrl+Shift+Y).",
   "version": "0.1.0",
   "minimum_chrome_version": "116",
   "icons": { "32": "icons/32.png", "128": "icons/128.png" },
-  "action": { "default_title": "할 일에 추가 (Ctrl+Shift+Y)", "default_icon": { "32": "icons/32.png", "128": "icons/128.png" } },
+  "action": { "default_title": "띵즈에 추가 (Ctrl+Shift+Y)", "default_icon": { "32": "icons/32.png", "128": "icons/128.png" } },
   "background": { "service_worker": "background.js", "type": "module" },
   "commands": {
     "quick-add": { "suggested_key": { "default": "Ctrl+Shift+Y", "mac": "Command+Shift+Y" }, "description": "지금 페이지로 빠른 입력 열기" }

@@ -1,4 +1,4 @@
-# 할 일
+# 띵즈 (Things)
 
 혼자 매일 쓰는 할 일·일정 앱. iPhone(홈 화면 웹앱)과 회사 Windows PC(Chrome 웹앱, Tauri 껍데기, Chrome 확장)를 한 서버로 동기화하고, 회사 Outlook 일정을 가져와 보여 주며, 업무 시간에 걸친 개인 일정은 Outlook에 “바쁨”으로 막아 둡니다.
 

@@ -8,7 +8,7 @@ type Ext = { waitUntil(p: Promise<unknown>): void };
 export function onPush(self: SW, e: Ext & { data: { json(): unknown } | null }) {
   let p: PushPayload = {};
   try { p = (e.data?.json() as PushPayload) ?? {}; } catch { /* plain text or empty */ }
-  e.waitUntil(self.registration.showNotification(p.title || '할 일', {
+  e.waitUntil(self.registration.showNotification(p.title || '띵즈', {
     body: p.body ?? '', tag: p.tag, data: { url: p.url || '/today' }, icon: '/icon-192.png', badge: '/badge-72.png',
   } as NotificationOptions));
 }

@@ -181,6 +181,20 @@ describe('kakao import', () => {
     expect(rows.map((r) => r.start).sort()).toEqual(['2026-12-08T10:00:00+09:00[Asia/Seoul]', '2026-12-15T10:00:00+09:00[Asia/Seoul]']);
   });
 
+  test('occurrences that share one id, and events without an id, all import', async () => {
+    const base = fx('e1');
+    const at = (start: string, extra: Partial<KakaoEvent> = {}): KakaoEvent => ({ ...base, ...extra, time: { ...base.time, start_at: start, end_at: start.replace('T01', 'T02') } });
+    const noId = (start: string, title: string) => { const e = at(start, { title }) as Partial<KakaoEvent>; delete e.id; return e as KakaoEvent; };
+    const s = setup(fakeKakao({ events: [at('2026-12-08T01:00:00Z', { id: 'same' }), at('2026-12-15T01:00:00Z', { id: 'same' }), noId('2026-12-09T01:00:00Z', '아이디 없음 1'), noId('2026-12-10T01:00:00Z', '아이디 없음 2')] }));
+    const { token } = await connect(s);
+    await refresh(s, token); // drain the callback's import
+    expect(s.kakaoRows()).toHaveLength(4);
+    expect(new Set(s.kakaoRows().map((r) => r.id)).size).toBe(4);
+    expect((await status(s, token)).status).toBe('ok');
+    expect(await refresh(s, token)).toBe(0); // stable ids: a second run changes nothing
+    expect(s.kakaoRows()).toHaveLength(4);
+  });
+
   test('expired refresh marks reauth and keeps existing events', async () => {
     silenceErrors();
     const s = setup();

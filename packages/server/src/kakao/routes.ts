@@ -76,22 +76,28 @@ export function createKakaoSync(d: KakaoDeps) {
       const subscribed = await k.subscribedCalendarIds();
       const byId = new Map<string, KakaoEvent>();
       for (const [from, to] of importWindows(today, d.zone)) {
-        for (const e of await k.listEvents(from, to, d.zone)) byId.set(e.id, e); // an occurrence on a chunk boundary comes twice
+        for (const e of await k.listEvents(from, to, d.zone)) byId.set(kakaoSourceId(e), e); // an occurrence on a chunk boundary comes twice
       }
-      const events = [...byId.values()]
-        .filter((e) => !(e.calendar_id && subscribed.has(e.calendar_id)))
-        .map((e) => ({ ...fromKakao(e, d.zone), sourceId: e.id }));
+      const events = [...byId.entries()]
+        .filter(([, e]) => !(e.calendar_id && subscribed.has(e.calendar_id)))
+        .map(([sourceId, e]) => ({ ...fromKakao(e, d.zone), sourceId }));
       const n = importExternal(d.hub, events, d.now(), 'k:');
       const c = loadConn(d.db); if (c) saveConn(d.db, { ...c, status: 'ok', lastImport: d.now(), lastError: undefined });
       return n;
     } catch (e) {
-      console.error('kakao import', e);
+      console.error('kakao import', String(e), (e as Error)?.stack ?? '');
       const c = loadConn(d.db);
       if (c && c.status !== 'reauth') saveConn(d.db, { ...c, status: e instanceof KakaoAuthError ? 'reauth' : 'error', lastError: String((e as Error).message) });
       return 0;
     }
   }
 }
+
+/**
+ * One key per occurrence: occurrences of a repeating event can share an id, and some events come without one,
+ * so the start time is part of the key, and calendar + title stand in for a missing id.
+ */
+export const kakaoSourceId = (e: KakaoEvent) => `${e.id ?? `${e.calendar_id ?? ''}|${e.title ?? ''}`}|${e.time.start_at}`;
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ESC[ch]!);

@@ -1,10 +1,10 @@
 .up-day { margin-top: 22px; }
 .up-day.is-empty { margin-top: 10px; }
-.up-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 15px; font-weight: 700; }
-.up-num { font-size: 26px; font-weight: 700; width: 2ch; text-align: right; flex: none; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-.up-day.is-empty .up-num { font-size: 17px; color: var(--text-3); }
-.up-day.is-empty .up-head { color: var(--text-3); font-weight: 600; }
-.up-sub { color: var(--text-3); font-weight: 500; font-size: var(--fs-small); }
+.up-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: var(--fs-base); font-weight: var(--fw-semibold); }
+.up-num { font-size: 26px; font-weight: var(--fw-bold); width: 2ch; text-align: right; flex: none; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.up-day.is-empty .up-num { font-size: var(--fs-lg); color: var(--text-3); }
+.up-day.is-empty .up-head { color: var(--text-3); font-weight: var(--fw-semibold); }
+.up-sub { color: var(--text-3); font-weight: var(--fw-medium); font-size: var(--fs-small); }
 .up-items { list-style: none; margin: 4px 0; padding: 0; }
 .up-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 2px 6px; border-radius: 6px; text-align: left; }
 .up-item:hover { background: var(--bg-hover); }

@@ -2,7 +2,7 @@
 .qe { width: min(560px, calc(100vw - 24px)); background: var(--bg-card); border-radius: 12px; box-shadow: var(--shadow-card); padding: 12px 14px 10px; }
 @media (prefers-color-scheme: dark) { .qe { border: 1px solid var(--line); } }
 .qe-line { position: relative; }
-.qe-input, .qe-mirror { font: inherit; font-size: 17px; font-weight: 500; padding: 4px 0; letter-spacing: normal; white-space: pre; }
+.qe-input, .qe-mirror { font: inherit; font-size: var(--fs-lg); font-weight: var(--fw-medium); padding: 4px 0; letter-spacing: normal; white-space: pre; }
 .qe-input { width: 100%; border: 0; outline: 0; background: transparent; position: relative; z-index: 1; }
 .qe-mirror { position: absolute; inset: 0; overflow: hidden; color: transparent; pointer-events: none; z-index: 2; }
 .qe-mirror .hl { pointer-events: auto; font: inherit; color: transparent; padding: 0; margin: 0; border-radius: 3px; cursor: pointer;
@@ -28,7 +28,7 @@
 .qe-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 .qe-btn { height: 30px; padding: 0 14px; border-radius: 7px; font-size: var(--fs-small); color: var(--text-2); }
 .qe-btn:hover { background: var(--bg-hover); }
-.qe-btn.primary { background: var(--accent); color: #fff; font-weight: 600; }
+.qe-btn.primary { background: var(--accent); color: #fff; font-weight: var(--fw-semibold); }
 .qe-btn.primary:hover { filter: brightness(1.06); }
 .qe-btn:disabled { opacity: .45; cursor: default; filter: none; }
 @media (pointer: coarse) { .qe-btn { height: 44px; padding: 0 18px; font-size: var(--fs); } }

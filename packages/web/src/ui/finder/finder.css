@@ -1,6 +1,6 @@
 .finder { width: min(520px, calc(100vw - 24px)); background: var(--bg-card); border-radius: 12px; box-shadow: var(--shadow-card); overflow: hidden; }
 @media (prefers-color-scheme: dark) { .finder { border: 1px solid var(--line); } }
-.finder-input { width: 100%; border: 0; outline: 0; background: transparent; font-size: 17px; padding: 14px 16px 12px; border-bottom: 1px solid var(--line); }
+.finder-input { width: 100%; border: 0; outline: 0; background: transparent; font-size: var(--fs-lg); padding: 14px 16px 12px; border-bottom: 1px solid var(--line); }
 .finder-list { list-style: none; margin: 0; padding: 6px; max-height: 50vh; overflow: auto; }
 .finder-list li { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 7px; cursor: default; }
 .finder-list li.on { background: color-mix(in srgb, var(--accent) 14%, transparent); }

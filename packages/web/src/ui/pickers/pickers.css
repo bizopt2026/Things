@@ -14,13 +14,13 @@
 .cal-nav { position: absolute; right: 0; top: -2px; display: flex; gap: 2px; }
 .cal-nav button { width: 24px; height: 24px; border-radius: 6px; color: var(--text-2); }
 .cal-nav button:hover { background: var(--bg-hover); }
-.cal-title { font-size: var(--fs-small); font-weight: 600; margin: 2px 4px 6px; }
+.cal-title { font-size: var(--fs-small); font-weight: var(--fw-semibold); margin: 2px 4px 6px; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
 .cal-wd { font-size: var(--fs-xs); color: var(--text-3); }
 .cal-day { height: 28px; border-radius: 6px; font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
 .cal-day:hover { background: var(--bg-hover); }
 .cal-day.past { color: var(--text-3); }
-.cal-day.today { color: var(--accent-ink); font-weight: 700; }
+.cal-day.today { color: var(--accent-ink); font-weight: var(--fw-bold); }
 .cal-day.sel { background: var(--accent); color: #fff; }
 .seg { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0; }
 .seg button { padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); font-size: var(--fs-small); }
@@ -37,16 +37,16 @@
     border-radius: 16px 16px 0 0; border-width: 1px 0 0; padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
     box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.18); animation: sheet-up 0.22s var(--ease); }
   .popover-list { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
-  .popover-item { height: 44px; font-size: 16px; }
+  .popover-item { height: 44px; font-size: var(--fs-input); }
   .popover-item .icon { width: 18px; height: 18px; }
-  .popover-foot button { min-height: 44px; font-size: 15px; padding: 0 12px; }
+  .popover-foot button { min-height: 44px; font-size: var(--fs-base); padding: 0 12px; }
   .popover .seg button, .popover .tag-opt { min-height: 44px; }
   .cal-nav { top: -10px; }
-  .cal-nav button { width: 44px; height: 44px; font-size: 20px; }
-  .cal-day { height: 44px; font-size: 16px; }
-  .cal-title { font-size: 15px; margin-bottom: 10px; }
-  .field { font-size: 15px; }
-  .field select, .field input { min-height: 44px; font-size: 16px; }
+  .cal-nav button { width: 44px; height: 44px; font-size: var(--fs-xl); }
+  .cal-day { height: 44px; font-size: var(--fs-input); }
+  .cal-title { font-size: var(--fs-base); margin-bottom: 10px; }
+  .field { font-size: var(--fs-base); }
+  .field select, .field input { min-height: 44px; font-size: var(--fs-input); }
 }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0.6; } to { transform: none; opacity: 1; } }
 .cal-nav button { display: grid; place-items: center; }

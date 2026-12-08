@@ -129,7 +129,7 @@ test('a project deadline is set from the project menu, shown under the title and
   const chip = page.getByRole('button', { name: /^마감 내일/ });
   await expect(chip).toBeVisible();
   await goto(page, `/area/${ids.areaId}`);
-  await expect(page.locator('.area-projects .side-item', { hasText: '분기 보고서' }).getByLabel(/마감 내일/)).toBeVisible();
+  await expect(page.locator('.project-links .side-item', { hasText: '분기 보고서' }).getByLabel(/마감 내일/)).toBeVisible();
   await goto(page, `/project/${ids.pid}`);
   await page.getByRole('button', { name: /^마감 내일/ }).click();
   await page.getByRole('dialog', { name: '마감' }).getByRole('button', { name: '마감 지우기' }).click();
@@ -149,4 +149,20 @@ test('a project due in the coming days shows on that day in 예정 and opens the
   await expect(day).toHaveCount(1);
   await day.getByRole('link', { name: /분기 보고서/ }).click();
   await expect(page).toHaveURL(new RegExp(`/project/${pid}$`));
+});
+
+test('오늘 shows projects due today and overdue ones in red, and leaves later ones to 예정', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await page.evaluate(() => {
+    const { store, actions: A } = (window as any).__todo;
+    const day = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+    A.createProject(store, { title: '오늘 마감', deadline: { kind: 'date', date: day(0) } });
+    A.createProject(store, { title: '지난 마감', deadline: { kind: 'date', date: day(-2) } });
+    A.createProject(store, { title: '다음 주 마감', deadline: { kind: 'date', date: day(7) } });
+  });
+  await goto(page, '/today');
+  const due = page.getByRole('navigation', { name: '마감인 프로젝트' });
+  await expect(due.getByRole('link')).toHaveText([/지난 마감/, /오늘 마감/]);
+  await expect(due.getByRole('link', { name: /지난 마감/ }).locator('.deadline.overdue')).toBeVisible();
+  await expect(page.getByText('오늘 할 일이 없습니다')).toHaveCount(0);
 });

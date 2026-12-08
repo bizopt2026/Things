@@ -84,8 +84,8 @@
 /* Beats the phone rule that keeps fields at 16px (no zoom on focus): a title is already larger. */
 .page-head h1 input.name-input:not([type=checkbox]):not([type=radio]):not([type=range]) { font-size: var(--fs-title) !important; font-weight: var(--fw-bold); }
 .section-title .name-input { font-size: inherit; }
-.area-projects { margin: 0 0 12px; }
-.area-projects .side-item { font-size: var(--fs); height: var(--row-h); padding: 0 6px; margin-left: -6px; }
+.project-links { margin: 0 0 12px; }
+.project-links .side-item { font-size: var(--fs); height: var(--row-h); padding: 0 6px; margin-left: -6px; }
 
 /* Text buttons get a full touch target on coarse pointers; the label stays the same size. */
 @media (pointer: coarse) {
@@ -96,7 +96,7 @@
 /* Project deadline sits under the title, on the same indent as the notes. */
 .page-meta { position: relative; display: flex; align-items: center; gap: 8px; margin: -8px 0 16px 38px; }
 @media (min-width: 900px) { .page-meta .popover { left: 0; top: calc(100% + 4px); } }
-.area-projects .side-item .deadline { margin-left: auto; font-size: var(--fs-small); color: var(--text-2); }
-.area-projects .side-item .deadline.soon, .area-projects .side-item .deadline.overdue { color: var(--due); }
-.area-projects .side-item .deadline .icon { width: 13px; height: 13px; }
+.project-links .side-item .deadline { margin-left: auto; font-size: var(--fs-small); color: var(--text-2); }
+.project-links .side-item .deadline.soon, .project-links .side-item .deadline.overdue { color: var(--due); }
+.project-links .side-item .deadline .icon { width: 13px; height: 13px; }
 .page-meta + .page-notes { margin-top: -6px; }

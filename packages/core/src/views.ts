@@ -8,7 +8,7 @@ export type TimelineItem =
   | { kind: 'event'; event: CalendarEvent; start: ZonedStr; end: ZonedStr }
   | { kind: 'external'; event: ExternalEvent }
   | { kind: 'block'; block: TimeBlock; todo: Todo };
-export interface TodayView { allDay: TimelineItem[]; timeline: TimelineItem[]; todos: Todo[]; evening: Todo[] }
+export interface TodayView { allDay: TimelineItem[]; timeline: TimelineItem[]; todos: Todo[]; evening: Todo[]; /** Open projects due today or overdue, soonest first. */ projects: Project[] }
 export interface UpcomingDay { date: DateStr; timeline: TimelineItem[]; todos: Todo[]; deadlines: Todo[]; repeats: Todo[]; /** Open projects due this day. */ projects: Project[] }
 
 const KIND_RANK = { external: 0, event: 1, block: 2 } as const;
@@ -46,7 +46,11 @@ export function buildToday(state: State, ctx: Ctx): TodayView {
   const today = todayIn(ctx.now, ctx.zone);
   const items = itemsOn(state, today, ctx.zone);
   const inToday = state.todos.filter((t) => isToday(t, state, ctx)).sort(byOrder);
+  const due = (p: Project) => deadlineDate(p.deadline!, ctx.zone);
+  const projects = state.projects.filter((p) => p.status === 'open' && !p.trashedAt && p.deadline && due(p) <= today)
+    .sort((a, b) => (due(a) < due(b) ? -1 : due(a) > due(b) ? 1 : byOrder(a, b)));
   return {
+    projects,
     allDay: items.filter(isAllDay),
     timeline: items.filter((i) => !isAllDay(i)),
     todos: inToday.filter((t) => !isEvening(t, state, ctx)),

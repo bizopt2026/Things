@@ -11,6 +11,7 @@ import { SectionedList } from './list/ListView';
 import { anytimeTodos, byOrder, contextLabel, inboxTodos, projectProgress, somedayTodos } from './lists';
 import { deadlineLabel, longDate, todayStr, useCtx } from './time';
 import { DeadlinePicker } from './pickers/DeadlinePicker';
+import { ProjectLinks } from './ProjectLinks';
 import { useCalendar } from './today/EventEditor';
 import { atMinutes } from './today/zoned';
 import { useUi } from './uiState';
@@ -48,7 +49,7 @@ export function TodayPage({ timeline }: { timeline?: ReactNode }) {
   const v = useMemo(() => buildToday(s, ctx), [s, ctx]);
   const opts = (t: Todo) => ({ context: contextLabel(t, s) });
   const cal = useCalendar(); const today = todayStr(ctx);
-  const empty = !v.todos.length && !v.evening.length && !v.timeline.length && !v.allDay.length;
+  const empty = !v.todos.length && !v.evening.length && !v.timeline.length && !v.allDay.length && !v.projects.length;
   // Past their deadline: pulled to the top so they are seen first.
   const late = (t: Todo) => !!t.deadline && deadlineState(t.deadline, ctx.now, ctx.zone) === 'overdue';
   const overdue = [...v.todos, ...v.evening].filter(late);
@@ -61,6 +62,8 @@ export function TodayPage({ timeline }: { timeline?: ReactNode }) {
         <button className="ghost-btn head-action" aria-label="새 일정" onClick={() => cal.openEvent(undefined, nextHour())}><PlusIcon />일정</button>
       </PageHead>
       {timeline}
+      {/* Projects due today or overdue sit above the to-dos; their flag says which. */}
+      <ProjectLinks projects={v.projects} label="마감인 프로젝트" />
       {empty ? <Empty icon={<StarIcon />} text="오늘 할 일이 없습니다. 차분한 하루예요." /> : (
         <SectionedList sections={[
           { key: 'overdue', title: '기한 지남', className: 'overdue', todos: overdue, rowOptions: opts },
@@ -231,10 +234,7 @@ export function AreaPage({ id }: { id: string }) {
           { label: '영역 삭제', danger: true, run: () => { trashArea(store, id); navigate('/'); ui.showToast('영역을 지웠습니다. 프로젝트와 할 일은 남아 있습니다'); } },
         ]} />
       </PageHead>
-      {projects.length > 0 && <nav className="side-group area-projects" aria-label="프로젝트">{projects.map((p) => (
-        <Link key={p.id} to={`/project/${p.id}`} className="side-item"><PieIcon value={projectProgress(s, p.id)} /><span>{p.title}</span>
-          {p.deadline && (() => { const d = deadlineLabel(p.deadline, ctx); return <span className={`deadline ${d.state}`} aria-label={`마감 ${d.text}`}><FlagIcon aria-hidden />{d.text}</span>; })()}
-        </Link>))}</nav>}
+      <ProjectLinks projects={projects} label="프로젝트" />
       <SectionedList sections={[{ key: 'todos', todos, rowOptions: (t) => ({ showStar: t.when.kind === 'date' && t.when.date <= today }) }]} />
     </div>
   );

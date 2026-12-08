@@ -47,14 +47,15 @@ export function pushRoutes(db: Db) {
   };
 }
 
-export function createScheduler(deps: { db: Db; hub: Hub; send: Sender; now: () => number }) {
-  const { db, hub, send, now } = deps;
+/** `zone` places date-only project deadlines (their 09:00 alert); the server's TIME_ZONE. */
+export function createScheduler(deps: { db: Db; hub: Hub; send: Sender; now: () => number; zone?: string }) {
+  const { db, hub, send, now, zone } = deps;
   return {
     async runOnce(): Promise<number> {
       const to = now();
       // Always look back the full window: reminders that sync in late still go out; sent_alerts prevents repeats.
       const from = to - MISSED_ALERT_WINDOW_MS;
-      const alerts = dueAlerts(hub.replica().state, Temporal.Instant.fromEpochMilliseconds(from), Temporal.Instant.fromEpochMilliseconds(to));
+      const alerts = dueAlerts(hub.replica().state, Temporal.Instant.fromEpochMilliseconds(from), Temporal.Instant.fromEpochMilliseconds(to), zone);
       const subs = (db.raw.prepare('select endpoint, sub from push_subs').all() as { endpoint: string; sub: string }[]);
       let sent = 0;
       for (const a of alerts) {

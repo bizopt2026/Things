@@ -12,6 +12,7 @@ import { CalendarProvider } from './ui/today/EventEditor';
 import { startSync } from './sync/start';
 import { startDesktopOutlook } from './sync/desktopOutlook';
 import { registerSW } from 'virtual:pwa-register';
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './ui/tokens.css';
 
 

@@ -37,3 +37,21 @@ test('sorted by time', () => {
   expect(dueAlerts(state({ todos: [t1, t2] }), I('2026-12-07T09:00:00'), I('2026-12-07T10:00:00')).map((a) => a.at))
     .toEqual([z('2026-12-07T09:10:00'), z('2026-12-07T09:30:00')]);
 });
+
+const proj = (x = {}) => ({ id: 'p1', title: '분기 보고서', notes: '', when: { kind: 'none' }, tagIds: [], status: 'open', order: 'a', ...x }) as never;
+test('timed project deadline alerts an hour before, opening the project', () => {
+  const p = proj({ deadline: { kind: 'at', at: z('2026-12-07T15:00:00') } });
+  expect(dueAlerts(state({ projects: [p] }), I('2026-12-07T13:59:00'), I('2026-12-07T14:00:00'), 'Asia/Seoul')).toEqual([
+    { key: `p:p1:${z('2026-12-07T14:00:00')}`, at: z('2026-12-07T14:00:00'), title: '분기 보고서', body: '프로젝트 마감 15:00', url: '/project/p1' }]);
+});
+test('date-only project deadline alerts at 09:00 that day in the given zone', () => {
+  const p = proj({ deadline: { kind: 'date', date: '2026-12-07' } });
+  const a = dueAlerts(state({ projects: [p] }), I('2026-12-07T08:59:00'), I('2026-12-07T09:00:00'), 'Asia/Seoul');
+  expect(a.map((x) => [x.key, x.body, x.url])).toEqual([['p:p1:2026-12-07', '프로젝트 오늘 마감', '/project/p1']]);
+});
+test('done or trashed projects, and date-only deadlines without a zone, send nothing', () => {
+  const d = { deadline: { kind: 'date', date: '2026-12-07' } };
+  const win = [I('2026-12-07T08:00:00'), I('2026-12-07T10:00:00')] as const;
+  expect(dueAlerts(state({ projects: [proj({ ...d, status: 'done' }), proj({ ...d, id: 'p2', trashedAt: z('2026-12-06T10:00:00') })] }), ...win, 'Asia/Seoul')).toEqual([]);
+  expect(dueAlerts(state({ projects: [proj(d)] }), ...win)).toEqual([]);
+});

@@ -31,12 +31,12 @@ test('an untitled, empty area is discarded on leaving', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => (window as any).__todo.store.replica.state.areas.length)).toBe(0);
 });
 
-test('+ 머리글 adds a heading named in place; it can be renamed and deleted', async ({ page }) => {
+test('머리글 추가 adds a heading named in place; it can be renamed and deleted', async ({ page }) => {
   native = noNativeDialogs(page);
   await freshApp(page, '/inbox');
   const id = await page.evaluate(() => { const w = window as any; return w.__todo.actions.createProject(w.__todo.store, { title: '이사' }); });
   await goto(page, `/project/${id}`);
-  await page.getByRole('button', { name: '+ 머리글' }).click();
+  await page.getByRole('button', { name: '머리글 추가' }).click();
   const h = page.getByRole('textbox', { name: '머리글 이름' });
   await expect(h).toBeFocused();
   await h.fill('짐 싸기');
@@ -110,4 +110,59 @@ test('emptying the trash asks inside the app', async ({ page }) => {
   await page.getByRole('button', { name: '휴지통 비우기' }).click();
   await page.getByRole('dialog', { name: '휴지통 비우기' }).getByRole('button', { name: '영구히 지우기' }).click();
   await expect(page.getByText('버릴 것')).toHaveCount(0);
+});
+
+test('a project deadline is set from the project menu, shown under the title and in its area, and can be cleared', async ({ page }) => {
+  native = noNativeDialogs(page);
+  await freshApp(page, '/inbox');
+  const ids = await page.evaluate(() => {
+    const { store, actions: A } = (window as any).__todo;
+    const areaId = A.createArea(store, '회사');
+    return { areaId, pid: A.createProject(store, { title: '분기 보고서', areaId }) };
+  });
+  await goto(page, `/project/${ids.pid}`);
+  await expect(page.locator('.project-deadline')).toHaveCount(0);
+  await page.getByRole('button', { name: '프로젝트 메뉴' }).click();
+  await page.getByRole('menuitem', { name: '마감 정하기' }).click();
+  await page.getByRole('dialog', { name: '마감' }).locator('.popover-input').fill('내일');
+  await page.keyboard.press('Enter');
+  const chip = page.getByRole('button', { name: /^마감 내일/ });
+  await expect(chip).toBeVisible();
+  await goto(page, `/area/${ids.areaId}`);
+  await expect(page.locator('.project-links .side-item', { hasText: '분기 보고서' }).getByLabel(/마감 내일/)).toBeVisible();
+  await goto(page, `/project/${ids.pid}`);
+  await page.getByRole('button', { name: /^마감 내일/ }).click();
+  await page.getByRole('dialog', { name: '마감' }).getByRole('button', { name: '마감 지우기' }).click();
+  await expect(page.locator('.project-deadline')).toHaveCount(0);
+  await expect.poll(() => page.evaluate((id) => (window as any).__todo.store.replica.state.projects.find((p: any) => p.id === id).deadline ?? null, ids.pid)).toBe(null);
+});
+
+test('a project due in the coming days shows on that day in 예정 and opens the project', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  const pid = await page.evaluate(() => {
+    const { store, actions: A } = (window as any).__todo;
+    const d = new Date(Date.now() + 3 * 864e5); const date = d.toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+    return A.createProject(store, { title: '분기 보고서', deadline: { kind: 'date', date } });
+  });
+  await goto(page, '/upcoming');
+  const day = page.locator('.up-day', { has: page.getByRole('navigation', { name: '이날 마감인 프로젝트' }) });
+  await expect(day).toHaveCount(1);
+  await day.getByRole('link', { name: /분기 보고서/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/project/${pid}$`));
+});
+
+test('오늘 shows projects due today and overdue ones in red, and leaves later ones to 예정', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await page.evaluate(() => {
+    const { store, actions: A } = (window as any).__todo;
+    const day = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+    A.createProject(store, { title: '오늘 마감', deadline: { kind: 'date', date: day(0) } });
+    A.createProject(store, { title: '지난 마감', deadline: { kind: 'date', date: day(-2) } });
+    A.createProject(store, { title: '다음 주 마감', deadline: { kind: 'date', date: day(7) } });
+  });
+  await goto(page, '/today');
+  const due = page.getByRole('navigation', { name: '마감인 프로젝트' });
+  await expect(due.getByRole('link')).toHaveText([/지난 마감/, /오늘 마감/]);
+  await expect(due.getByRole('link', { name: /지난 마감/ }).locator('.deadline.overdue')).toBeVisible();
+  await expect(page.getByText('오늘 할 일이 없습니다')).toHaveCount(0);
 });

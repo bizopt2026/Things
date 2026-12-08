@@ -57,6 +57,17 @@ test('missed alert older than 15 minutes is not sent; 10-minute-old one is', asy
   expect(await s.runOnce()).toBe(1);
   expect(JSON.parse(f.calls[0]!.payload).url).toBe('/todo/new');
 });
+test('a project due today is pushed once at 09:00 in the scheduler zone and opens the project', async () => {
+  const f = fixture();
+  saveSubscription(f.db, 'dev', sub('https://push/1'));
+  f.hub.append('d', [{ kind: 'put', collection: 'projects', id: 'p1', hlc: '000000000000001-00000-A',
+    fields: { title: '분기 보고서', notes: '', when: { kind: 'none' }, tagIds: [], status: 'open', order: 'a', deadline: { kind: 'date', date: '2026-12-07' } } }]);
+  const run = (at: string) => createScheduler({ db: f.db, hub: f.hub, send: f.send, now: () => ms(at), zone: 'Asia/Seoul' }).runOnce();
+  expect(await run('2026-12-07T08:59:00')).toBe(0);
+  expect(await run('2026-12-07T09:00:30')).toBe(1);
+  expect(await run('2026-12-07T09:05:00')).toBe(0);
+  expect(JSON.parse(f.calls[0]!.payload)).toMatchObject({ title: '분기 보고서', body: '프로젝트 오늘 마감', url: '/project/p1' });
+});
 test('410 removes the subscription and other subscriptions still receive', async () => {
   const f = fixture(); f.status['https://push/gone'] = 410;
   saveSubscription(f.db, 'dev', sub('https://push/gone')); saveSubscription(f.db, 'dev', sub('https://push/ok'));

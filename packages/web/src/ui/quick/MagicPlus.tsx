@@ -61,7 +61,8 @@ export function MagicPlus() {
     const init = newTodoInit(route, todayStr(ctx));
     const near = place.before ?? place.after;
     const neighbour = near ? store.replica.state.todos.find((t) => t.id === near) : undefined;
-    if (neighbour && (a === 'project' || a === 'area')) init.location = neighbour.location;
+    if (neighbour && (a === 'project' || a === 'area' || a === 'anytime')) init.location = neighbour.location;
+    if (a === 'anytime' && (!init.location || init.location.kind === 'inbox')) { quick.openQuick(); return; } // 언제든지 hides 수신함 to-dos
     const id = createTodo(store, { title: '', ...init }, place);
     ui.select(id); ui.setOpenCard(id);
   };

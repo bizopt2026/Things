@@ -16,7 +16,7 @@ const rowIds = () => [...document.querySelectorAll<HTMLElement>('main li[data-to
 const reveal = (id: string) => document.querySelector(`main li[data-todo-id="${id}"]`)?.scrollIntoView({ block: 'nearest' });
 
 /** The app-wide keyboard table (see plan Task 7). Returns the Type Travel / Move overlay to render. */
-export function useKeyboard(route: Route, createHere: () => string) {
+export function useKeyboard(route: Route, createHere: () => string | undefined) {
   const store = useStoreInstance(); const ui = useUi(); const quick = useQuick(); const cal = useCalendar();
   const s = useReplica().state; const ctx = useCtx();
   const [help, setHelp] = useState(false);

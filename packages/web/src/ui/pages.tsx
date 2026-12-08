@@ -15,6 +15,7 @@ import { ProjectLinks } from './ProjectLinks';
 import { useCalendar } from './today/EventEditor';
 import { atMinutes } from './today/zoned';
 import { useUi } from './uiState';
+import { useQuick } from './quick/QuickEntry';
 import { Link, navigate, type Route } from './Router';
 import { FlagIcon, PlusIcon, TrashIcon, BoxIcon, ChevronLeft, InboxIcon, LayersIcon, LogbookIcon, MoonIcon, PieIcon, StarIcon } from './icons';
 
@@ -251,9 +252,17 @@ export function newTodoInit(route: Route, today: string): Partial<Todo> {
   return {};
 }
 export function useCreateHere(route: Route) {
-  const store = useStoreInstance(); const ui = useUi(); const ctx = useCtx();
-  return () => {
-    const id = createTodo(store, { title: '', ...newTodoInit(route, todayStr(ctx)) }, ui.selected ? { after: ui.selected } : { top: true });
+  const store = useStoreInstance(); const ui = useUi(); const ctx = useCtx(); const quick = useQuick();
+  return (): string | undefined => {
+    const init = newTodoInit(route, todayStr(ctx));
+    // 언제든지 lists only to-dos in a project or area, so a bare new one (수신함) would never show up there:
+    // put it next to the selected row, in that row's project/area, or else open Quick Entry.
+    if (route.parts[0] === 'anytime') {
+      const near = ui.selected ? store.replica.state.todos.find((t) => t.id === ui.selected) : undefined;
+      if (!near || near.location.kind === 'inbox') { quick.openQuick(); return undefined; }
+      init.location = near.location;
+    }
+    const id = createTodo(store, { title: '', ...init }, ui.selected ? { after: ui.selected } : { top: true });
     ui.select(id); ui.setEditingTitle(id);
     return id;
   };

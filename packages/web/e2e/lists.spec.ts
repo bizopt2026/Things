@@ -84,3 +84,17 @@ test('project progress pie reflects completed/total', async ({ page }) => {
     a.completeTodo(store, t1);`);
   await expect(page.getByRole('link', { name: /이사 준비/ }).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
 });
+
+test('Space in 언제든지 opens an input: next to the selected row in its area, else Quick Entry', async ({ page }) => {
+  await freshApp(page, '/anytime');
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await seed(page, `const area = a.createArea(store, '집'); a.createTodo(store, { title: '청소', location: { kind: 'area', areaId: area } });`);
+  await page.getByRole('option').filter({ hasText: '청소' }).click();
+  await page.keyboard.press('Space');
+  await page.keyboard.type('빨래');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('option').filter({ hasText: '빨래' })).toBeVisible();
+});

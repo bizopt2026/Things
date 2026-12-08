@@ -38,7 +38,7 @@ export const refreshKakaoTokens = (cfg: KakaoConfig, t: KakaoTokens, f: typeof f
   token(cfg, { grant_type: 'refresh_token', refresh_token: t.refresh }, t, f, now);
 
 export interface KakaoEvent {
-  id: string; title?: string; calendar_id?: string;
+  id?: string; title?: string; calendar_id?: string;
   time: { start_at: string; end_at: string; time_zone?: string; all_day?: boolean; lunar?: boolean };
 }
 export interface KakaoClient {

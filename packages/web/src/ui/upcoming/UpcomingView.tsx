@@ -1,4 +1,4 @@
-import { navigate } from '../Router';
+import { Link, navigate } from '../Router';
 import { NAV } from '../nav';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Temporal } from '@js-temporal/polyfill';
@@ -6,10 +6,10 @@ import { buildUpcoming, deadlineDate, itemStart, toZoned, type TimelineItem, typ
 import { useReplica } from '../../store/useStore';
 import { PageHead } from '../pages';
 import { TodoList } from '../list/ListView';
-import { contextLabel } from '../lists';
+import { contextLabel, projectProgress } from '../lists';
 import { todayStr, useCtx, hhmm } from '../time';
 import { useCalendar } from '../today/EventEditor';
-import { CalendarIcon, PlusIcon, RepeatIcon } from '../icons';
+import { CalendarIcon, FlagIcon, PieIcon, PlusIcon, RepeatIcon } from '../icons';
 import './upcoming.css';
 
 const PAGE_DAYS = 30;
@@ -33,7 +33,7 @@ export function UpcomingPage() {
     // The coming week always shows, even on empty days, so the week has a shape.
     const byDate = new Map(got.map((d) => [d.date, d]));
     const t = Temporal.PlainDate.from(today);
-    for (let i = 1; i <= 7; i++) { const date = t.add({ days: i }).toString(); if (!byDate.has(date)) byDate.set(date, { date, timeline: [], todos: [], deadlines: [], repeats: [] }); }
+    for (let i = 1; i <= 7; i++) { const date = t.add({ days: i }).toString(); if (!byDate.has(date)) byDate.set(date, { date, timeline: [], todos: [], deadlines: [], repeats: [], projects: [] }); }
     return [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
   }, [s, ctx, days, today]);
   const end = useRef<HTMLDivElement>(null);
@@ -58,11 +58,11 @@ export function UpcomingPage() {
 }
 
 function Day({ d, today, opts }: { d: UpcomingDay; today: string; opts: (t: UpcomingDay['todos'][number]) => { context?: string; showStar: boolean } }) {
-  const cal = useCalendar(); const ctx = useCtx();
+  const cal = useCalendar(); const ctx = useCtx(); const s = useReplica().state;
   const h = heading(d.date, today);
   const timed = d.timeline.filter((i) => i.kind === 'block' || !i.event.allDay);
   const allDay = d.timeline.filter((i) => i.kind !== 'block' && i.event.allDay);
-  const empty = !d.timeline.length && !d.todos.length && !d.deadlines.length && !d.repeats.length;
+  const empty = !d.timeline.length && !d.todos.length && !d.deadlines.length && !d.repeats.length && !d.projects.length;
   const item = (i: TimelineItem) => {
     const time = i.kind !== 'block' && i.event.allDay ? '종일' : hhmm(toZoned(itemStart(i)).withTimeZone(ctx.zone));
     const label = i.kind === 'block' ? i.todo.title || '할 일' : i.event.title;
@@ -80,6 +80,16 @@ function Day({ d, today, opts }: { d: UpcomingDay; today: string; opts: (t: Upco
     <section className={`up-day${empty ? ' is-empty' : ''}`} data-date={d.date} aria-label={`${h.label} ${h.sub}`.trim()}>
       <h2 className="up-head"><span className="up-num">{h.num}</span><span className="up-label">{h.label}</span>{h.sub && <span className="up-sub">{h.sub}</span>}</h2>
       {(allDay.length > 0 || timed.length > 0) && <ul className="up-items">{allDay.map(item)}{timed.map(item)}</ul>}
+      {/* Projects due this day: a link to the project, flagged like a to-do's deadline. */}
+      {d.projects.length > 0 && (
+        <nav className="side-group area-projects up-projects" aria-label="이날 마감인 프로젝트">
+          {d.projects.map((p) => (
+            <Link key={p.id} to={`/project/${p.id}`} className="side-item"><PieIcon value={projectProgress(s, p.id)} /><span>{p.title || '새 프로젝트'}</span>
+              <span className="deadline" aria-label="마감 이날"><FlagIcon aria-hidden />이날</span>
+            </Link>
+          ))}
+        </nav>
+      )}
       {/* A deadline on this same day says 이날 rather than repeating the day. */}
       {d.todos.length > 0 && <TodoList todos={d.todos} rowOptions={(t) => ({ ...opts(t), ...(t.deadline && deadlineDate(t.deadline, ctx.zone) === d.date ? { deadlineText: '이날' } : {}) })} />}
       {d.deadlines.length > 0 && <TodoList todos={d.deadlines} rowOptions={(t) => ({ ...opts(t), deadlineText: '이날' })} />}

@@ -17,3 +17,5 @@
 .up-repeat { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 6px; color: var(--text-3); font-size: var(--fs-md); }
 .up-repeat .icon { width: 14px; height: 14px; }
 .up-more { height: 1px; }
+.up-projects { margin: 4px 0 0; }
+.up-day .side-group.up-projects { margin-bottom: 0; }

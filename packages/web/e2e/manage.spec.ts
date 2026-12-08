@@ -136,3 +136,17 @@ test('a project deadline is set from the project menu, shown under the title and
   await expect(page.locator('.project-deadline')).toHaveCount(0);
   await expect.poll(() => page.evaluate((id) => (window as any).__todo.store.replica.state.projects.find((p: any) => p.id === id).deadline ?? null, ids.pid)).toBe(null);
 });
+
+test('a project due in the coming days shows on that day in 예정 and opens the project', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  const pid = await page.evaluate(() => {
+    const { store, actions: A } = (window as any).__todo;
+    const d = new Date(Date.now() + 3 * 864e5); const date = d.toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+    return A.createProject(store, { title: '분기 보고서', deadline: { kind: 'date', date } });
+  });
+  await goto(page, '/upcoming');
+  const day = page.locator('.up-day', { has: page.getByRole('navigation', { name: '이날 마감인 프로젝트' }) });
+  await expect(day).toHaveCount(1);
+  await day.getByRole('link', { name: /분기 보고서/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/project/${pid}$`));
+});

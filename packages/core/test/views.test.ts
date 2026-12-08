@@ -70,3 +70,10 @@ test('repeating event appears in today', () => {
   const e = ev({ start: z('2026-11-30T12:30:00'), end: z('2026-11-30T13:30:00'), repeat: { freq: 'weekly', interval: 1 } });
   expect(buildToday(state({ events: [e] }), ctx).timeline).toHaveLength(1);
 });
+
+test('upcoming lists an open project under its deadline date; done and trashed projects stay out', () => {
+  const p = (id: string, x = {}) => ({ id, title: id, notes: '', when: { kind: 'none' }, tagIds: [], status: 'open', order: id, deadline: { kind: 'date', date: '2026-12-11' }, ...x }) as never;
+  const u = buildUpcoming(state({ projects: [p('a'), p('b', { status: 'done' }), p('c', { trashedAt: '2026-12-07T10:00:00+09:00[Asia/Seoul]' })] }), ctx, 14);
+  expect(u.map((d) => d.date)).toEqual(['2026-12-11']);
+  expect(u[0]!.projects.map((x) => x.id)).toEqual(['a']);
+});

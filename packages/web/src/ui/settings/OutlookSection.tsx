@@ -12,6 +12,8 @@ const LEVEL: Record<1 | 2 | 3, string> = {
 };
 const when = (ms: number) => new Date(ms).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
+const tone = (o: OutlookStatus) => (o.level === null ? 'local' : o.status === 'ok' || !o.status ? 'idle' : 'error');
+
 function statusLine(o: OutlookStatus): string {
   if (o.level === null) return '연결 안 됨';
   const base = o.level === 3 && o.desktopRead ? 'Windows 앱이 이 PC의 Outlook에서 직접 읽는 중 (ICS 쓰지 않음)' : LEVEL[o.level];
@@ -69,7 +71,7 @@ export function OutlookSection({ conn }: { conn: Conn }) {
   return (
     <section className="set-card" aria-label="Outlook">
       <h2>Outlook</h2>
-      <p className="set-status" role="status" aria-label="Outlook 상태">{statusLine(o)}</p>
+      <p className={`set-status ${tone(o)}`} role="status" aria-label="Outlook 상태"><span className={`sync-dot ${tone(o)}`} aria-hidden />{statusLine(o)}</p>
       {connected && !o.canWrite && !(inShell && desk.on) && (
         <p className="set-note">이 단계에서는 서버가 Outlook에 바쁨을 쓰지 않습니다. 업무 시간의 개인 일정은 직접 막아 두거나, Windows 앱에서 “이 PC의 Outlook에 바쁨 쓰기”를 켜세요.</p>
       )}
@@ -79,18 +81,21 @@ export function OutlookSection({ conn }: { conn: Conn }) {
       <div className="set-actions">
         <button className="set-btn" disabled={busy || !o.graphConfigured} onClick={() => graph('write')}>회사 계정 연결(읽기·쓰기)</button>
         <button className="set-btn" disabled={busy || !o.graphConfigured} onClick={() => graph('read')}>읽기만 연결</button>
-        {!o.graphConfigured && <p className="set-sub">이 서버에는 회사 계정 연결이 설정되어 있지 않습니다. 아래 ICS 주소로 연결하세요. (설정 방법: 배포 안내의 “Azure 앱 등록”)</p>}
       </div>
+      {!o.graphConfigured && <p className="set-sub">이 서버에는 회사 계정 연결이 설정되어 있지 않습니다. 아래 ICS 주소로 연결하세요. (설정 방법: 배포 안내의 “Azure 앱 등록”)</p>}
       <form className="set-inline" onSubmit={(e) => {
         e.preventDefault(); setIcsErr(''); setBusy(true);
         void connectIcs(conn, ics.trim()).then(() => setIcs(''), (x: Error) => setIcsErr(x.message || 'ICS 주소로 연결하지 못했습니다.')).finally(() => setBusy(false));
       }}>
-        <label>ICS 주소<input value={ics} onChange={(e) => { setIcs(e.target.value); setIcsErr(''); }} inputMode="url" placeholder="https://outlook.office365.com/…/calendar.ics"
-          aria-invalid={!!icsErr} aria-describedby={icsErr ? 'ics-err' : undefined} /></label>
+        <div className="set-field-row">
+          <label>ICS 주소<input value={ics} onChange={(e) => { setIcs(e.target.value); setIcsErr(''); }} inputMode="url" placeholder="https://outlook.office365.com/…/calendar.ics"
+            aria-invalid={!!icsErr} aria-describedby={icsErr ? 'ics-err' : undefined} /></label>
+          <button className="set-btn" type="submit" disabled={busy || !ics.trim()}>ICS 주소로 연결</button>
+        </div>
         {icsErr && <p className="set-error" id="ics-err" role="alert">{icsErr}</p>}
-        <button className="set-btn" type="submit" disabled={busy || !ics.trim()}>ICS 주소로 연결</button>
       </form>
 
+      <h3 className="set-subhead">업무 시간과 바쁨 표시</h3>
       <form className="set-hours" onSubmit={(e) => { e.preventDefault(); setSaved(false); void run(async () => { await saveOutlookSettings(conn, { workHours: { days, start, end }, busySubject: subject }); setSaved(true); }); }}>
         <fieldset>
           <legend>업무 시간</legend>
@@ -110,13 +115,15 @@ export function OutlookSection({ conn }: { conn: Conn }) {
         </fieldset>
         <label>바쁨 문구<input value={subject} maxLength={40} onChange={(e) => setSubject(e.target.value)} /></label>
         <p className="set-sub">Outlook에는 이 문구만 씁니다. 개인 일정의 제목·장소·메모는 보내지 않습니다.</p>
-        <button className="set-btn" type="submit" disabled={busy || !days.length || start >= end}>업무 시간 저장</button>
-        {saved && <span className="set-sub" role="status">저장했습니다</span>}
+        <div className="set-actions">
+          <button className="set-btn" type="submit" disabled={busy || !days.length || start >= end}>업무 시간 저장</button>
+          {saved && <span className="set-saved" role="status">저장했습니다</span>}
+        </div>
       </form>
 
       {err && <p className="set-error" role="alert">{err}</p>}
       {connected && (
-        <div className="set-actions">
+        <div className="set-actions set-footer">
           <button className="set-btn" disabled={busy} onClick={() => void run(() => importOutlookNow(conn))}>지금 가져오기</button>
           <button className="set-btn quiet" disabled={busy} onClick={() => setAsking(true)}>Outlook 연결 끊기</button>
           {asking && <ConfirmSheet label="Outlook 연결 끊기" action="연결 끊기" onClose={() => setAsking(false)} onConfirm={() => void run(() => disconnectOutlook(conn))}>

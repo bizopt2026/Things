@@ -7,7 +7,9 @@ export type Status = 'open' | 'done' | 'canceled';
 export type When =
   | { kind: 'none' }
   | { kind: 'date'; date: DateStr; evening: boolean }
-  | { kind: 'someday' };
+  | { kind: 'someday' }
+  /** 언제든지 without a project or area: out of 수신함, listed under 언제든지. */
+  | { kind: 'anytime' };
 export type Location =
   | { kind: 'inbox' }
   | { kind: 'area'; areaId: Id }

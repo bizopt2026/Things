@@ -71,7 +71,7 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
   const init = newTodoInit(target(route) as Route, todayStr(ctx));
   const loc = init.location;
   const place = loc?.kind === 'project' ? projects.find((p) => p.id === loc.projectId)?.title ?? '프로젝트'
-    : loc?.kind === 'area' ? areas.find((x) => x.id === loc.areaId)?.title ?? '영역' : '수신함';
+    : loc?.kind === 'area' ? areas.find((x) => x.id === loc.areaId)?.title ?? '영역' : init.when?.kind === 'anytime' ? '언제든지' : '수신함';
 
   useEffect(() => { const el = input.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, []);
   const syncScroll = () => { if (mirror.current && input.current) mirror.current.scrollLeft = input.current.scrollLeft; };

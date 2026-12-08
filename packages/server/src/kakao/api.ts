@@ -61,6 +61,7 @@ export function kakaoClient(getToken: () => Promise<string>, f: typeof fetch): K
         // A partial list would make the importer delete the missing events: fail instead of truncating.
         if (i === MAX_PAGES) throw new Error(`kakao events: more than ${MAX_PAGES} pages`);
         const j = (await get(url)) as { events?: KakaoEvent[]; has_next?: boolean; after_url?: string };
+        if (!i && (j.events ?? []).some((e) => !e.id)) console.log('kakao events page fields', JSON.stringify(Object.keys(j)));
         out.push(...(j.events ?? []));
         url = j.has_next ? j.after_url : undefined;
         if (url && new URL(url).origin !== `https://${API_HOST}`) throw new Error('kakao events: unexpected after_url host'); // never send the token elsewhere

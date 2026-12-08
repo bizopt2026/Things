@@ -78,6 +78,7 @@ export function createKakaoSync(d: KakaoDeps) {
       for (const [from, to] of importWindows(today, d.zone)) {
         for (const e of await k.listEvents(from, to, d.zone)) byId.set(kakaoSourceId(e), e); // an occurrence on a chunk boundary comes twice
       }
+      logShape([...byId.values()]);
       const events = [...byId.entries()]
         .filter(([, e]) => !(e.calendar_id && subscribed.has(e.calendar_id)))
         .map(([sourceId, e]) => ({ ...fromKakao(e, d.zone), sourceId }));
@@ -91,6 +92,16 @@ export function createKakaoSync(d: KakaoDeps) {
       return 0;
     }
   }
+}
+
+/** Field names (never titles or other text) of events missing an id or title, to see the real response shape. */
+function logShape(events: KakaoEvent[]) {
+  const odd = events.filter((e) => !e.id || !e.title);
+  if (!odd.length) return;
+  const e = odd[0] as unknown as Record<string, unknown>;
+  const kinds = Object.fromEntries(Object.entries(e).map(([k, v]) => [k, Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v === 'object' ? `{${Object.keys(v as object).join(',')}}` : typeof v]));
+  const meta = { type: e.type, is_host: e.is_host, is_recur_event: e.is_recur_event, all_day: (e.time as { all_day?: boolean } | undefined)?.all_day };
+  console.log('kakao shape', JSON.stringify({ total: events.length, missing: odd.length, fields: kinds, meta }));
 }
 
 /**

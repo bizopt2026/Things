@@ -1,6 +1,6 @@
 import { XIcon } from '../icons';
 import { useRef, useState } from 'react';
-import type { Ctx, TimelineItem } from '@todo/core';
+import { externalSourceLabel, type Ctx, type TimelineItem } from '@todo/core';
 import { useStoreInstance } from '../../store/useStore';
 import { addBlock, deleteBlock, updateBlock } from '../../store/actions';
 import { useUi } from '../uiState';
@@ -140,11 +140,11 @@ export function Timeline({ items, date, ctx, label, hours, compact }: { items: T
               const ext = p.item.kind === 'external';
               const ev = p.item.event;
               return (
-                <button key={key(p.item)} className={`tl-item ${ext ? 'external' : 'event'}${height < 30 ? ' short' : ''}`} style={style} title={`${ev.title} · ${time}${ext ? ' · Outlook' : ''}`}
-                  aria-label={`${ev.title} ${time}${ext ? ' Outlook' : ''}`}
-                  onClick={() => (ext ? cal.showOutlook() : cal.openEvent(ev.id))}>
+                <button key={key(p.item)} className={`tl-item ${ext ? 'external' : 'event'}${height < 30 ? ' short' : ''}`} style={style} title={`${ev.title} · ${time}${ext ? ` · ${externalSourceLabel(ev.id)}` : ''}`}
+                  aria-label={`${ev.title} ${time}${ext ? ` ${externalSourceLabel(ev.id)}` : ''}`}
+                  onClick={() => (ext ? cal.showExternal(ev.id) : cal.openEvent(ev.id))}>
                   <span className="tl-time">{fmtMin(s)}</span><span className="tl-title">{ev.title}</span>
-                  {ext && <span className="tl-tag">Outlook</span>}
+                  {ext && <span className="tl-tag">{externalSourceLabel(ev.id)}</span>}
                 </button>
               );
             })}
@@ -162,8 +162,8 @@ export function AllDayRow({ items }: { items: TimelineItem[] }) {
   return (
     <div className="allday" aria-label="종일 일정">
       {items.map((i) => i.kind === 'block' ? null : (
-        <button key={key(i)} className={`allday-pill ${i.kind}`} title={i.kind === 'external' ? `${i.event.title} · Outlook` : i.event.title} onClick={() => (i.kind === 'external' ? cal.showOutlook() : cal.openEvent(i.event.id))}>
-          {i.event.title}{i.kind === 'external' && <span className="tl-tag">Outlook</span>}
+        <button key={key(i)} className={`allday-pill ${i.kind}`} title={i.kind === 'external' ? `${i.event.title} · ${externalSourceLabel(i.event.id)}` : i.event.title} onClick={() => (i.kind === 'external' ? cal.showExternal(i.event.id) : cal.openEvent(i.event.id))}>
+          {i.event.title}{i.kind === 'external' && <span className="tl-tag">{externalSourceLabel(i.event.id)}</span>}
         </button>
       ))}
     </div>

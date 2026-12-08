@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "server",
-  "description": "The server's pages in the main window may only write busy time to desktop Outlook (the command also checks the page is the saved server).",
+  "description": "The server's pages in the main window may only write busy time to, and read company events from, desktop Outlook (the command also checks the page is the saved server).",
   "windows": ["main"],
   "remote": { "urls": ["https://*", "http://*"] },
-  "permissions": ["allow-outlook-busy-sync"]
+  "permissions": ["allow-outlook-busy-sync", "allow-outlook-read-events"]
 }

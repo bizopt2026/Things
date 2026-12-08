@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { Temporal } from '@js-temporal/polyfill';
 import type { Hono } from 'hono';
 import { DEFAULT_WORK_HOURS, BUSY_SUBJECT, type WorkHours } from '@todo/core';
@@ -17,6 +17,29 @@ export interface OutlookConn { level: 1 | 2 | 3; sealed?: string; icsUrl?: strin
 export interface OutlookSettings { workHours: Omit<WorkHours, 'zone'>; busySubject: string }
 export const IMPORT_BACK_DAYS = 7, IMPORT_AHEAD_DAYS = 60;
 const PENDING_TTL = 10 * 60_000;
+/** Company events the Windows app read from desktop Outlook win over the (slower) published ICS for this long. */
+export const DESKTOP_FRESH_MS = 30 * 60_000;
+const DESKTOP_MAX_EVENTS = 5000;
+
+/** One company event as the Windows app reads it from desktop Outlook (times in epoch ms). */
+interface DesktopEvent { uid: string; title: string; start: number; end: number; allDay: boolean; location?: string }
+function validDesktop(x: unknown): x is DesktopEvent {
+  const e = x as DesktopEvent;
+  return !!e && typeof e.uid === 'string' && e.uid.length > 0 && e.uid.length <= 2000 && typeof e.title === 'string' && e.title.length <= 1000
+    && Number.isFinite(e.start) && Number.isFinite(e.end) && e.end >= e.start && typeof e.allDay === 'boolean'
+    && (e.location === undefined || (typeof e.location === 'string' && e.location.length <= 1000));
+}
+/** Desktop event → import row. Same source id as the ICS importer when the UID matches (GlobalAppointmentID). */
+function fromDesktop(e: DesktopEvent, zone: string) {
+  const at = (ms: number) => Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(zone);
+  const day = (ms: number) => at(ms).toPlainDate().toZonedDateTime({ timeZone: zone });
+  const start = e.allDay ? day(e.start) : at(e.start), end = e.allDay ? day(e.end) : at(e.end);
+  const loc = e.location?.trim();
+  return {
+    sourceId: 'i:' + createHash('sha1').update(`${e.uid}|${start.epochMilliseconds}`).digest('hex').slice(0, 20),
+    title: e.title.trim() || '(제목 없음)', start: start.toString(), end: end.toString(), allDay: e.allDay, ...(loc ? { location: loc } : {}),
+  };
+}
 
 export function ensureOutlookTables(db: Db) {
   db.raw.exec('create table if not exists outlook_busy (source_key text primary key, graph_id text not null, start text not null, end text not null, user_deleted integer not null default 0)');
@@ -80,6 +103,8 @@ export function createOutlookSync(d: OutlookDeps) {
       try {
         let events;
         if (conn.level === 3) {
+          // The Windows app read desktop Outlook recently: that is fresher than the published calendar.
+          if (d.now() - Number(d.db.kvGet('outlook.desktopImport') ?? 0) < DESKTOP_FRESH_MS) return 0;
           const res = await d.fetchImpl(conn.icsUrl!.replace(/^webcal:/, 'https:'));
           if (!res.ok) throw new Error(`ics ${res.status}`);
           const today = now.toZonedDateTimeISO(d.zone).toPlainDate();
@@ -140,6 +165,7 @@ export function outlookRoutes(d: OutlookDeps, onChange: () => void = () => {}) {
       return c.json({
         graphConfigured: !!d.cfg, level: conn?.level ?? null, status: conn?.status ?? null, lastImport: conn?.lastImport ?? null,
         lastError: conn?.lastError ?? null, canWrite: conn?.level === 1 && conn.status === 'ok', settings: loadSettings(d.db),
+        desktopImport: Number(d.db.kvGet('outlook.desktopImport') ?? 0) || null,
       });
     });
     app.post('/api/outlook/connect', async (c) => {
@@ -186,7 +212,23 @@ export function outlookRoutes(d: OutlookDeps, onChange: () => void = () => {}) {
       void sync.reconcileNow().then(onChange, () => {});
       return c.json(next);
     });
+    // Company events the Windows app read from desktop Outlook (replaces the imported set, like an ICS import).
+    app.post('/api/outlook/desktop', async (c) => {
+      const b = (await c.req.json().catch(() => ({}))) as { events?: unknown };
+      const conn = loadConn(d.db);
+      if (conn && conn.level !== 3 && conn.status === 'ok') return c.json({ skipped: true }); // Graph reads it directly
+      if (!Array.isArray(b.events) || b.events.length > DESKTOP_MAX_EVENTS || !b.events.every(validDesktop)) return c.json({ error: '일정 형식이 올바르지 않습니다' }, 400);
+      const events = (b.events as DesktopEvent[]).map((e) => fromDesktop(e, d.zone));
+      const n = await serial(d.db, async () => {
+        const written = importExternal(d.hub, events, d.now());
+        d.db.kvSet('outlook.desktopImport', String(d.now()));
+        const cur = loadConn(d.db); if (cur) saveConn(d.db, { ...cur, status: 'ok', lastImport: d.now(), lastError: undefined });
+        return written;
+      });
+      if (n) onChange();
+      return c.json({ imported: n });
+    });
     app.post('/api/outlook/refresh', async (c) => { const n = await sync.importNow(); onChange(); return c.json({ imported: n }); });
-    app.delete('/api/outlook', async (c) => { await sync.removePlaceholders(); saveConn(d.db, null); importExternal(d.hub, [], d.now()); return c.json({ ok: true }); });
+    app.delete('/api/outlook', async (c) => { await sync.removePlaceholders(); saveConn(d.db, null); d.db.kvSet('outlook.desktopImport', '0'); importExternal(d.hub, [], d.now()); return c.json({ ok: true }); });
   };
 }

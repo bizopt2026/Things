@@ -131,3 +131,36 @@ test('outside the Windows app there is no PC Outlook switch', async ({ page }) =
   await freshApp(page, '/settings');
   await expect(outlook(page).getByRole('checkbox', { name: '이 PC의 Outlook에 바쁨 쓰기' })).toHaveCount(0);
 });
+
+test('in the Windows app, company events can be read from this PC’s Outlook and sent to the server', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __calls: unknown[]; __TAURI_INTERNALS__: unknown };
+    w.__calls = [];
+    w.__TAURI_INTERNALS__ = { invoke: async (cmd: string, args: unknown) => {
+      w.__calls.push({ cmd, args });
+      if (cmd === 'outlook_read_events') return [{ uid: 'TEAMS1', title: 'Teams 회의', start: 1796605200000, end: 1796607000000, allDay: false, location: 'Microsoft Teams' }];
+      return { created: 0, updated: 0, deleted: 0, error: null };
+    } };
+  });
+  await freshApp(page, '/settings');
+  const posted: unknown[] = [];
+  await page.route('**/api/outlook', (r) => r.fulfill({ json: { graphConfigured: false, level: 3, status: 'ok', lastImport: null, lastError: null, canWrite: false,
+    settings: { workHours: { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' }, busySubject: '바쁨' } } }));
+  await page.route('**/api/outlook/desktop', (r) => { posted.push(r.request().postDataJSON()); return r.fulfill({ json: { imported: 1 } }); });
+  await page.route('**/api/sync', (r) => r.fulfill({ json: { seq: 0, ops: [] } }));
+  await page.evaluate(() => localStorage.setItem('todo.conn', JSON.stringify({ server: location.origin, token: 't', deviceId: 'd' })));
+  await page.reload();
+  await page.locator('main').waitFor();
+
+  const read = outlook(page).getByRole('checkbox', { name: '이 PC의 Outlook에서 회사 일정 읽기' });
+  await expect(read).not.toBeChecked();
+  await read.check();
+  await expect(outlook(page)).toContainText('마지막 읽기');
+  expect(posted).toEqual([{ events: [{ uid: 'TEAMS1', title: 'Teams 회의', start: 1796605200000, end: 1796607000000, allDay: false, location: 'Microsoft Teams' }] }]);
+  const calls = await page.evaluate(() => (window as unknown as { __calls: { cmd: string; args: { from?: string; toExclusive?: string } }[] }).__calls);
+  const readCall = calls.find((c) => c.cmd === 'outlook_read_events')!;
+  expect(readCall.args.from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(readCall.args.toExclusive).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  // Writing busy time stayed off: nothing was asked to be written.
+  expect(calls.filter((c) => c.cmd === 'outlook_busy_sync').every((c) => (c.args as unknown as { wanted: unknown[] }).wanted.length === 0)).toBe(true);
+});

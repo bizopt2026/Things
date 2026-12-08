@@ -81,3 +81,53 @@ test('an ICS error appears right under the ICS field', async ({ page }) => {
   const id = await field.getAttribute('aria-describedby');
   await expect(page.locator(`#${id}`)).toBeVisible();
 });
+
+test('in the Windows app, busy time can be written to this PC’s Outlook and taken out again', async ({ page }) => {
+  // A fake Windows-app bridge that records what the page asks the shell to write.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __calls: unknown[]; __TAURI_INTERNALS__: unknown };
+    w.__calls = [];
+    w.__TAURI_INTERNALS__ = { invoke: async (cmd: string, args: unknown) => { w.__calls.push({ cmd, args }); return { created: 1, updated: 0, deleted: 0, error: null }; } };
+  });
+  await freshApp(page, '/settings');
+  await page.route('**/api/outlook', (r) => r.fulfill({ json: { graphConfigured: false, level: 3, status: 'ok', lastImport: null, lastError: null, canWrite: false,
+    settings: { workHours: { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' }, busySubject: '외근' } } }));
+  await page.route('**/api/sync', (r) => r.fulfill({ json: { seq: 0, ops: [] } }));
+  await page.evaluate(() => localStorage.setItem('todo.conn', JSON.stringify({ server: location.origin, token: 't', deviceId: 'd' })));
+  await page.reload();
+  await page.locator('main').waitFor();
+  await seed(page, `
+    const d = new Date(); d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+    const day = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    a.createEvent(store, { title: '치과', start: day + 'T10:00:00+09:00[Asia/Seoul]', end: day + 'T11:00:00+09:00[Asia/Seoul]', allDay: false, notes: '', alertMinutes: null, outlookBusy: 'auto' }); await store.flush();`);
+  const calls = () => page.evaluate(() => (window as unknown as { __calls: { cmd: string; args: { wanted: { start: string }[]; subject: string } }[] }).__calls);
+
+  const toggle = outlook(page).getByRole('checkbox', { name: '이 PC의 Outlook에 바쁨 쓰기' });
+  await expect(toggle).not.toBeChecked();
+  await expect(outlook(page)).toContainText('Windows 앱에서');
+  await toggle.check();
+  await expect(outlook(page)).toContainText('마지막 반영');
+  await expect(outlook(page)).not.toContainText('Windows 앱에서');
+  let last = (await calls()).at(-1)!;
+  expect(last.cmd).toBe('outlook_busy_sync');
+  expect(last.args.subject).toBe('외근');
+  expect(last.args.wanted).toHaveLength(1);
+  expect(last.args.wanted[0]!.start).toMatch(/T01:00:00Z$/); // 10:00 Seoul in UTC
+  expect(JSON.stringify(last.args)).not.toContain('치과');
+
+  // The event editor no longer warns on this PC: its Outlook gets the busy time.
+  await page.goto('/upcoming');
+  await page.getByText('치과').first().click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog')).not.toContainText('Outlook에 반영 안 됨');
+  await page.keyboard.press('Escape');
+
+  await page.goto('/settings');
+  await outlook(page).getByRole('checkbox', { name: '이 PC의 Outlook에 바쁨 쓰기' }).uncheck();
+  await expect.poll(async () => (await calls()).at(-1)!.args.wanted.length).toBe(0);
+});
+
+test('outside the Windows app there is no PC Outlook switch', async ({ page }) => {
+  await freshApp(page, '/settings');
+  await expect(outlook(page).getByRole('checkbox', { name: '이 PC의 Outlook에 바쁨 쓰기' })).toHaveCount(0);
+});

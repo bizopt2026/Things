@@ -8,6 +8,7 @@ import { Sheet } from './Sheet';
 import { atMinutes, fmtMin, minutesOf, parseHm, snap } from './zoned';
 import './calendar.css';
 import { busyNotMirrored, useOutlook } from '../../sync/outlook';
+import { desktopWriterOn } from '../../sync/desktopOutlook';
 
 type Open = { kind: 'event'; id?: string; start?: ZonedStr; allDay?: boolean } | { kind: 'time'; todoId: string } | null;
 interface CalCtx { openEvent(id?: string, start?: ZonedStr, allDay?: boolean): void; openTimeSheet(todoId: string): void; showOutlook(): void }
@@ -88,7 +89,7 @@ function EventEditor({ id, start, allDay: allDayInit, onClose }: { id?: string; 
     return ev;
   };
   const draft = build();
-  const notMirrored = !!draft && busyNotMirrored(outlook, { ...draft, id: existing?.id ?? 'new' }, zone);
+  const notMirrored = !!draft && !desktopWriterOn() && busyNotMirrored(outlook, { ...draft, id: existing?.id ?? 'new' }, zone);
   const save = () => {
     const ev = build();
     if (!ev) return;

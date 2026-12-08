@@ -3,7 +3,7 @@ import { ProjectLinks } from '../ProjectLinks';
 import { NAV } from '../nav';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Temporal } from '@js-temporal/polyfill';
-import { buildUpcoming, deadlineDate, itemStart, toZoned, type TimelineItem, type UpcomingDay } from '@todo/core';
+import { buildUpcoming, externalSourceLabel, deadlineDate, itemStart, toZoned, type TimelineItem, type UpcomingDay } from '@todo/core';
 import { useReplica } from '../../store/useStore';
 import { PageHead } from '../pages';
 import { TodoList } from '../list/ListView';
@@ -70,9 +70,9 @@ function Day({ d, today, opts }: { d: UpcomingDay; today: string; opts: (t: Upco
     const k = i.kind === 'block' ? i.block.id : i.kind === 'event' ? `${i.event.id}${i.start}` : i.event.id;
     return (
       <li key={k}>
-        <button className={`up-item ${i.kind}`} onClick={() => (i.kind === 'event' ? cal.openEvent(i.event.id) : i.kind === 'external' ? cal.showOutlook() : navigate(`/todo/${i.todo.id}`))}>
+        <button className={`up-item ${i.kind}`} onClick={() => (i.kind === 'event' ? cal.openEvent(i.event.id) : i.kind === 'external' ? cal.showExternal(i.event.id) : navigate(`/todo/${i.todo.id}`))}>
           <span className="up-time">{time}</span><span className="up-bar" aria-hidden /><span className="up-title">{label}</span>
-          {i.kind === 'external' && <span className="tl-tag">Outlook</span>}
+          {i.kind === 'external' && <span className="tl-tag">{externalSourceLabel(i.event.id)}</span>}
         </button>
       </li>
     );

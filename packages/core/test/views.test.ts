@@ -1,4 +1,4 @@
-import { buildToday, buildUpcoming } from '../src/views';
+import { buildToday, buildUpcoming, externalSourceLabel } from '../src/views';
 import type { CalendarEvent, ExternalEvent, TimeBlock } from '../src/model';
 import { ctx, todo, state, day } from './fixtures';
 
@@ -69,6 +69,11 @@ test('upcoming lists next occurrence of a repeating todo under repeats', () => {
 test('repeating event appears in today', () => {
   const e = ev({ start: z('2026-11-30T12:30:00'), end: z('2026-11-30T13:30:00'), repeat: { freq: 'weekly', interval: 1 } });
   expect(buildToday(state({ events: [e] }), ctx).timeline).toHaveLength(1);
+});
+
+test('externalSourceLabel names the source by id prefix', () => {
+  expect(externalSourceLabel('k:abc')).toBe('카카오');
+  expect(externalSourceLabel('o:abc')).toBe('Outlook');
 });
 
 test('upcoming lists an open project under its deadline date; done and trashed projects stay out', () => {

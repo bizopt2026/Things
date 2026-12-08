@@ -89,3 +89,6 @@ export function buildUpcoming(state: State, ctx: Ctx, days: number): UpcomingDay
   }
   return out;
 }
+
+/** Which service an imported external event came from, by id prefix (`k:` Kakao, otherwise Outlook). */
+export const externalSourceLabel = (id: string): 'Outlook' | '카카오' => (id.startsWith('k:') ? '카카오' : 'Outlook');

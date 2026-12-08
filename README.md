@@ -1,6 +1,6 @@
 # 띵즈 (Things)
 
-혼자 매일 쓰는 할 일·일정 앱. iPhone(홈 화면 웹앱)과 회사 Windows PC(Chrome 웹앱, Tauri 껍데기, Chrome 확장)를 한 서버로 동기화하고, 회사 Outlook 일정을 가져와 보여 주며, 업무 시간에 걸친 개인 일정은 Outlook에 “바쁨”으로 막아 둡니다.
+혼자 매일 쓰는 할 일·일정 앱. iPhone(홈 화면 웹앱)과 회사 Windows PC(Chrome 웹앱, Tauri 껍데기, Chrome 확장)를 한 서버로 동기화하고, 회사 Outlook 일정과 카카오 톡캘린더 일정을 가져와 보여 주며, 업무 시간에 걸친 개인 일정은 Outlook에 “바쁨”으로 막아 둡니다.
 
 - Things 같은 리스트: 수신함 · 오늘(+오늘 저녁) · 예정 · 언제든지 · 언젠가 · 완료 기록 · 프로젝트/영역/머리글 · 태그 · 휴지통 (이름 바꾸기·삭제는 되돌리기 가능)
 - 특정 시각 마감과 리마인더, 반복
@@ -14,7 +14,7 @@
 | 경로 | 내용 |
 |---|---|
 | `packages/core` | 모델, 리스트 규칙, 날짜 해석, 반복, 동기화(복제본·HLC) |
-| `packages/server` | Hono + SQLite 동기화 서버, 웹 푸시, Outlook 가져오기·바쁨 쓰기 |
+| `packages/server` | Hono + SQLite 동기화 서버, 웹 푸시, Outlook·카카오 가져오기·바쁨 쓰기 |
 | `packages/web` | React PWA |
 | `apps/windows` | Tauri 2 Windows 껍데기(트레이, 전역 단축키) |
 | `apps/chrome-extension` | Chrome MV3 확장 |

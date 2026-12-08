@@ -1,6 +1,6 @@
 .today-cal { margin: -4px 0 18px; }
 .allday { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.allday-pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 6px; font-size: 13px;
+.allday-pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 6px; font-size: var(--fs-small);
   background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text); }
 .allday-pill.external { background: var(--bg-hover); color: var(--text-2); }
 .timeline { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 6px 0; }
@@ -8,20 +8,20 @@
 .tl-seg { position: relative; }
 .tl-hour { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
 .tl-hour:first-child { border-top-color: transparent; }
-.tl-hour span { position: absolute; left: 0; top: -1px; width: 44px; font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.tl-hour span { position: absolute; left: 0; top: -1px; width: 44px; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .tl-now { position: absolute; left: 46px; right: 0; height: 2px; background: var(--due); z-index: 3; pointer-events: none; }
 .tl-now::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--due); }
 .tl-guide { position: absolute; left: 46px; right: 0; height: 0; border-top: 2px solid var(--accent); z-index: 4; pointer-events: none; }
-.tl-guide span { position: absolute; left: -46px; top: -9px; font-size: 11px; font-weight: 600; color: var(--accent-ink); background: var(--bg); padding: 0 2px; }
+.tl-guide span { position: absolute; left: -46px; top: -9px; font-size: var(--fs-xs); font-weight: 600; color: var(--accent-ink); background: var(--bg); padding: 0 2px; }
 .tl-item { position: absolute; display: flex; align-items: flex-start; gap: 6px; padding: 3px 8px; border-radius: 6px; overflow: hidden; text-align: left;
-  font-size: 13px; line-height: 16px; border: 1px solid color-mix(in srgb, var(--personal) 40%, var(--bg)); background: color-mix(in srgb, var(--personal) 12%, var(--bg)); color: var(--text); z-index: 2; }
+  font-size: var(--fs-small); line-height: 16px; border: 1px solid color-mix(in srgb, var(--personal) 40%, var(--bg)); background: color-mix(in srgb, var(--personal) 12%, var(--bg)); color: var(--text); z-index: 2; }
 .tl-item.short { align-items: center; padding-top: 0; padding-bottom: 0; }
 .tl-item.external { border-color: color-mix(in srgb, var(--outlook) 45%, var(--bg)); background: color-mix(in srgb, var(--outlook) 13%, var(--bg)); color: var(--text); }
 .tl-item.block { border-color: color-mix(in srgb, var(--star) 60%, var(--bg)); background: color-mix(in srgb, var(--star) 18%, var(--bg)); cursor: grab; touch-action: none; }
 .tl-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tl-time { color: var(--text-2); font-variant-numeric: tabular-nums; flex: none; }
 .tl-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.tl-tag { flex: none; font-size: 10px; font-weight: 600; letter-spacing: 0.02em; color: var(--text-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; line-height: 14px; }
+.tl-tag { flex: none; font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.02em; color: var(--text-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; line-height: 14px; }
 .tl-x { flex: none; width: 16px; height: 16px; border-radius: 4px; color: var(--text-3); opacity: 0; line-height: 14px; }
 .tl-item.block:hover .tl-x, .tl-item.block:focus-within .tl-x { opacity: 1; }
 .tl-resize { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; cursor: ns-resize; }
@@ -34,18 +34,18 @@
 .ee-title { width: 100%; border: 0; outline: 0; background: transparent; font-size: 18px; font-weight: 600; padding: 6px 8px; margin: 0 -8px 8px; width: calc(100% + 16px); border-radius: 8px; }
 .ee-title:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .ee-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
-.ee-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-2); }
+.ee-grid label { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-xs); color: var(--text-2); }
 .ee-grid label.wide { grid-column: 1 / -1; }
-.ee-grid label.ee-check { flex-direction: row; align-items: center; gap: 6px; font-size: 14px; color: var(--text); align-self: end; padding-bottom: 6px; }
-.ee-grid input:not([type=checkbox]), .ee-grid select, .ee-grid textarea { font: inherit; font-size: 14px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; min-height: 32px; }
+.ee-grid label.ee-check { flex-direction: row; align-items: center; gap: 6px; font-size: var(--fs-md); color: var(--text); align-self: end; padding-bottom: 6px; }
+.ee-grid input:not([type=checkbox]), .ee-grid select, .ee-grid textarea { font: inherit; font-size: var(--fs-md); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; min-height: 32px; }
 .ee-grid textarea { resize: vertical; }
 .sheet-actions { display: flex; gap: 8px; margin-top: 14px; }
-.sheet-actions button { height: 32px; padding: 0 14px; border-radius: 7px; font-size: 14px; color: var(--text-2); }
+.sheet-actions button { height: 32px; padding: 0 14px; border-radius: 7px; font-size: var(--fs-md); color: var(--text-2); }
 .sheet-actions button:hover { background: var(--bg-hover); }
 .sheet-actions .primary { background: var(--accent); color: #fff; }
 .sheet-actions .primary:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
 .sheet-actions .danger { color: var(--due); }
-.ee-warn { grid-column: 1 / -1; margin: 0; padding: 8px 10px; border-radius: 8px; font-size: 13px; line-height: 1.45; color: var(--text); background: color-mix(in srgb, var(--due) 12%, transparent); }
+.ee-warn { grid-column: 1 / -1; margin: 0; padding: 8px 10px; border-radius: 8px; font-size: var(--fs-small); line-height: 1.45; color: var(--text); background: color-mix(in srgb, var(--due) 12%, transparent); }
 .tl-item.block.done { opacity: 0.55; }
 .tl-item.block.done .tl-title { text-decoration: line-through; }
 .timeline.compact { border: 0; padding: 0; }
@@ -59,10 +59,10 @@
 .shortcuts { width: min(520px, 100%); max-height: 86dvh; overflow-y: auto; }
 .shortcuts .ee-title-static { font-size: 17px; margin: 2px 0 10px; }
 .sc-group { margin: 0 0 14px; }
-.sc-group h3 { font-size: 12px; font-weight: 600; color: var(--text-2); margin: 0 0 4px; }
+.sc-group h3 { font-size: var(--fs-xs); font-weight: 600; color: var(--text-2); margin: 0 0 4px; }
 .sc-group dl { margin: 0; display: grid; gap: 2px; }
 .sc-group dl > div { display: grid; grid-template-columns: 170px 1fr; align-items: baseline; gap: 12px; padding: 3px 0; }
-.sc-group dt, .sc-group dd { margin: 0; font-size: 14px; }
+.sc-group dt, .sc-group dd { margin: 0; font-size: var(--fs-md); }
 kbd { font: 12px/1.6 var(--font); font-variant-numeric: tabular-nums; padding: 1px 6px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; background: var(--bg); color: var(--text); white-space: nowrap; }
 
 /* Week columns are narrow: the title comes first, the time under it, and the grey fill alone marks Outlook. */
@@ -72,12 +72,12 @@ kbd { font: 12px/1.6 var(--font); font-variant-numeric: tabular-nums; padding: 1
 .timeline.compact .tl-item.short { justify-content: center; padding-top: 0; padding-bottom: 0; }
 
 /* Event editor: the rarely used fields fold under one row. */
-.ee-more { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; padding: 8px 0; text-align: left; font-size: 14px; color: var(--accent-ink); font-weight: 600; }
-.ee-more span { font-weight: 400; font-size: 13px; color: var(--text-2); }
+.ee-more { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; padding: 8px 0; text-align: left; font-size: var(--fs-md); color: var(--accent-ink); font-weight: 600; }
+.ee-more span { font-weight: 400; font-size: var(--fs-small); color: var(--text-2); }
 /* 시간 잡기: the chosen day's schedule, so a free slot can be picked without leaving the sheet. */
 .ts-day { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 10px 0 2px; }
-.ts-busy { font-size: 12px; font-variant-numeric: tabular-nums; padding: 2px 8px; border-radius: 6px; background: var(--bg-hover); color: var(--text-2); }
-.ts-free { font-size: 12px; color: var(--text-2); }
+.ts-busy { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; padding: 2px 8px; border-radius: 6px; background: var(--bg-hover); color: var(--text-2); }
+.ts-free { font-size: var(--fs-xs); color: var(--text-2); }
 .time-sheet .ee-warn { margin-top: 10px; }
 .tl-x { display: grid; place-items: center; }
 .tl-x .icon { width: 11px; height: 11px; }

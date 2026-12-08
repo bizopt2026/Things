@@ -1,32 +1,32 @@
 .popover { position: absolute; z-index: 30; background: var(--bg-card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-card);
   padding: 10px; width: 264px; }
-.popover-input { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: var(--bg); outline: 0; font-size: 14px; }
+.popover-input { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: var(--bg); outline: 0; font-size: var(--fs-md); }
 .popover-input:focus { border-color: var(--accent); }
-.popover-hint { font-size: 12px; color: var(--text-2); margin: 4px 2px 6px; }
+.popover-hint { font-size: var(--fs-xs); color: var(--text-2); margin: 4px 2px 6px; }
 .popover-list { display: flex; flex-direction: column; margin: 4px 0; }
-.popover-item { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 6px; font-size: 14px; text-align: left; }
+.popover-item { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 6px; font-size: var(--fs-md); text-align: left; }
 .popover-item:hover, .popover-item:focus-visible { background: var(--bg-hover); }
 .popover-item .icon { width: 15px; height: 15px; }
 .popover-foot { display: flex; justify-content: space-between; margin-top: 6px; }
-.popover-foot button { font-size: 13px; padding: 4px 8px; border-radius: 6px; color: var(--text-2); }
+.popover-foot button { font-size: var(--fs-small); padding: 4px 8px; border-radius: 6px; color: var(--text-2); }
 .popover-foot button.primary { color: #fff; background: var(--accent); }
 .cal { position: relative; }
 .cal-nav { position: absolute; right: 0; top: -2px; display: flex; gap: 2px; }
 .cal-nav button { width: 24px; height: 24px; border-radius: 6px; color: var(--text-2); }
 .cal-nav button:hover { background: var(--bg-hover); }
-.cal-title { font-size: 13px; font-weight: 600; margin: 2px 4px 6px; }
+.cal-title { font-size: var(--fs-small); font-weight: 600; margin: 2px 4px 6px; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
-.cal-wd { font-size: 11px; color: var(--text-3); }
-.cal-day { height: 28px; border-radius: 6px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.cal-wd { font-size: var(--fs-xs); color: var(--text-3); }
+.cal-day { height: 28px; border-radius: 6px; font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
 .cal-day:hover { background: var(--bg-hover); }
 .cal-day.past { color: var(--text-3); }
 .cal-day.today { color: var(--accent-ink); font-weight: 700; }
 .cal-day.sel { background: var(--accent); color: #fff; }
 .seg { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0; }
-.seg button { padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); font-size: 13px; }
+.seg button { padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); font-size: var(--fs-small); }
 .seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-.field { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); margin: 6px 0; }
-.field select, .field input { border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; background: var(--bg); font-size: 13px; }
+.field { display: flex; align-items: center; gap: 8px; font-size: var(--fs-small); color: var(--text-2); margin: 6px 0; }
+.field select, .field input { border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; background: var(--bg); font-size: var(--fs-small); }
 .cal-day:disabled { color: var(--text-3); opacity: 0.45; cursor: default; background: none; }
 .popover-scrim { display: none; }
 

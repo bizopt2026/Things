@@ -2,16 +2,16 @@
 .sidebar { width: 248px; flex: none; background: var(--bg-side); border-right: 1px solid var(--line); display: flex; flex-direction: column;
   padding: 20px 10px 10px; overflow-y: auto; }
 .side-group { margin-bottom: 18px; }
-.side-item { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: 6px; color: var(--text); font-size: 14px; }
+.side-item { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: 6px; color: var(--text); font-size: var(--fs-md); }
 .side-item:hover { background: var(--bg-hover); }
 .side-item[aria-current="page"] { background: rgba(0,0,0,.07); font-weight: 600; }
 @media (prefers-color-scheme: dark) { .side-item[aria-current="page"] { background: rgba(255,255,255,.09); } }
-.side-item .count { margin-left: auto; color: var(--text-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+.side-item .count { margin-left: auto; color: var(--text-3); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
 .side-area { font-weight: 600; }
 .side-area .icon { color: var(--text-2); }
 .side-group.area .side-item:not(.side-area) { padding-left: 24px; }
 .side-footer { margin-top: auto; display: flex; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
-.side-footer button { white-space: nowrap; height: 30px; padding: 0 10px; border-radius: 6px; color: var(--text-2); font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
+.side-footer button { white-space: nowrap; height: 30px; padding: 0 10px; border-radius: 6px; color: var(--text-2); font-size: var(--fs-small); display: inline-flex; align-items: center; gap: 6px; }
 .side-footer button:hover { background: var(--bg-hover); color: var(--text); }
 .icon { width: 18px; height: 18px; flex: none; }
 .main { flex: 1; overflow-y: auto; position: relative; }
@@ -39,12 +39,12 @@
 .home-actions { display: flex; justify-content: flex-end; padding: 0 8px 12px; }
 .home-actions button { color: var(--accent-ink); font-size: 16px; padding: 6px 8px; }
 .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #2c2c2e; color: #fff;
-  border-radius: 10px; padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 14px; font-size: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.25); z-index: 50; }
+  border-radius: 10px; padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 14px; font-size: var(--fs-md); box-shadow: 0 8px 30px rgba(0,0,0,.25); z-index: 50; }
 .toast button { color: #8ab4ff; font-weight: 600; padding: 4px 6px; }
 .pie { width: 16px; height: 16px; flex: none; }
 .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); display: inline-block; }
 .sync-dot.idle { background: var(--done); } .sync-dot.offline { background: var(--star); } .sync-dot.error { background: var(--due); }
-.ghost-btn { color: var(--text-2); font-size: 13px; padding: 6px 10px; border-radius: 6px; }
+.ghost-btn { color: var(--text-2); font-size: var(--fs-small); padding: 6px 10px; border-radius: 6px; }
 .ghost-btn:hover { background: var(--bg-hover); color: var(--text); }
 .head-action { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
 .head-action .icon { width: 14px; height: 14px; }
@@ -57,11 +57,11 @@
 /* Today header date sits on the title's baseline. */
 .page-date { font-size: 15px; color: var(--text-2); font-variant-numeric: tabular-nums; align-self: flex-end; padding-bottom: 5px; }
 .section-title.overdue { color: var(--due); }
-.empty-hint { font-size: 13px; color: var(--text-2); }
-.empty-hint kbd { font-size: 11px; }
+.empty-hint { font-size: var(--fs-small); color: var(--text-2); }
+.empty-hint kbd { font-size: var(--fs-xs); }
 .on-touch { display: none; }
 @media (pointer: coarse) { .on-fine { display: none; } .on-touch { display: inline; } }
-.sync-word { font-size: 12px; color: var(--due); margin-right: 4px; }
+.sync-word { font-size: var(--fs-xs); color: var(--due); margin-right: 4px; }
 /* names typed in place: page titles, headings */
 .name-input { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; width: 100%; min-width: 0; outline: none; border-radius: 4px; }
 .name-input::placeholder { color: var(--text-3); }

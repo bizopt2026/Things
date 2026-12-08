@@ -7,7 +7,8 @@ export default defineConfig({
     react(),
     VitePWA({
       strategies: 'injectManifest', srcDir: 'src', filename: 'sw.ts', registerType: 'autoUpdate', injectRegister: false,
-      injectManifest: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
+      // Pretendard subsets (~90 files) are cached on first use by sw.ts, not precached.
+      injectManifest: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], globIgnores: ['**/PretendardVariable.subset.*'] },
       manifest: {
         name: '할 일', short_name: '할 일', lang: 'ko', display: 'standalone', start_url: '/today', scope: '/',
         theme_color: '#FFFFFF', background_color: '#FFFFFF',

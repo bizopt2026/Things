@@ -6,11 +6,13 @@ import type { Hub } from '../hub';
 import type { Env } from '../app';
 import { openToken, sealToken } from '../outlook/crypto';
 import { importExternal } from '../outlook/importer';
+import { parseIcs } from '../outlook/ics';
 import { IMPORT_AHEAD_DAYS, IMPORT_BACK_DAYS } from '../outlook/routes';
 import { exchangeKakaoCode, fromKakao, kakaoAuthorizeUrl, kakaoClient, KakaoAuthError, KakaoTokenError, refreshKakaoTokens, type KakaoClient, type KakaoConfig, type KakaoEvent, type KakaoTokens } from './api';
 
 export interface KakaoDeps { db: Db; hub: Hub; adminSecret: string; cfg?: KakaoConfig; fetchImpl: typeof fetch; now: () => number; zone: string }
-export interface KakaoConn { sealed: string; status: 'ok' | 'reauth' | 'error'; lastImport?: number; lastError?: string }
+/** `sealed`: OAuth tokens (API connection); `ics`: the sealed private iCal address. One or the other. */
+export interface KakaoConn { sealed?: string; ics?: string; status: 'ok' | 'reauth' | 'error'; lastImport?: number; lastError?: string }
 const PENDING_TTL = 10 * 60_000;
 /** Kakao refuses an events query spanning more than 31 days. */
 const MAX_CHUNK_DAYS = 30;
@@ -46,7 +48,7 @@ function connectedKakao(d: KakaoDeps): KakaoClient | null {
   const getToken = async () => {
     const c = loadConn(d.db)!;
     let t: KakaoTokens;
-    try { t = openToken(d.adminSecret, c.sealed) as KakaoTokens; }
+    try { t = openToken(d.adminSecret, c.sealed ?? '') as KakaoTokens; }
     catch { // sealed under a different ADMIN_SECRET: only a new sign-in helps
       saveConn(d.db, { ...c, status: 'reauth', lastError: '서버 비밀번호가 바뀌어 다시 연결해야 합니다' });
       throw new KakaoAuthError('sealed token unreadable');
@@ -61,6 +63,15 @@ function connectedKakao(d: KakaoDeps): KakaoClient | null {
   return kakaoClient(getToken, d.fetchImpl);
 }
 
+/** Events of the Talk Calendar's iCal address for the import window, keyed by UID (+ occurrence). */
+async function icsEvents(d: KakaoDeps, url: string) {
+  const res = await d.fetchImpl(url.replace(/^webcal:/i, 'https:'));
+  if (!res.ok) throw new Error(`ics ${res.status}`);
+  const today = Temporal.Instant.fromEpochMilliseconds(d.now()).toZonedDateTimeISO(d.zone).toPlainDate();
+  const from = today.subtract({ days: IMPORT_BACK_DAYS }).toString(), to = today.add({ days: IMPORT_AHEAD_DAYS }).toString();
+  return parseIcs(await res.text(), from, to, d.zone).map(({ id, ...e }) => ({ ...e, sourceId: id }));
+}
+
 export function createKakaoSync(d: KakaoDeps) {
   return {
     /** Pull Talk Calendar events for [−7d, +60d] into `external` (k: rows); returns the number of ops written. */
@@ -69,6 +80,7 @@ export function createKakaoSync(d: KakaoDeps) {
   async function importJob(): Promise<number> {
     const conn = loadConn(d.db);
     if (!conn || conn.status === 'reauth') return 0;
+    if (conn.ics) return importIcs(conn.ics);
     const k = connectedKakao(d); if (!k) return 0;
     try {
       const today = Temporal.Instant.fromEpochMilliseconds(d.now()).toZonedDateTimeISO(d.zone).toPlainDate();
@@ -78,7 +90,6 @@ export function createKakaoSync(d: KakaoDeps) {
       for (const [from, to] of importWindows(today, d.zone)) {
         for (const e of await k.listEvents(from, to, d.zone)) byId.set(kakaoSourceId(e), e); // an occurrence on a chunk boundary comes twice
       }
-      logShape([...byId.values()]);
       const events = [...byId.entries()]
         .filter(([, e]) => !(e.calendar_id && subscribed.has(e.calendar_id)))
         .map(([sourceId, e]) => ({ ...fromKakao(e, d.zone), sourceId }));
@@ -92,16 +103,17 @@ export function createKakaoSync(d: KakaoDeps) {
       return 0;
     }
   }
-}
-
-/** Field names (never titles or other text) of events missing an id or title, to see the real response shape. */
-function logShape(events: KakaoEvent[]) {
-  const odd = events.filter((e) => !e.id || !e.title);
-  if (!odd.length) return;
-  const e = odd[0] as unknown as Record<string, unknown>;
-  const kinds = Object.fromEntries(Object.entries(e).map(([k, v]) => [k, Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v === 'object' ? `{${Object.keys(v as object).join(',')}}` : typeof v]));
-  const meta = { type: e.type, is_host: e.is_host, is_recur_event: e.is_recur_event, all_day: (e.time as { all_day?: boolean } | undefined)?.all_day };
-  console.log('kakao shape', JSON.stringify({ total: events.length, missing: odd.length, fields: kinds, meta }));
+  async function importIcs(sealed: string): Promise<number> {
+    try {
+      const n = importExternal(d.hub, await icsEvents(d, openToken(d.adminSecret, sealed) as string), d.now(), 'k:');
+      const c = loadConn(d.db); if (c) saveConn(d.db, { ...c, status: 'ok', lastImport: d.now(), lastError: undefined });
+      return n;
+    } catch (e) {
+      console.error('kakao ics import', String(e));
+      const c = loadConn(d.db); if (c) saveConn(d.db, { ...c, status: 'error', lastError: String((e as Error).message) });
+      return 0;
+    }
+  }
 }
 
 /**
@@ -135,7 +147,7 @@ export function kakaoRoutes(d: KakaoDeps, onChange: () => void = () => {}) {
   return (app: Hono<Env>) => {
     app.get('/api/kakao', (c) => {
       const conn = loadConn(d.db);
-      return c.json({ configured: !!d.cfg, connected: !!conn, status: conn?.status ?? null, lastImport: conn?.lastImport ?? null, lastError: conn?.lastError ?? null });
+      return c.json({ configured: !!d.cfg, connected: !!conn, source: conn ? (conn.ics ? 'ics' : 'api') : null, status: conn?.status ?? null, lastImport: conn?.lastImport ?? null, lastError: conn?.lastError ?? null });
     });
     app.post('/api/kakao/connect', (c) => {
       if (!d.cfg) return c.json({ error: 'kakao not configured' }, 400);
@@ -158,6 +170,22 @@ export function kakaoRoutes(d: KakaoDeps, onChange: () => void = () => {}) {
       }
       void sync.importNow().then(onChange).catch(() => {});
       return c.html(page('카카오에 연결했습니다', '이 창을 닫고 앱으로 돌아가세요.'));
+    });
+    // The Talk Calendar's private iCal address: titled events, no Kakao app needed. Saved only if it works.
+    app.post('/api/kakao/ics', async (c) => {
+      const url = ((await c.req.json().catch(() => ({}))) as { url?: string }).url?.trim();
+      if (!url || !/^(https|webcal):\/\//i.test(url)) return c.json({ error: 'iCal 주소(https:// 또는 webcal://)를 넣어 주세요' }, 400);
+      const ok = await serial(d.db, async () => {
+        try {
+          const events = await icsEvents(d, url);
+          saveConn(d.db, { ics: sealToken(d.adminSecret, url), status: 'ok', lastImport: d.now() });
+          d.db.kvSet('kakao.pending', 'null');
+          importExternal(d.hub, events, d.now(), 'k:');
+          return true;
+        } catch (e) { console.error('kakao ics', String(e)); return false; }
+      });
+      onChange();
+      return ok ? c.json({ ok: true }) : c.json({ error: '이 주소에서 일정을 가져오지 못했습니다. 카카오톡에서 복사한 iCal 주소인지 확인하세요.' }, 400);
     });
     app.post('/api/kakao/refresh', async (c) => { const n = await sync.importNow(); onChange(); return c.json({ imported: n }); });
     app.delete('/api/kakao', async (c) => {

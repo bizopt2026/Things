@@ -2,27 +2,27 @@
 .sidebar { width: 248px; flex: none; background: var(--bg-side); border-right: 1px solid var(--line); display: flex; flex-direction: column;
   padding: 20px 10px 10px; overflow-y: auto; }
 .side-group { margin-bottom: 18px; }
-.side-item { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: 6px; color: var(--text); font-size: 14px; }
+.side-item { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: 6px; color: var(--text); font-size: var(--fs-md); }
 .side-item:hover { background: var(--bg-hover); }
-.side-item[aria-current="page"] { background: rgba(0,0,0,.07); font-weight: 600; }
+.side-item[aria-current="page"] { background: rgba(0,0,0,.07); font-weight: var(--fw-semibold); }
 @media (prefers-color-scheme: dark) { .side-item[aria-current="page"] { background: rgba(255,255,255,.09); } }
-.side-item .count { margin-left: auto; color: var(--text-3); font-size: 13px; font-variant-numeric: tabular-nums; }
-.side-area { font-weight: 600; }
+.side-item .count { margin-left: auto; color: var(--text-3); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
+.side-area { font-weight: var(--fw-semibold); }
 .side-area .icon { color: var(--text-2); }
 .side-group.area .side-item:not(.side-area) { padding-left: 24px; }
 .side-footer { margin-top: auto; display: flex; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
-.side-footer button { white-space: nowrap; height: 30px; padding: 0 10px; border-radius: 6px; color: var(--text-2); font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
+.side-footer button { white-space: nowrap; height: 30px; padding: 0 10px; border-radius: 6px; color: var(--text-2); font-size: var(--fs-small); display: inline-flex; align-items: center; gap: 6px; }
 .side-footer button:hover { background: var(--bg-hover); color: var(--text); }
 .icon { width: 18px; height: 18px; flex: none; }
 .main { flex: 1; overflow-y: auto; position: relative; }
 .page { max-width: 760px; margin: 0 auto; padding: 56px 48px 120px; }
 .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
-.page-head h1 { font-size: var(--fs-title); font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+.page-head h1 { font-size: var(--fs-title); font-weight: var(--fw-bold); margin: 0; letter-spacing: -0.025em; line-height: 1.2; }
 .page-head .icon { width: 26px; height: 26px; }
 .page-notes { color: var(--text-2); margin: -8px 0 20px 38px; white-space: pre-wrap; }
 .empty { color: var(--text-3); text-align: center; margin-top: 18vh; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .empty .icon { width: 44px; height: 44px; opacity: .35; }
-.section-title { font-size: 15px; font-weight: 700; color: var(--text); margin: 28px 0 6px 2px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
+.section-title { font-size: var(--fs-base); font-weight: var(--fw-semibold); color: var(--text); margin: 28px 0 6px 2px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
   display: flex; align-items: center; gap: 8px; }
 .section-title .icon { width: 16px; height: 16px; }
 .section-title.evening { color: var(--text); }
@@ -31,37 +31,37 @@
 @media (max-width: 899px) {
   .sidebar { display: none; }
   .page { padding: calc(12px + env(safe-area-inset-top)) 18px 140px; }
-  .back { display: inline-flex; align-items: center; gap: 2px; color: var(--accent-ink); height: 40px; font-size: 17px; margin-left: -6px; }
+  .back { display: inline-flex; align-items: center; gap: 2px; color: var(--accent-ink); height: 40px; font-size: var(--fs-lg); margin-left: -6px; }
 }
 .home { padding: calc(20px + env(safe-area-inset-top)) 12px 140px; }
-.home .side-item { height: 46px; font-size: 17px; border-radius: 10px; }
+.home .side-item { height: 46px; font-size: var(--fs-lg); border-radius: 10px; }
 .home .side-group { background: var(--bg-side); border-radius: 12px; padding: 4px; }
 .home-actions { display: flex; justify-content: flex-end; padding: 0 8px 12px; }
-.home-actions button { color: var(--accent-ink); font-size: 16px; padding: 6px 8px; }
+.home-actions button { color: var(--accent-ink); font-size: var(--fs-input); padding: 6px 8px; }
 .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #2c2c2e; color: #fff;
-  border-radius: 10px; padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 14px; font-size: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.25); z-index: 50; }
-.toast button { color: #8ab4ff; font-weight: 600; padding: 4px 6px; }
+  border-radius: 10px; padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 14px; font-size: var(--fs-md); box-shadow: 0 8px 30px rgba(0,0,0,.25); z-index: 50; }
+.toast button { color: #8ab4ff; font-weight: var(--fw-semibold); padding: 4px 6px; }
 .pie { width: 16px; height: 16px; flex: none; }
 .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); display: inline-block; }
 .sync-dot.idle { background: var(--done); } .sync-dot.offline { background: var(--star); } .sync-dot.error { background: var(--due); }
-.ghost-btn { color: var(--text-2); font-size: 13px; padding: 6px 10px; border-radius: 6px; }
+.ghost-btn { color: var(--text-2); font-size: var(--fs-small); padding: 6px 10px; border-radius: 6px; }
 .ghost-btn:hover { background: var(--bg-hover); color: var(--text); }
 .head-action { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
 .head-action .icon { width: 14px; height: 14px; }
 
 /* iOS zooms into any focused field under 16px: keep text fields at 16px on phones. */
 @media (max-width: 899px) {
-  input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select { font-size: 16px !important; }
+  input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select { font-size: var(--fs-input) !important; }
 }
 
 /* Today header date sits on the title's baseline. */
-.page-date { font-size: 15px; color: var(--text-2); font-variant-numeric: tabular-nums; align-self: flex-end; padding-bottom: 5px; }
+.page-date { font-size: var(--fs-base); color: var(--text-2); font-variant-numeric: tabular-nums; align-self: flex-end; padding-bottom: 5px; }
 .section-title.overdue { color: var(--due); }
-.empty-hint { font-size: 13px; color: var(--text-2); }
-.empty-hint kbd { font-size: 11px; }
+.empty-hint { font-size: var(--fs-small); color: var(--text-2); }
+.empty-hint kbd { font-size: var(--fs-xs); }
 .on-touch { display: none; }
 @media (pointer: coarse) { .on-fine { display: none; } .on-touch { display: inline; } }
-.sync-word { font-size: 12px; color: var(--due); margin-right: 4px; }
+.sync-word { font-size: var(--fs-xs); color: var(--due); margin-right: 4px; }
 /* names typed in place: page titles, headings */
 .name-input { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; width: 100%; min-width: 0; outline: none; border-radius: 4px; }
 .name-input::placeholder { color: var(--text-3); }
@@ -73,7 +73,7 @@
 .menu-list { grid-template-columns: 1fr !important; }
 .popover-item.danger { color: var(--due); }
 .confirm-text { margin: 0; color: var(--text-2); font-size: var(--fs-small); }
-.sheet-actions .danger.solid { background: var(--due); color: #fff; font-weight: 600; margin-left: auto; }
+.sheet-actions .danger.solid { background: var(--due); color: #fff; font-weight: var(--fw-semibold); margin-left: auto; }
 .section-title.heading-title { display: flex; align-items: center; gap: 6px; }
 .heading-title .name-input { font-weight: inherit; }
 .heading-title .icon-btn { width: 26px; height: 26px; opacity: 0; }
@@ -82,7 +82,21 @@
 .section-count { margin-left: 8px; font-weight: 400; color: var(--text-3); font-variant-numeric: tabular-nums; }
 /* Polish */
 /* Beats the phone rule that keeps fields at 16px (no zoom on focus): a title is already larger. */
-.page-head h1 input.name-input:not([type=checkbox]):not([type=radio]):not([type=range]) { font-size: var(--fs-title) !important; font-weight: 700; }
+.page-head h1 input.name-input:not([type=checkbox]):not([type=radio]):not([type=range]) { font-size: var(--fs-title) !important; font-weight: var(--fw-bold); }
 .section-title .name-input { font-size: inherit; }
-.area-projects { margin: 0 0 12px; }
-.area-projects .side-item { font-size: var(--fs); height: var(--row-h); padding: 0 6px; margin-left: -6px; }
+.project-links { margin: 0 0 12px; }
+.project-links .side-item { font-size: var(--fs); height: var(--row-h); padding: 0 6px; margin-left: -6px; }
+
+/* Text buttons get a full touch target on coarse pointers; the label stays the same size. */
+@media (pointer: coarse) {
+  .ghost-btn, .side-footer button, .home-actions button, .head-action { min-height: 44px; display: inline-flex; align-items: center; }
+}
+.ghost-btn.with-icon { display: inline-flex; align-items: center; gap: 4px; }
+.ghost-btn.with-icon .icon { width: 14px; height: 14px; }
+/* Project deadline sits under the title, on the same indent as the notes. */
+.page-meta { position: relative; display: flex; align-items: center; gap: 8px; margin: -8px 0 16px 38px; }
+@media (min-width: 900px) { .page-meta .popover { left: 0; top: calc(100% + 4px); } }
+.project-links .side-item .deadline { margin-left: auto; font-size: var(--fs-small); color: var(--text-2); }
+.project-links .side-item .deadline.soon, .project-links .side-item .deadline.overdue { color: var(--due); }
+.project-links .side-item .deadline .icon { width: 13px; height: 13px; }
+.page-meta + .page-notes { margin-top: -6px; }

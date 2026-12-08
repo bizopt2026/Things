@@ -82,7 +82,7 @@ export class TodoServer extends DurableObject<Env> {
       db, hub: this.hub, adminSecret: env.ADMIN_SECRET ?? '', now: Date.now,
       extend: (a, h) => { pushRoutes(db)(a); outlookRoutes(outlookDeps)(a); kakaoRoutes(kakaoDeps)(a); void h; },
     });
-    this.scheduler = createScheduler({ db, hub: this.hub, send: webPushSender(db, env.VAPID_SUBJECT ?? 'mailto:admin@localhost'), now: Date.now });
+    this.scheduler = createScheduler({ db, hub: this.hub, send: webPushSender(db, env.VAPID_SUBJECT ?? 'mailto:admin@localhost'), now: Date.now, zone });
     this.hub.subscribe((seq) => {
       const msg = JSON.stringify({ type: 'changed', seq });
       for (const ws of ctx.getWebSockets()) { try { ws.send(msg); } catch { /* closing */ } }

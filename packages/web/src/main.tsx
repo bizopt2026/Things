@@ -10,7 +10,9 @@ import { App } from './ui/App';
 import { QuickProvider } from './ui/quick/QuickEntry';
 import { CalendarProvider } from './ui/today/EventEditor';
 import { startSync } from './sync/start';
+import { startDesktopOutlook } from './sync/desktopOutlook';
 import { registerSW } from 'virtual:pwa-register';
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './ui/tokens.css';
 
 
@@ -19,6 +21,7 @@ const store = await Store.open(idbPersist());
 window.addEventListener('pagehide', () => void store.flush());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void store.flush(); });
 startSync(store);
+startDesktopOutlook(store);
 if (import.meta.env.PROD && 'serviceWorker' in navigator) registerSW({ immediate: true });
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

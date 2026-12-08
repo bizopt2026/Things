@@ -1,6 +1,7 @@
 import { ConfirmSheet } from '../manage';
 import { useEffect, useState } from 'react';
 import type { Conn } from '../../sync/connection';
+import { desktopInvoke, serverWrites, setDesktopOutlook, syncDesktopOutlook, useDesktopOutlook } from '../../sync/desktopOutlook';
 import { connectGraph, connectIcs, disconnectOutlook, importOutlookNow, refreshOutlook, saveOutlookSettings, useOutlook, type OutlookStatus } from '../../sync/outlook';
 
 const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
@@ -61,15 +62,18 @@ export function OutlookSection({ conn }: { conn: Conn }) {
     return () => { window.removeEventListener('focus', on); document.removeEventListener('visibilitychange', on); };
   }, [conn]);
 
+  const desk = useDesktopOutlook();
+  const inShell = !!desktopInvoke();
   if (!o) return <section className="set-card" aria-label="Outlook"><h2>Outlook</h2><p className="set-sub">불러오는 중…</p></section>;
   const connected = o.level !== null;
   return (
     <section className="set-card" aria-label="Outlook">
       <h2>Outlook</h2>
       <p className="set-status" role="status" aria-label="Outlook 상태">{statusLine(o)}</p>
-      {connected && !o.canWrite && (
-        <p className="set-note">이 단계에서는 Outlook에 바쁨을 쓰지 않습니다. 업무 시간의 개인 일정은 직접 막아 두세요.</p>
+      {connected && !o.canWrite && !(inShell && desk.on) && (
+        <p className="set-note">이 단계에서는 서버가 Outlook에 바쁨을 쓰지 않습니다. 업무 시간의 개인 일정은 직접 막아 두거나, Windows 앱에서 “이 PC의 Outlook에 바쁨 쓰기”를 켜세요.</p>
       )}
+      {inShell && !serverWrites(o) && <DesktopWriter />}
       {o.lastError && o.status !== 'ok' && <p className="set-error" role="alert">{o.lastError}</p>}
 
       <div className="set-actions">
@@ -121,5 +125,25 @@ export function OutlookSection({ conn }: { conn: Conn }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** Windows app only: write busy time straight into desktop (classic) Outlook on this PC. */
+function DesktopWriter() {
+  const d = useDesktopOutlook();
+  const status = d.running ? 'Outlook에 반영하는 중…'
+    : d.error ? null
+    : d.on && d.lastRun ? `마지막 반영 ${when(d.lastRun)}` : null;
+  return (
+    <div className="set-desktop">
+      <label className="set-check">
+        <input type="checkbox" checked={d.on} disabled={d.running} onChange={(e) => void setDesktopOutlook(e.target.checked)} />
+        이 PC의 Outlook에 바쁨 쓰기
+      </label>
+      <p className="set-sub">이 PC의 클래식 Outlook에 직접 씁니다(회사 계정 동의 필요 없음). 앱이 켜져 있을 때 반영되며, 끄면 앞으로의 바쁨 일정을 지웁니다.</p>
+      {status && <p className="set-sub" role="status">{status}</p>}
+      {d.error && <p className="set-error" role="alert">{d.error}</p>}
+      {d.on && <button className="set-btn" disabled={d.running} onClick={() => void syncDesktopOutlook()}>지금 반영</button>}
+    </div>
   );
 }

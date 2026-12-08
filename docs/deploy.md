@@ -92,6 +92,20 @@ tailscale funnel --bg 8787
 
 토큰은 서버 DB에만 AES-256-GCM으로 암호화해 저장합니다. Outlook에는 설정한 문구(기본 “바쁨”)만 비공개·바쁨 상태로 쓰고, 개인 일정의 제목·장소·메모는 보내지 않습니다.
 
+### Azure 없이: Windows 앱이 이 PC의 Outlook에 쓰기
+
+회사가 Graph 쓰기를 막았거나 ICS로 연결했다면, Windows 앱(Tauri 껍데기)이 회사 PC의 **클래식 Outlook**에 바쁨을 직접 씁니다. Microsoft 로그인·동의가 필요 없습니다.
+
+1. 회사 PC에 Windows 앱을 설치하고 서버를 연결합니다.
+2. 앱 설정 → Outlook → **“이 PC의 Outlook에 바쁨 쓰기”**를 켭니다.
+3. 업무 시간의 개인 일정·시간 블록이 Outlook 기본 일정에 설정한 문구(기본 “바쁨”)로, 비공개·바쁨·알림 없음으로 들어갑니다. 제목·장소·메모는 쓰지 않습니다.
+
+- 앱이 켜져 있을 때(트레이에 있어도 됨) 바뀐 지 몇 초 뒤, 그리고 5분마다 맞춥니다. “로그인 시 실행”을 켜 두세요.
+- Outlook에서 직접 지운 바쁨은 다시 만들지 않습니다. 끄면 앞으로의 바쁨을 지우고, 지난 것은 남깁니다.
+- 앱은 PowerShell로 Outlook의 COM 개체를 씁니다. **새 Outlook**(new Outlook for Windows)에는 이 기능이 없어 안 되고, 회사가 PowerShell이나 Outlook 자동화를 막아 두었으면 설정에 오류가 보입니다.
+- 서버가 Graph로 쓸 수 있는 연결(Outlook 1단계)이면 이 기능은 쓰지 않습니다(두 번 쓰지 않도록).
+- 어떤 바쁨을 썼는지는 PC의 앱 설정 폴더 `outlook_busy.json`에 남습니다.
+
 ## 3-1. 카카오 앱 등록 (톡캘린더 가져오기용)
 
 1. [Kakao Developers](https://developers.kakao.com)에서 **애플리케이션 추가하기**로 앱을 만듭니다.

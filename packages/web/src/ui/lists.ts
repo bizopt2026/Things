@@ -1,4 +1,4 @@
-import { effectiveWhen, isAnytime, isInbox, isSomeday, isToday, type Ctx, type State, type Todo } from '@todo/core';
+import { dueProjects, effectiveWhen, isAnytime, isInbox, isSomeday, isToday, type Ctx, type State, type Todo } from '@todo/core';
 
 export const byOrder = (a: { order: string }, b: { order: string }) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0);
 export const openTodosOf = (s: State, projectId: string) => s.todos.filter((t) => !t.trashedAt && t.location.kind === 'project' && t.location.projectId === projectId);
@@ -10,7 +10,8 @@ export function projectProgress(s: State, projectId: string): number {
 export function counts(s: State, ctx: Ctx) {
   let inbox = 0, today = 0;
   for (const t of s.todos) { if (isInbox(t, s, ctx)) inbox++; if (isToday(t, s, ctx)) today++; }
-  return { inbox, today };
+  // Projects due today or overdue are listed on 오늘, so they count there too.
+  return { inbox, today: today + dueProjects(s, ctx).length };
 }
 export const inboxTodos = (s: State, ctx: Ctx) => s.todos.filter((t) => isInbox(t, s, ctx)).sort(byOrder);
 export const somedayTodos = (s: State, ctx: Ctx) => s.todos.filter((t) => isSomeday(t, s, ctx)).sort(byOrder);

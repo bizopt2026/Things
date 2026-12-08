@@ -1,19 +1,20 @@
 .up-day { margin-top: 22px; }
 .up-day.is-empty { margin-top: 10px; }
-.up-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 15px; font-weight: 700; }
-.up-num { font-size: 26px; font-weight: 700; width: 2ch; text-align: right; flex: none; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-.up-day.is-empty .up-num { font-size: 17px; color: var(--text-3); }
-.up-day.is-empty .up-head { color: var(--text-3); font-weight: 600; }
-.up-sub { color: var(--text-3); font-weight: 500; font-size: 13px; }
+.up-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: var(--fs-base); font-weight: var(--fw-semibold); }
+.up-num { font-size: 26px; font-weight: var(--fw-bold); width: 2ch; text-align: right; flex: none; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.up-day.is-empty .up-num { font-size: var(--fs-lg); color: var(--text-3); }
+.up-day.is-empty .up-head { color: var(--text-3); font-weight: var(--fw-semibold); }
+.up-sub { color: var(--text-3); font-weight: var(--fw-medium); font-size: var(--fs-small); }
 .up-items { list-style: none; margin: 4px 0; padding: 0; }
 .up-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 2px 6px; border-radius: 6px; text-align: left; }
 .up-item:hover { background: var(--bg-hover); }
-.up-time { width: 44px; color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.up-time { width: 44px; color: var(--text-2); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
 .up-bar { width: 3px; align-self: stretch; margin: 3px 0; border-radius: 2px; background: var(--accent); }
 .up-item.external .up-bar { background: var(--text-3); }
 .up-item.block .up-bar { background: var(--star); }
 .up-item.external .up-title { color: var(--text-2); }
 .up-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.up-repeat { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 6px; color: var(--text-3); font-size: 14px; }
+.up-repeat { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 6px; color: var(--text-3); font-size: var(--fs-md); }
 .up-repeat .icon { width: 14px; height: 14px; }
 .up-more { height: 1px; }
+.up-day .project-links { margin: 4px 0 0; }

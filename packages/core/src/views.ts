@@ -1,5 +1,5 @@
 import { Temporal } from '@js-temporal/polyfill';
-import type { CalendarEvent, Ctx, ExternalEvent, State, TimeBlock, Todo } from './model';
+import type { CalendarEvent, Ctx, ExternalEvent, Project, State, TimeBlock, Todo } from './model';
 import { effectiveWhen, isEvening, isToday } from './lists';
 import { expandEventOccurrences, nextTodoOccurrence } from './recurrence';
 import { deadlineDate, todayIn, toZoned, type DateStr, type ZonedStr } from './time';
@@ -8,14 +8,14 @@ export type TimelineItem =
   | { kind: 'event'; event: CalendarEvent; start: ZonedStr; end: ZonedStr }
   | { kind: 'external'; event: ExternalEvent }
   | { kind: 'block'; block: TimeBlock; todo: Todo };
-export interface TodayView { allDay: TimelineItem[]; timeline: TimelineItem[]; todos: Todo[]; evening: Todo[] }
-export interface UpcomingDay { date: DateStr; timeline: TimelineItem[]; todos: Todo[]; deadlines: Todo[]; repeats: Todo[] }
+export interface TodayView { allDay: TimelineItem[]; timeline: TimelineItem[]; todos: Todo[]; evening: Todo[]; /** Open projects due today or overdue, soonest first. */ projects: Project[] }
+export interface UpcomingDay { date: DateStr; timeline: TimelineItem[]; todos: Todo[]; deadlines: Todo[]; repeats: Todo[]; /** Open projects due this day. */ projects: Project[] }
 
 const KIND_RANK = { external: 0, event: 1, block: 2 } as const;
 export const itemStart = (i: TimelineItem): ZonedStr => (i.kind === 'event' ? i.start : i.kind === 'external' ? i.event.start : i.block.start);
 const itemEnd = (i: TimelineItem): ZonedStr => (i.kind === 'event' ? i.end : i.kind === 'external' ? i.event.end : i.block.end);
 const isAllDay = (i: TimelineItem) => i.kind !== 'block' && i.event.allDay;
-const byOrder = (a: Todo, b: Todo) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0);
+const byOrder = <T extends { order: string }>(a: T, b: T) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0);
 
 /** True when [start, end) overlaps the local day `date` in `zone`. */
 export function overlapsDay(start: ZonedStr, end: ZonedStr, date: DateStr, zone: string): boolean {
@@ -42,11 +42,20 @@ export function itemsOn(state: State, date: DateStr, zone: string): TimelineItem
     toZoned(itemStart(a)).epochMilliseconds - toZoned(itemStart(b)).epochMilliseconds || KIND_RANK[a.kind] - KIND_RANK[b.kind]);
 }
 
+/** Open projects whose deadline is today or already past, soonest first. They belong to Today and its count. */
+export function dueProjects(state: State, ctx: Ctx): Project[] {
+  const today = todayIn(ctx.now, ctx.zone);
+  const due = (p: Project) => deadlineDate(p.deadline!, ctx.zone);
+  return state.projects.filter((p) => p.status === 'open' && !p.trashedAt && p.deadline && due(p) <= today)
+    .sort((a, b) => (due(a) < due(b) ? -1 : due(a) > due(b) ? 1 : byOrder(a, b)));
+}
+
 export function buildToday(state: State, ctx: Ctx): TodayView {
   const today = todayIn(ctx.now, ctx.zone);
   const items = itemsOn(state, today, ctx.zone);
   const inToday = state.todos.filter((t) => isToday(t, state, ctx)).sort(byOrder);
   return {
+    projects: dueProjects(state, ctx),
     allDay: items.filter(isAllDay),
     timeline: items.filter((i) => !isAllDay(i)),
     todos: inToday.filter((t) => !isEvening(t, state, ctx)),
@@ -64,6 +73,7 @@ export function buildUpcoming(state: State, ctx: Ctx, days: number): UpcomingDay
   const start = Temporal.PlainDate.from(todayIn(ctx.now, ctx.zone));
   const out: UpcomingDay[] = [];
   const open = state.todos.filter((t) => t.status === 'open' && !t.trashedAt);
+  const dueProjects = state.projects.filter((p) => p.status === 'open' && !p.trashedAt && p.deadline);
   for (let i = 1; i <= days; i++) {
     const date = start.add({ days: i }).toString();
     const whenOn = (t: Todo) => { const w = effectiveWhen(t, state); return w.kind === 'date' && w.date === date; };
@@ -73,8 +83,9 @@ export function buildUpcoming(state: State, ctx: Ctx, days: number): UpcomingDay
       todos: open.filter(whenOn).sort(byOrder),
       deadlines: open.filter((t) => t.deadline && deadlineDate(t.deadline, ctx.zone) === date && !whenOn(t)).sort(byOrder),
       repeats: open.filter((t) => t.repeat && nextRepeatDate(t, ctx.zone) === date).sort(byOrder),
+      projects: dueProjects.filter((p) => deadlineDate(p.deadline!, ctx.zone) === date).sort(byOrder),
     };
-    if (d.timeline.length || d.todos.length || d.deadlines.length || d.repeats.length) out.push(d);
+    if (d.timeline.length || d.todos.length || d.deadlines.length || d.repeats.length || d.projects.length) out.push(d);
   }
   return out;
 }

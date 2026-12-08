@@ -1,5 +1,7 @@
 //! Helpers shared by the Windows shell. No Tauri or Windows APIs here, so `cargo test` runs anywhere.
 
+pub mod outlook_busy;
+
 /// Percent-encodes a query value (RFC 3986 unreserved characters stay as they are).
 pub fn encode(s: &str) -> String {
     let mut out = String::with_capacity(s.len());

@@ -49,7 +49,7 @@ const app = createApp({
 const server = serve({ fetch: app.fetch, port });
 attachWs(server as never, db, hub);
 
-const scheduler = createScheduler({ db, hub, send: webPushSender(db, env.VAPID_SUBJECT ?? 'mailto:admin@localhost'), now: Date.now });
+const scheduler = createScheduler({ db, hub, send: webPushSender(db, env.VAPID_SUBJECT ?? 'mailto:admin@localhost'), now: Date.now, zone });
 let running = false;
 const runAlerts = async () => {
   if (running) return;

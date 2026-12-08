@@ -10,6 +10,7 @@ import { PageHead } from '../pages';
 import { GearIcon } from '../icons';
 import { useUi } from '../uiState';
 import { OutlookSection } from './OutlookSection';
+import { SolboxSection } from './SolboxSection';
 import './settings.css';
 
 const STATUS = SYNC_TEXT;
@@ -26,6 +27,7 @@ export function SettingsPage() {
       <SyncSection conn={conn} setConn={setConn} />
       {conn ? <NotifySection conn={conn} /> : <NeedsSync title="알림" what="마감·일정 알림은 서버가 보냅니다. 받으려면" />}
       {conn ? <OutlookSection conn={conn} /> : <NeedsSync title="Outlook" what="회사 일정은 서버가 가져옵니다. 가져오고 바쁨을 표시하려면" />}
+      <SolboxSection />
       {isIos() && !isStandalone() && (
         <section className="set-card hint" aria-label="홈 화면에 추가">
           <h2>iPhone에 설치하기</h2>

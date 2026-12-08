@@ -11,15 +11,16 @@ import { TagPicker } from './TagPicker';
 import { WhenPicker, whenText } from '../pickers/WhenPicker';
 import { DeadlinePicker } from '../pickers/DeadlinePicker';
 import { RepeatPicker, repeatText } from '../pickers/RepeatPicker';
-import { CalendarIcon, CheckIcon, ChecklistIcon, ClockIcon, FlagIcon, LinkIcon, MoonIcon, RepeatIcon, StarIcon, TagIcon, BoxIcon } from '../icons';
+import { CalendarIcon, CheckIcon, ChecklistIcon, ClockIcon, FlagIcon, LinkIcon, MoonIcon, RepeatIcon, StarIcon, TagIcon, BoxIcon, NoteIcon } from '../icons';
 import { useCalendar } from '../today/EventEditor';
+import { loadSolbox, solboxLink } from '../../sync/solbox';
 import './card.css';
 
 type Panel = CardPanel;
 
 export function TodoCard({ todo }: { todo: Todo }) {
   const store = useStoreInstance();
-  const { tags } = useReplica().state;
+  const replicaState = useReplica().state; const { tags } = replicaState;
   const ui = useUi();
   const ctx = useCtx(); const today = todayStr(ctx); const cal = useCalendar();
   const [panel, setPanel] = useState<Panel>(ui.cardPanel);
@@ -52,6 +53,7 @@ export function TodoCard({ todo }: { todo: Todo }) {
   const dl = todo.deadline ? deadlineLabel(todo.deadline, ctx) : null;
   const tagNames = todo.tagIds.map((id) => tags.find((t) => t.id === id)).filter(Boolean);
   const togglePanel = (p: Panel) => setPanel((x) => (x === p ? null : p));
+  const solbox = solboxLink(todo, replicaState, loadSolbox(), ctx.zone);
 
   return (
     <motion.div ref={ref} className="card" role="group" aria-label="할 일 편집" initial={{ opacity: 0.6, scale: 0.99 }} animate={{ opacity: 1, scale: 1 }}
@@ -68,6 +70,7 @@ export function TodoCard({ todo }: { todo: Todo }) {
         {todo.links.map((l) => <a key={l.url} className="card-link" href={l.url} target="_blank" rel="noopener noreferrer"><LinkIcon />{l.title || l.url}</a>)}
         {(todo.checklist.length > 0 || checklistKick > 0) &&
           <Checklist items={todo.checklist} focusNew={checklistKick} onChange={(checklist) => updateTodo(store, todo.id, { checklist }, '체크리스트 변경')} />}
+        {solbox && <a className="card-solbox" href={solbox} target="_blank" rel="noopener noreferrer"><NoteIcon />솔박스에 기록</a>}
       </div>
       <div className="card-foot">
         <div className="chips">

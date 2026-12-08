@@ -40,7 +40,7 @@
 .home-actions button { color: var(--accent-ink); font-size: var(--fs-input); padding: 6px 8px; }
 .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #2c2c2e; color: #fff;
   border-radius: 10px; padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 14px; font-size: var(--fs-md); box-shadow: 0 8px 30px rgba(0,0,0,.25); z-index: 50; }
-.toast button { color: #8ab4ff; font-weight: var(--fw-semibold); padding: 4px 6px; }
+.toast button, .toast .toast-link { color: #8ab4ff; font-weight: var(--fw-semibold); padding: 4px 6px; text-decoration: none; }
 .pie { width: 16px; height: 16px; flex: none; }
 .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); display: inline-block; }
 .sync-dot.idle { background: var(--done); } .sync-dot.offline { background: var(--star); } .sync-dot.error { background: var(--due); }

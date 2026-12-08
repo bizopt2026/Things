@@ -7,6 +7,7 @@ import { useUi } from '../uiState';
 import { TODO_MIME, getDragTodo, setDragTodo, useDragTodo } from '../dragState';
 import { useCalendar } from './EventEditor';
 import { atMinutes, fmtMin, minutesOf, snap } from './zoned';
+import { HOLD_MS, SLOP_PX } from '../gestures';
 
 export const HOUR_PX = 40;
 const DRAG_HOURS: [number, number] = [7, 22];
@@ -102,23 +103,44 @@ export function Timeline({ items, date, ctx, label, hours, compact }: { items: T
                   <div key={key(p.item)} className={`tl-item block${height < 30 ? ' short' : ''}${todo.status === 'done' ? ' done' : ''}`} style={style} tabIndex={0} aria-label={`${title(p.item)} ${time} 시간 블록${todo.status === 'done' ? ' (완료)' : ''}`}
                     onPointerDown={(ev) => {
                       if ((ev.target as HTMLElement).closest('button')) return;
+                      const el = ev.currentTarget, pid = ev.pointerId;
                       const resize = (ev.target as HTMLElement).classList.contains('tl-resize');
-                      const y0 = ev.clientY; let moved = false;
-                      ev.currentTarget.setPointerCapture(ev.pointerId);
+                      const x0 = ev.clientX, y0 = ev.clientY; let moved = false;
+                      // A finger picks a block up only after a long press, so a swipe that starts on it still scrolls the page.
+                      const touch = ev.pointerType === 'touch';
+                      let lifted = !touch;
+                      const stopScroll = (t: TouchEvent) => t.preventDefault();
+                      const lift = () => {
+                        lifted = true; el.classList.add('lifted'); navigator.vibrate?.(10);
+                        try { el.setPointerCapture(pid); } catch { /* pointer gone */ }
+                        document.addEventListener('touchmove', stopScroll, { passive: false });
+                      };
+                      const hold = touch ? setTimeout(lift, HOLD_MS) : undefined;
+                      if (!touch) el.setPointerCapture(pid);
+                      const end = () => {
+                        clearTimeout(hold); el.classList.remove('lifted'); setLive(null);
+                        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', end);
+                        document.removeEventListener('touchmove', stopScroll);
+                      };
                       const move = (m: PointerEvent) => {
+                        if (m.pointerId !== pid) return;
+                        if (!lifted) { if (Math.hypot(m.clientX - x0, m.clientY - y0) > SLOP_PX) end(); return; } // a scroll: leave it to the page
                         const d = snap(((m.clientY - y0) / HOUR_PX) * 60);
                         if (Math.abs(m.clientY - y0) > 4) moved = true;
                         setLive(resize ? { id: b.id, s: p.s, e: Math.max(p.s + 15, p.e + d) } : { id: b.id, s: Math.max(0, p.s + d), e: Math.max(0, p.s + d) + (p.e - p.s) });
                       };
                       const up = (m: PointerEvent) => {
-                        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
+                        if (m.pointerId !== pid) return;
+                        const wasLifted = lifted; end();
                         const d = snap(((m.clientY - y0) / HOUR_PX) * 60);
-                        setLive(null);
-                        if (!moved) { ui.select(todo.id); if (ev.pointerType !== 'mouse') ui.setOpenCard(todo.id); return; } // a finger tap opens the to-do
-                        if (resize) updateBlock(store, b.id, b.start, atMinutes(date, Math.max(p.s + 15, p.e + d), zone));
-                        else { const ns = Math.max(0, p.s + d); updateBlock(store, b.id, atMinutes(date, ns, zone), atMinutes(date, ns + (p.e - p.s), zone)); }
+                        if (!moved) {
+                          if (touch && wasLifted) return; // held without moving: put it back
+                          ui.select(todo.id); if (ev.pointerType !== 'mouse') ui.setOpenCard(todo.id); return; // a finger tap opens the to-do
+                        }
+                        if (resize) { const ne = Math.max(p.s + 15, p.e + d); updateBlock(store, b.id, b.start, atMinutes(date, ne, zone)); ui.showToast(`시간 블록 길이를 바꿨습니다: ${fmtMin(p.s)}–${fmtMin(ne)}`); }
+                        else { const ns = Math.max(0, p.s + d); updateBlock(store, b.id, atMinutes(date, ns, zone), atMinutes(date, ns + (p.e - p.s), zone)); ui.showToast(`시간 블록을 옮겼습니다: ${fmtMin(ns)}–${fmtMin(ns + (p.e - p.s))}`); }
                       };
-                      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+                      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', end);
                     }}
                     onDoubleClick={() => { ui.select(todo.id); ui.setOpenCard(todo.id); }}
                     onKeyDown={(ev) => {
@@ -128,8 +150,8 @@ export function Timeline({ items, date, ctx, label, hours, compact }: { items: T
                       if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
                       ev.preventDefault(); ev.stopPropagation();
                       const d = ev.key === 'ArrowUp' ? -15 : 15;
-                      if (ev.shiftKey) updateBlock(store, b.id, b.start, atMinutes(date, Math.max(p.s + 15, p.e + d), zone));
-                      else { const ns = Math.min(Math.max(0, p.s + d), 1440 - (p.e - p.s)); updateBlock(store, b.id, atMinutes(date, ns, zone), atMinutes(date, ns + (p.e - p.s), zone)); }
+                      if (ev.shiftKey) { const ne = Math.max(p.s + 15, p.e + d); updateBlock(store, b.id, b.start, atMinutes(date, ne, zone)); ui.showToast(`시간 블록 길이를 바꿨습니다: ${fmtMin(p.s)}–${fmtMin(ne)}`); }
+                      else { const ns = Math.min(Math.max(0, p.s + d), 1440 - (p.e - p.s)); updateBlock(store, b.id, atMinutes(date, ns, zone), atMinutes(date, ns + (p.e - p.s), zone)); ui.showToast(`시간 블록을 옮겼습니다: ${fmtMin(ns)}–${fmtMin(ns + (p.e - p.s))}`); }
                     }}>
                     <span className="tl-time">{fmtMin(s)}</span><span className="tl-title">{title(p.item)}</span>
                     <button className="tl-x" aria-label="시간 블록 지우기" title="시간 블록 지우기 (Delete)" onClick={() => { deleteBlock(store, b.id); ui.showToast('시간 블록을 지웠습니다'); }}><XIcon /></button>

@@ -10,7 +10,9 @@ export function Sheet({ label, onClose, children, className = '' }: { label: str
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     // A finger: focus the sheet itself, so no date wheel or keyboard pops up and no option looks pre-chosen.
-    if (finePointer()) ref.current?.querySelector<HTMLElement>('input, select, textarea, button')?.focus(); else ref.current?.focus();
+    // A sheet with nothing to type into (e.g. the shortcuts list) takes focus itself, so Escape reaches its handler.
+    const first = finePointer() ? ref.current?.querySelector<HTMLElement>('input, select, textarea, button') : null;
+    (first ?? ref.current)?.focus();
     return () => prev?.focus?.();
   }, []);
   return (

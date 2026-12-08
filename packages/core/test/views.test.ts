@@ -91,3 +91,9 @@ test('today lists open projects due today or already overdue, soonest first; lat
   ] }), ctx);
   expect(v.projects.map((x) => x.id)).toEqual(['late', 'due']);
 });
+test('a malformed imported or personal event is skipped, not fatal, and the rest of the day still shows', () => {
+  const bad = ext({ id: 'x2', title: '깨진 일정', start: '2026-12-07T09:00:00+09:00', end: '2026-12-07T10:00:00+09:00' });
+  const badEv = ev({ id: 'e2', start: 'not-a-time', end: 'not-a-time' });
+  const v = buildToday(state({ events: [ev({}), badEv], external: [ext({}), bad] }), ctx);
+  expect(v.timeline.map((i) => (i.kind === 'block' ? '' : i.event.id))).toEqual(['x1', 'e1']);
+});

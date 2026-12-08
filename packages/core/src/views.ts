@@ -27,16 +27,19 @@ export function overlapsDay(start: ZonedStr, end: ZonedStr, date: DateStr, zone:
 }
 
 
-/** Timed and all-day items on one date: Outlook events, personal event occurrences and time blocks. */
+/** Runs `f`, or gives `fallback` when one malformed record (e.g. an imported time without its zone) would throw. */
+function tolerant<T>(f: () => T, fallback: T): T { try { return f(); } catch { return fallback; } }
+
+/** Timed and all-day items on one date: Outlook events, personal event occurrences and time blocks. Malformed records are skipped, never fatal. */
 export function itemsOn(state: State, date: DateStr, zone: string): TimelineItem[] {
   const items: TimelineItem[] = [];
-  for (const x of state.external) if (overlapsDay(x.start, x.end, date, zone)) items.push({ kind: 'external', event: x });
+  for (const x of state.external) if (tolerant(() => overlapsDay(x.start, x.end, date, zone), false)) items.push({ kind: 'external', event: x });
   for (const ev of state.events)
-    if (!ev.trashedAt) for (const o of expandEventOccurrences(ev, date, date, zone))
-      if (overlapsDay(o.start, o.end, date, zone)) items.push({ kind: 'event', event: ev, start: o.start, end: o.end });
+    if (!ev.trashedAt) for (const o of tolerant(() => expandEventOccurrences(ev, date, date, zone), []))
+      if (tolerant(() => overlapsDay(o.start, o.end, date, zone), false)) items.push({ kind: 'event', event: ev, start: o.start, end: o.end });
   for (const b of state.blocks) {
     const t = state.todos.find((x) => x.id === b.todoId);
-    if (t && !t.trashedAt && !b.trashedAt && overlapsDay(b.start, b.end, date, zone)) items.push({ kind: 'block', block: b, todo: t });
+    if (t && !t.trashedAt && !b.trashedAt && tolerant(() => overlapsDay(b.start, b.end, date, zone), false)) items.push({ kind: 'block', block: b, todo: t });
   }
   return items.sort((a, b) =>
     toZoned(itemStart(a)).epochMilliseconds - toZoned(itemStart(b)).epochMilliseconds || KIND_RANK[a.kind] - KIND_RANK[b.kind]);

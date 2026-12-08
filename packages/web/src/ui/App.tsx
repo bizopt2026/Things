@@ -5,6 +5,7 @@ import { Sidebar } from './Sidebar';
 import { HomeList } from './HomeList';
 import { AnytimePage, AreaPage, InboxPage, LogbookPage, TrashPage, ProjectPage, SomedayPage, TodayPage, useCreateHere } from './pages';
 import { Toast } from './Toast';
+import { ErrorBoundary } from './ErrorBoundary';
 import { useUi } from './uiState';
 import { useReplica, useStoreInstance } from '../store/useStore';
 import { homePath } from './finder/Finder';
@@ -72,7 +73,7 @@ export function App() {
   switch (a) {
     case undefined: page = isWide ? null : <HomeList />; break;
     case 'inbox': case 'add': page = <InboxPage />; break;
-    case 'today': page = <TodayPage timeline={<TodayCalendar />} />; break;
+    case 'today': page = <TodayPage timeline={<ErrorBoundary label="오늘 일정" compact><TodayCalendar /></ErrorBoundary>} />; break;
     case 'upcoming': page = <UpcomingPage />; break;
     case 'week': page = <WeekPage />; break;
     case 'anytime': page = <AnytimePage />; break;
@@ -84,12 +85,12 @@ export function App() {
     case 'settings': page = <SettingsPage />; break;
     case 'tag': page = <TagPage id={b!} key={b} />; break;
     case 'todo': page = null; break;
-    default: page = <TodayPage timeline={<TodayCalendar />} />;
+    default: page = <TodayPage timeline={<ErrorBoundary label="오늘 일정" compact><TodayCalendar /></ErrorBoundary>} />;
   }
   return (
     <div className="app">
       {isWide && <Sidebar />}
-      <main className="main" onClick={(e) => { if (e.target === e.currentTarget) { ui.select(null); ui.setOpenCard(null); } }}>{page}</main>
+      <main className="main" onClick={(e) => { if (e.target === e.currentTarget) { ui.select(null); ui.setOpenCard(null); } }}><ErrorBoundary key={route.path} label="이 화면">{page}</ErrorBoundary></main>
       {!isWide && !ui.selecting && !ui.openCard && !ui.whenSheet && <MagicPlus />}
       <SelectionBar />
       {ui.whenSheet && <WhenSheet ids={ui.whenSheet} onClose={() => ui.setWhenSheet(null)} />}

@@ -2,7 +2,7 @@
 // Build first: `npm run build:web`. Deploy: `npx wrangler deploy`. Secret: `npx wrangler secret put ADMIN_SECRET`.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "things-todo",
+  "name": "things",
   "main": "packages/server/worker/index.ts",
   "compatibility_date": "2025-09-01",
   "compatibility_flags": ["nodejs_compat"],

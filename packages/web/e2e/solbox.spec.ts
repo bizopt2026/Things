@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { freshApp } from './helpers';
+import { freshApp, openSetting } from './helpers';
 
 /** Saves the in-page store before a full page load, so seeded data survives it. */
 const goto = async (page: Page, path: string) => { await page.evaluate(() => (window as any).__todo.store.flush()); await page.goto(path); };
@@ -16,6 +16,7 @@ test('finishing a 업무 to-do offers 솔박스에 기록 with the text filled i
     return { work, home, pid };
   });
   const section = page.getByRole('region', { name: '솔박스' });
+  await openSetting(page, '솔박스');
   await section.getByLabel('솔박스 주소').fill('https://solbox.corp:8443/');
   await expect(section.getByText('“업무” 영역과 그 안 프로젝트의 할 일이 대상입니다.')).toBeVisible();
   await section.getByRole('button', { name: '저장' }).click();

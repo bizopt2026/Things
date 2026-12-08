@@ -86,7 +86,9 @@ export function setDeadline(s: Store, id: string, d?: Deadline) {
 
 export function moveTodo(s: Store, id: string, location: Location, place?: { before?: string; after?: string }) {
   const order = orderBetween(s, s.replica.state.todos.filter((t) => t.id !== id), place);
-  updateTodo(s, id, { location, order }, '이동');
+  // 언제든지 with no project/area only means "not in 수신함": a real place (or 수신함 itself) replaces it.
+  const cur = s.replica.state.todos.find((t) => t.id === id);
+  updateTodo(s, id, { location, order, ...(cur?.when.kind === 'anytime' ? { when: { kind: 'none' as const } } : {}) }, '이동');
 }
 export function reorderTodo(s: Store, id: string, place: { before?: string; after?: string }) {
   updateTodo(s, id, { order: orderBetween(s, s.replica.state.todos.filter((t) => t.id !== id), place) }, '순서 변경');

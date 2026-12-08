@@ -9,7 +9,7 @@ import { finePointer } from './Popover';
 
 export function whenText(w: When, today: string, ctx: ReturnType<typeof useCtx>): string {
   if (w.kind === 'someday') return '언젠가';
-  if (w.kind === 'none') return '';
+  if (w.kind === 'none' || w.kind === 'anytime') return '';
   if (w.date <= today) return w.evening ? '오늘 저녁' : '오늘';
   return dateLabel(w.date, ctx);
 }

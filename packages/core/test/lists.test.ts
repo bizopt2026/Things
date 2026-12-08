@@ -66,3 +66,8 @@ test('liveState hides deleted areas, projects, headings and tags, and keeps iden
   const clean = { ...(base as object), tags: [] } as never;
   expect(liveState(clean)).toBe(clean);
 });
+test('a 언제든지 to-do with no project or area is in Anytime, not Inbox or Today', () => {
+  const t = todo({ location: { kind: 'inbox' }, when: { kind: 'anytime' } });
+  const s = state({ todos: [t] });
+  expect([isAnytime(t, s, ctx), isInbox(t, s, ctx), isToday(t, s, ctx), isSomeday(t, s, ctx)]).toEqual([true, false, false, false]);
+});

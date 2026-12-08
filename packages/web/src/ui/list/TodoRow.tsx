@@ -63,7 +63,7 @@ export const TodoRow = forwardRef<HTMLDivElement, { todo: Todo } & RowOptions>(f
         if (lastPointer.current === 'touch') ui.setOpenCard(todo.id); // tap opens the card, as on iPhone
       }} onDoubleClick={() => { ui.select(todo.id); ui.setOpenCard(todo.id); }}>
       {ui.selecting && <span className="sel-dot" aria-hidden><CheckIcon /></span>}
-      {!ui.selecting && <button role="checkbox" aria-checked={checked} aria-label={`${todo.title || '새 할 일'} 완료`}
+      {!ui.selecting && <button role="checkbox" aria-checked={checked} aria-label={`${todo.title || '새 할 일'} 완료로 표시`}
         className={`check${todo.status === 'canceled' ? ' canceled' : ''}`} onClick={onCheck} onDoubleClick={(e) => e.stopPropagation()}>
         <CheckIcon />
       </button>}
@@ -73,9 +73,9 @@ export const TodoRow = forwardRef<HTMLDivElement, { todo: Todo } & RowOptions>(f
         {editing ? <TitleInput todo={todo} /> : (
           <span className={`row-title${todo.title ? '' : ' placeholder'}`}>{todo.title || '새 할 일'}</span>
         )}
-        {context && <span className="row-context">{context}</span>}
+        {context && <span className="row-context" id={`row-desc-${todo.id}`}>{context}</span>}
       </div>
-      <div className="row-meta">
+      <div className="row-meta" id={`row-meta-${todo.id}`}>
         {tagNames.slice(0, 2).map((t) => <span key={t} className="tag-pill">{t}</span>)}
         {tagNames.length > 2 && <span className="tag-pill">+{tagNames.length - 2}</span>}
         {todo.notes && <NoteIcon aria-label="메모" />}

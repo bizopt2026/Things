@@ -60,7 +60,7 @@ export function TodoCard({ todo }: { todo: Todo }) {
       transition={{ duration: 0.16 }}
       onKeyDown={(e) => { if (e.key === 'Escape' && !panel) { e.stopPropagation(); close(); } }}>
       <div className="card-head">
-        <button role="checkbox" aria-checked={checked} aria-label={`${todo.title || '새 할 일'} 완료`} className="check" onClick={() => ui.toggleComplete(todo.id)}><CheckIcon /></button>
+        <button role="checkbox" aria-checked={checked} aria-label={`${todo.title || '새 할 일'} 완료로 표시`} className="check" onClick={() => ui.toggleComplete(todo.id)}><CheckIcon /></button>
         <input ref={titleRef} className="card-title" value={title} placeholder="새 할 일" aria-label="할 일 제목"
           onChange={(e) => setTitle(e.target.value)} onBlur={saveTitle}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); close(); } }} />
@@ -81,12 +81,12 @@ export function TodoCard({ todo }: { todo: Todo }) {
           {tagNames.map((t) => <button key={t!.id} className="chip" onClick={() => togglePanel('tags')}><TagIcon />{t!.title}</button>)}
         </div>
         <div className="tools" role="toolbar" aria-label="속성">
-          <button aria-label="태그" title="태그" onClick={() => togglePanel('tags')}><TagIcon /></button>
-          <button aria-label="체크리스트" title="체크리스트" onClick={() => setChecklistKick((n) => n + 1)}><ChecklistIcon /></button>
-          <button aria-label="언제" title="언제 (S)" onClick={() => togglePanel('when')}><CalendarIcon /></button>
-          <button aria-label="마감" title="마감 (D)" onClick={() => togglePanel('deadline')}><FlagIcon /></button>
-          <button aria-label="반복" title="반복" onClick={() => togglePanel('repeat')}><RepeatIcon /></button>
-          <button aria-label="시간 잡기" title="시간 잡기 (B)" onClick={() => cal.openTimeSheet(todo.id)}><ClockIcon /></button>
+          <button aria-label="태그" title="태그" onClick={() => togglePanel('tags')}><TagIcon /><span className="tool-label" aria-hidden>태그</span></button>
+          <button aria-label="체크리스트" title="체크리스트" onClick={() => setChecklistKick((n) => n + 1)}><ChecklistIcon /><span className="tool-label" aria-hidden>체크</span></button>
+          <button aria-label="언제" title="언제 (S)" onClick={() => togglePanel('when')}><CalendarIcon /><span className="tool-label" aria-hidden>언제</span></button>
+          <button aria-label="마감" title="마감 (D)" onClick={() => togglePanel('deadline')}><FlagIcon /><span className="tool-label" aria-hidden>마감</span></button>
+          <button aria-label="반복" title="반복" onClick={() => togglePanel('repeat')}><RepeatIcon /><span className="tool-label" aria-hidden>반복</span></button>
+          <button aria-label="시간 잡기" title="시간 잡기 (B)" onClick={() => cal.openTimeSheet(todo.id)}><ClockIcon /><span className="tool-label" aria-hidden>시간</span></button>
         </div>
       </div>
       <div className="card-pop">

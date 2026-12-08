@@ -1,5 +1,5 @@
 import { XIcon } from '../icons';
-import { useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { externalSourceLabel, type Ctx, type TimelineItem } from '@todo/core';
 import { useStoreInstance } from '../../store/useStore';
 import { addBlock, deleteBlock, updateBlock } from '../../store/actions';
@@ -49,7 +49,8 @@ export function layout(items: TimelineItem[], date: string, zone: string, draggi
 }
 
 /** One day's timeline. `hours` pins the shown range (week view columns line up); `compact` drops the hour gutter. */
-export function Timeline({ items, date, ctx, label, hours, compact }: { items: TimelineItem[]; date: string; ctx: Ctx; label: string; hours?: [number, number]; compact?: boolean }) {
+export function Timeline({ items, date, ctx, label, hours, compact, capped }: { items: TimelineItem[]; date: string; ctx: Ctx; label: string; hours?: [number, number]; compact?: boolean;
+  /** Today: the timeline keeps a bounded height and scrolls inside, so a busy day or a drag never shoves the list down. */ capped?: boolean }) {
   const store = useStoreInstance();
   const ui = useUi();
   const cal = useCalendar();
@@ -60,6 +61,27 @@ export function Timeline({ items, date, ctx, label, hours, compact }: { items: T
   const nowMin = minutesOf(ctx.now.toZonedDateTimeISO(zone).toString(), date, zone);
   const segs = layout(items, date, zone, !!dragTodo && !hours, hours);
   const gutter = compact ? 2 : 52;
+  const scroller = useRef<HTMLDivElement>(null);
+  const restHeight = useRef(0);
+  const dragging = !!dragTodo && !hours;
+  // Remember the resting height, so a drag (which opens 07–22) scrolls inside it instead of growing the page.
+  useLayoutEffect(() => { if (capped && !dragging && scroller.current) restHeight.current = scroller.current.offsetHeight; });
+  // Bring the current hour (or the first hour still to come) into view: on open, and when a drag opens the full day.
+  const nowHour = Math.floor(nowMin / 60);
+  // How many items sit below the visible part of a capped timeline (shown as a "아래에 n개 더" control).
+  const [below, setBelow] = useState(0);
+  const countBelow = () => {
+    const el = scroller.current; if (!capped || !el || dragging) return; // frozen during a drag, so nothing shifts
+    const edge = el.getBoundingClientRect().bottom - 4;
+    setBelow([...el.querySelectorAll('.tl-item')].filter((i) => i.getBoundingClientRect().top > edge).length);
+  };
+  useEffect(countBelow);
+  useEffect(() => {
+    const el = scroller.current; if (!capped || !el) return;
+    const hoursEls = [...el.querySelectorAll<HTMLElement>('.tl-hour')];
+    const target = hoursEls.find((h) => Number(h.dataset.hour) >= nowHour) ?? hoursEls[hoursEls.length - 1];
+    if (target) el.scrollTop += target.getBoundingClientRect().top - el.getBoundingClientRect().top - 8;
+  }, [capped, dragging, nowHour, segs.length]);
   if (!segs.length) return null;
 
   const minAt = (seg: Seg, el: HTMLElement, clientY: number) => {
@@ -68,10 +90,17 @@ export function Timeline({ items, date, ctx, label, hours, compact }: { items: T
   };
 
   return (
-    <section className={`timeline${compact ? ' compact' : ''}`} aria-label={label}>
+    <section className={`timeline${compact ? ' compact' : ''}${capped ? ' capped' : ''}`} aria-label={label}>
+      <div ref={scroller} className="tl-scroll" onScroll={countBelow}
+        // Dragging near the top or bottom edge of a capped timeline scrolls it, so every hour can be reached.
+        onDragOver={capped ? (e) => { const r = e.currentTarget.getBoundingClientRect(); if (e.clientY < r.top + 28) e.currentTarget.scrollTop -= 12; else if (e.clientY > r.bottom - 28) e.currentTarget.scrollTop += 12; } : undefined}
+        style={capped && dragging && restHeight.current ? { height: Math.max(restHeight.current, 160) } : undefined}>
       {segs.map((seg, si) => (
         <div key={seg.from} className="tl-seg-wrap">
-          {si > 0 && <div className="tl-gap" aria-hidden />}
+          {si > 0 && (compact ? <div className="tl-gap" aria-hidden /> : (() => {
+            const from = segs[si - 1]!.to, n = seg.from - from;
+            return <div className="tl-gap labelled"><span>{pad(from)}:00–{pad(seg.from)}:00 · {n}시간 비어 있음</span></div>;
+          })())}
           <div className="tl-seg" style={{ height: (seg.to - seg.from) * HOUR_PX }}
             onDragOver={(e) => {
               if (!e.dataTransfer.types.includes(TODO_MIME) && !getDragTodo()) return;
@@ -153,7 +182,7 @@ export function Timeline({ items, date, ctx, label, hours, compact }: { items: T
                       if (ev.shiftKey) { const ne = Math.max(p.s + 15, p.e + d); updateBlock(store, b.id, b.start, atMinutes(date, ne, zone)); ui.showToast(`시간 블록 길이를 바꿨습니다: ${fmtMin(p.s)}–${fmtMin(ne)}`); }
                       else { const ns = Math.min(Math.max(0, p.s + d), 1440 - (p.e - p.s)); updateBlock(store, b.id, atMinutes(date, ns, zone), atMinutes(date, ns + (p.e - p.s), zone)); ui.showToast(`시간 블록을 옮겼습니다: ${fmtMin(ns)}–${fmtMin(ns + (p.e - p.s))}`); }
                     }}>
-                    <span className="tl-time">{fmtMin(s)}</span><span className="tl-title">{title(p.item)}</span>
+                    <span className="tl-time">{height < 30 ? fmtMin(s) : time}</span><span className="tl-title">{title(p.item)}</span>
                     <button className="tl-x" aria-label="시간 블록 지우기" title="시간 블록 지우기 (Delete)" onClick={() => { deleteBlock(store, b.id); ui.showToast('시간 블록을 지웠습니다'); }}><XIcon /></button>
                     <div className="tl-resize" aria-hidden />
                   </div>
@@ -165,7 +194,7 @@ export function Timeline({ items, date, ctx, label, hours, compact }: { items: T
                 <button key={key(p.item)} className={`tl-item ${ext ? 'external' : 'event'}${height < 30 ? ' short' : ''}`} style={style} title={`${ev.title} · ${time}${ext ? ` · ${externalSourceLabel(ev.id)}` : ''}`}
                   aria-label={`${ev.title} ${time}${ext ? ` ${externalSourceLabel(ev.id)}` : ''}`}
                   onClick={() => (ext ? cal.showExternal(ev.id) : cal.openEvent(ev.id))}>
-                  <span className="tl-time">{fmtMin(s)}</span><span className="tl-title">{ev.title}</span>
+                  <span className="tl-time">{height < 30 ? fmtMin(s) : time}</span><span className="tl-title">{ev.title}</span>
                   {ext && <span className="tl-tag">{externalSourceLabel(ev.id)}</span>}
                 </button>
               );
@@ -173,9 +202,15 @@ export function Timeline({ items, date, ctx, label, hours, compact }: { items: T
           </div>
         </div>
       ))}
+      </div>
+      {capped && below > 0 && (
+        <button type="button" className="tl-more" style={dragging ? { visibility: 'hidden' } : undefined} onClick={() => scroller.current?.scrollBy({ top: scroller.current.clientHeight - 40, behavior: 'smooth' })}>아래에 일정 {below}개 더</button>
+      )}
     </section>
   );
 }
+
+const pad = (h: number) => String(h).padStart(2, '0');
 
 /** Full-day items (all-day events) as a slim row of pills above the timeline. */
 export function AllDayRow({ items }: { items: TimelineItem[] }) {

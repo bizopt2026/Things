@@ -34,3 +34,15 @@
 .row-main { container-type: inline-size; }
 .row-context { flex: 0 1000 auto; min-width: 0; }
 @container (max-width: 260px) { .row-context { display: none; } }
+/* Selected rows sit on a blue tint: context text one step darker keeps 4.5:1. */
+.row.selected .row-context { color: var(--text-2); }
+/* The 16px box keeps its look; the hit area grows to 24px (mobile.css enlarges it further for fingers). */
+.check { position: relative; }
+.check::after { content: ''; position: absolute; inset: -4px; }
+/* Phone: a title is never cut short for its badges — the badges take a second line under it. */
+@media (max-width: 599px) {
+  .row { flex-wrap: wrap; row-gap: 0; }
+  .row-main { flex-basis: calc(100% - 30px); }
+  .row-meta { order: 3; flex-basis: 100%; padding: 0 0 8px 30px; margin-top: -6px; flex-wrap: wrap; }
+  .row-meta:empty { display: none; }
+}

@@ -68,8 +68,8 @@ export function TodayPage({ timeline }: { timeline?: ReactNode }) {
         <SectionedList sections={[
           { key: 'overdue', title: '기한 지남', className: 'overdue', todos: overdue, rowOptions: opts },
           // Under 기한 지남, the rest needs its own heading or it reads as overdue too.
-          { key: 'today', ...(overdue.length ? { title: '오늘 할 일' } : {}), todos: v.todos.filter((t) => !late(t)), rowOptions: opts },
-          { key: 'evening', title: <><MoonIcon style={{ color: 'var(--evening)' }} />오늘 저녁</>, className: 'evening', todos: v.evening.filter((t) => !late(t)), rowOptions: opts },
+          { key: 'today', label: '오늘 할 일', ...(overdue.length ? { title: '오늘 할 일' } : {}), todos: v.todos.filter((t) => !late(t)), rowOptions: opts },
+          { key: 'evening', label: '오늘 저녁 할 일', title: <><MoonIcon style={{ color: 'var(--evening)' }} />오늘 저녁</>, className: 'evening', todos: v.evening.filter((t) => !late(t)), rowOptions: opts },
         ]} />
       )}
     </div>

@@ -36,6 +36,7 @@ test('dragging a todo to 14:00 creates a 1h block and the todo stays in Today', 
   await page.mouse.move(400, 300, { steps: 4 });
   const hour = page.locator('[data-hour="14"]');
   await expect(hour).toBeVisible();
+  await hour.evaluate((e) => e.scrollIntoView({ block: 'center' })); // the Today timeline scrolls inside a bounded height
   const box = (await hour.boundingBox())!;
   await page.mouse.move(box.x + 120, box.y + 2, { steps: 6 });
   await expect(page.getByTestId('drop-guide')).toContainText('14:00');

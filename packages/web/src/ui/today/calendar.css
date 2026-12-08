@@ -92,3 +92,15 @@ kbd { font: 12px/1.6 var(--font); font-variant-numeric: tabular-nums; padding: 1
 .timeline.compact .tl-item.block { padding-right: 18px; }
 .timeline.compact .tl-x { position: absolute; top: 2px; right: 2px; margin: 0; }
 @media (pointer: coarse) { .timeline.compact .tl-item.block { padding-right: 30px; } .timeline.compact .tl-item.block .tl-x { margin: 0; } }
+/* Delete control: 16px to see, 24px to hit (44px under a finger). */
+.tl-x { position: relative; }
+.tl-x::after { content: ''; position: absolute; inset: -4px; }
+@media (pointer: coarse) { .tl-x::after { inset: -8px; } }
+/* Today: a now/next line, labelled free time, and a bounded height that scrolls inside. */
+.tl-nownext { margin: 0 0 6px; font-size: var(--fs-small); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.timeline.capped .tl-scroll { max-height: 296px; overflow-y: auto; scrollbar-width: thin; }
+.tl-gap.labelled { height: auto; padding: 3px 0 4px; }
+.tl-gap.labelled span { font-size: var(--fs-xs); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.tl-more { display: block; width: 100%; margin-top: 4px; padding: 4px 0; font-size: var(--fs-xs); color: var(--accent-ink); text-align: center; border-radius: 6px; }
+.tl-more:hover { background: var(--bg-hover); }
+@media (pointer: coarse) { .tl-more { min-height: 44px; } }

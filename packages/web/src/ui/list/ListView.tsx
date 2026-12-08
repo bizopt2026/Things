@@ -8,15 +8,15 @@ import { TodoRow, type RowOptions } from './TodoRow';
 import { useUi } from '../uiState';
 import { TodoCard } from './TodoCard';
 
-export interface Section { key: string; title?: ReactNode; className?: string; todos: Todo[]; rowOptions?: (t: Todo) => RowOptions; footer?: ReactNode }
+export interface Section { key: string; title?: ReactNode; /** Accessible name of the list when the title is not plain text. */ label?: string; className?: string; todos: Todo[]; rowOptions?: (t: Todo) => RowOptions; footer?: ReactNode }
 
-export function TodoList({ todos, rowOptions }: { todos: Todo[]; rowOptions?: (t: Todo) => RowOptions }) {
+export function TodoList({ todos, rowOptions, label = '할 일' }: { todos: Todo[]; rowOptions?: (t: Todo) => RowOptions; label?: string }) {
   const store = useStoreInstance(); const ui = useUi();
   const [line, setLine] = useState<ReturnType<typeof rowTarget>>(null);
   // Tab reaches the list once: on the selected row, or on the first row when none here is selected.
   const tabStop = todos.some((t) => t.id === ui.selected) ? ui.selected : todos[0]?.id;
   return (
-    <ul className="list" role="listbox" aria-label="할 일" aria-multiselectable={ui.selecting || ui.multi.size > 0 || undefined}
+    <ul className="list" role="listbox" aria-label={label} aria-multiselectable={ui.selecting || ui.multi.size > 0 || undefined}
       onDragOver={(e) => {
         const id = getDragTodo();
         if (!id || !e.dataTransfer.types.includes(TODO_MIME)) return;
@@ -57,6 +57,8 @@ function ListRow({ todo: t, options, tabStop }: { todo: Todo; options?: RowOptio
   const open = ui.openCard === t.id;
   return (
     <motion.li ref={li} data-todo-id={t.id} role="option" aria-selected={selected} tabIndex={tabStop ? 0 : -1}
+      // Named by its title alone; context, dates and badges are its description, read after a pause.
+      aria-label={t.title || '새 할 일'} aria-describedby={`row-desc-${t.id} row-meta-${t.id}`}
       // Tabbing onto a row selects it; a click or tap selects through the row's own handler.
       onFocus={(e) => { if (e.target === e.currentTarget && e.currentTarget.matches(':focus-visible') && !ui.selecting && !ui.multi.size && ui.selected !== t.id) ui.select(t.id); }} layout={reduce ? false : 'position'}
       className={g.dx > 20 ? 'swipe-right' : g.dx < -20 ? 'swipe-left' : g.drag ? 'lifted' : undefined}
@@ -77,9 +79,9 @@ export function SectionedList({ sections, empty }: { sections: Section[]; empty?
   return (
     <>
       {sections.map((s) => (s.todos.length || s.footer) ? (
-        <section key={s.key} data-section={s.key} aria-label={typeof s.title === 'string' ? s.title : undefined}>
+        <section key={s.key} data-section={s.key} aria-label={s.label ?? (typeof s.title === 'string' ? s.title : undefined)}>
           {s.title && <h2 className={`section-title ${s.className ?? ''}`}>{s.title}</h2>}
-          <TodoList todos={s.todos} rowOptions={s.rowOptions} />
+          <TodoList todos={s.todos} rowOptions={s.rowOptions} label={s.label ?? (typeof s.title === 'string' ? s.title : undefined)} />
           {s.footer}
         </section>
       ) : null)}

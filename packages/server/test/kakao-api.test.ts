@@ -95,6 +95,12 @@ describe('kakao client', () => {
     expect(err).not.toBeInstanceOf(KakaoAuthError);
     expect(a.calls).toHaveLength(1);
   });
+  test('listEvents rejects an http:// after_url on kapi.kakao.com', async () => {
+    const a = fake(() => Response.json({ events: [ev('e1')], has_next: true, after_url: 'http://kapi.kakao.com/v2/api/calendar/events?x=1' }));
+    const err = await kakaoClient(async () => 't', a.f).listEvents('a', 'b', 'Asia/Seoul').catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(a.calls).toHaveLength(1);
+  });
   test('api 401 throws KakaoAuthError', async () => {
     const a = fake(() => new Response('{}', { status: 401 }));
     await expect(kakaoClient(async () => 't', a.f).listEvents('a', 'b', 'Asia/Seoul')).rejects.toBeInstanceOf(KakaoAuthError);

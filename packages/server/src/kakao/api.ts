@@ -58,7 +58,7 @@ export function kakaoClient(getToken: () => Promise<string>, f: typeof fetch): K
         const j = (await get(url)) as { events?: KakaoEvent[]; has_next?: boolean; after_url?: string };
         out.push(...(j.events ?? []));
         url = j.has_next ? j.after_url : undefined;
-        if (url && new URL(url).host !== API_HOST) throw new Error('kakao events: unexpected after_url host'); // never send the token elsewhere
+        if (url && new URL(url).origin !== `https://${API_HOST}`) throw new Error('kakao events: unexpected after_url host'); // never send the token elsewhere
       }
       return out;
     },

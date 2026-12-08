@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { Temporal } from '@js-temporal/polyfill';
 import eventsFx from './fixtures/kakao-events.json';
 import calsFx from './fixtures/kakao-calendars.json';
@@ -70,7 +70,10 @@ const refresh = async (s: S, token: string) => ((await (await s.call('POST', '/a
 const status = async (s: S, token: string) => (await (await s.call('GET', '/api/kakao', undefined, token)).json()) as { configured: boolean; connected: boolean; status: string | null; lastImport: number | null; lastError: string | null };
 
 describe('kakao import', () => {
-  test('splits the window into ≤31-day chunks', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+  const silenceErrors = () => vi.spyOn(console, 'error').mockImplementation(() => {}); // the job logs failures for the operator
+
+  test('splits the window into ≤30-day chunks', () => {
     const w = importWindows(Temporal.PlainDate.from('2026-12-08'), 'Asia/Seoul');
     const kst = (s: string) => Temporal.PlainDateTime.from(s).toZonedDateTime('Asia/Seoul').toInstant().toString();
     expect(w[0]![0]).toBe(kst('2026-12-01T00:00'));
@@ -79,7 +82,7 @@ describe('kakao import', () => {
     for (const [from, to] of w) {
       const ms = Temporal.Instant.from(to).epochMilliseconds - Temporal.Instant.from(from).epochMilliseconds;
       expect(ms).toBeGreaterThan(0);
-      expect(ms).toBeLessThanOrEqual(31 * 86400_000);
+      expect(ms).toBeLessThanOrEqual(30 * 86400_000);
     }
   });
 
@@ -106,7 +109,7 @@ describe('kakao import', () => {
     const st = await status(s, token);
     expect(st).toMatchObject({ configured: true, connected: true, status: 'ok', lastError: null });
     expect(st.lastImport).toBe(Date.parse('2026-12-08T00:00:00Z'));
-    // The events request covers ≤31 days, in the app's zone, with the bearer token.
+    // The events request covers ≤30 days, in the app's zone, with the bearer token.
     const evCall = s.kk.calls.find((c) => c.url.includes('/calendar/events'))!;
     expect(new URL(evCall.url).searchParams.get('time_zone')).toBe('Asia/Seoul');
   });
@@ -165,6 +168,7 @@ describe('kakao import', () => {
   });
 
   test('expired refresh marks reauth and keeps existing events', async () => {
+    silenceErrors();
     const s = setup();
     const { token } = await connect(s);
     await refresh(s, token);
@@ -182,6 +186,7 @@ describe('kakao import', () => {
   });
 
   test('a sealed token from another ADMIN_SECRET marks reauth', async () => {
+    silenceErrors();
     const s = setup();
     const { token } = await connect(s);
     await refresh(s, token);
@@ -191,6 +196,7 @@ describe('kakao import', () => {
   });
 
   test('a failing chunk keeps existing events', async () => {
+    silenceErrors();
     const s = setup();
     const { token } = await connect(s);
     await refresh(s, token);

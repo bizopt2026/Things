@@ -40,11 +40,11 @@ PUBLIC_URL=https://todo.example.com npm start
 
 | 변수 | 기본값 | 설명 |
 |---|---|---|
-| `ADMIN_SECRET` | 없음(필수, 16자 이상) | 첫 기기 연결용 비밀번호. Outlook 토큰 암호화 키도 여기서 만든다. 바꾸면 Outlook을 다시 연결해야 한다. |
+| `ADMIN_SECRET` | 없음(필수, 16자 이상) | 첫 기기 연결용 비밀번호. Outlook·카카오 토큰 암호화 키도 여기서 만든다. 바꾸면 Outlook과 카카오를 다시 연결해야 한다. |
 | `PORT` | 8787 | |
 | `DATA_DIR` | `./data` | SQLite DB와 `backups/`(하루 1개, 7일치) |
 | `WEB_DIR` | 없음 | 빌드한 웹앱 폴더(`packages/web/dist`) |
-| `PUBLIC_URL` | `http://localhost:$PORT` | 바깥에서 쓰는 HTTPS 주소. Outlook 로그인 후 돌아올 주소가 된다. |
+| `PUBLIC_URL` | `http://localhost:$PORT` | 바깥에서 쓰는 HTTPS 주소. Outlook 로그인 후 돌아올 주소이자 카카오 리디렉션 URI(`/api/kakao/callback`)의 기준이 된다. |
 | `TIME_ZONE` | `Asia/Seoul` | 회사 일정·업무 시간의 시간대 |
 | `VAPID_SUBJECT` | `mailto:admin@localhost` | 웹 푸시 연락처 |
 | `MS_CLIENT_ID` | 없음 | Azure 앱(클라이언트) ID. 있으면 설정에 “회사 계정 연결”이 켜진다. |

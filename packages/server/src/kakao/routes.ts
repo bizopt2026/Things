@@ -13,7 +13,7 @@ export interface KakaoDeps { db: Db; hub: Hub; adminSecret: string; cfg?: KakaoC
 export interface KakaoConn { sealed: string; status: 'ok' | 'reauth' | 'error'; lastImport?: number; lastError?: string }
 const PENDING_TTL = 10 * 60_000;
 /** Kakao refuses an events query spanning more than 31 days. */
-const MAX_CHUNK_DAYS = 31;
+const MAX_CHUNK_DAYS = 30;
 
 /** One Kakao job at a time per database (separate from Outlook's queue). */
 const queues = new WeakMap<Db, Promise<unknown>>();
@@ -85,6 +85,7 @@ export function createKakaoSync(d: KakaoDeps) {
       const c = loadConn(d.db); if (c) saveConn(d.db, { ...c, status: 'ok', lastImport: d.now(), lastError: undefined });
       return n;
     } catch (e) {
+      console.error('kakao import', e);
       const c = loadConn(d.db);
       if (c && c.status !== 'reauth') saveConn(d.db, { ...c, status: e instanceof KakaoAuthError ? 'reauth' : 'error', lastError: String((e as Error).message) });
       return 0;
@@ -119,7 +120,7 @@ export function kakaoRoutes(d: KakaoDeps, onChange: () => void = () => {}) {
         const t = await exchangeKakaoCode(d.cfg, code, d.fetchImpl, d.now());
         saveConn(d.db, { sealed: sealToken(d.adminSecret, t), status: 'ok' });
       } catch { return c.html(page('연결하지 못했습니다', '토큰을 받지 못했습니다. 잠시 뒤 다시 시도하세요.'), 400); }
-      void sync.importNow().then(onChange);
+      void sync.importNow().then(onChange).catch(() => {});
       return c.html(page('카카오에 연결했습니다', '이 창을 닫고 앱으로 돌아가세요.'));
     });
     app.post('/api/kakao/refresh', async (c) => { const n = await sync.importNow(); onChange(); return c.json({ imported: n }); });

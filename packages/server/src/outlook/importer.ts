@@ -22,11 +22,11 @@ export function fromGraph(g: GraphEvent, zone: string): Omit<ExternalEvent, 'id'
   return { title: g.subject?.trim() || '(제목 없음)', start: start.toString(), end: end.toString(), allDay, ...(loc ? { location: loc } : {}) };
 }
 
+export type ExternalSource = 'o:' | 'k:';
 /**
  * Replace this source's (`prefix`) rows of the `external` collection with `events` (source ids → stable row ids).
  * A source event that vanished and came back gets a fresh row id, since deleted ids stay tombstoned.
  */
-export type ExternalSource = 'o:' | 'k:';
 export function importExternal(hub: Hub, events: (Omit<ExternalEvent, 'id'> & { sourceId: string })[], now: number, prefix: ExternalSource = 'o:'): number {
   const r = hub.replica();
   const current = new Map(r.state.external.filter((e) => e.id.startsWith(prefix)).map((e) => [e.id, e]));

@@ -16,5 +16,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TodoServer"] }],
   "triggers": { "crons": ["* * * * *"] },
   "vars": { "TIME_ZONE": "Asia/Seoul" },
+  // Branch builds run `wrangler preview`, which needs this block. Preview-safe: a time zone, no production resources.
+  "previews": { "vars": { "TIME_ZONE": "Asia/Seoul" } },
   "observability": { "enabled": true }
 }

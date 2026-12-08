@@ -59,7 +59,7 @@ export function TodayPage({ timeline }: { timeline?: ReactNode }) {
     <div className="page">
       <PageHead icon={<StarIcon style={{ color: 'var(--star)' }} />} title={NAV[1]!.label}>
         <span className="page-date">{longDate(today)}</span>
-        <button className="ghost-btn head-action" aria-label="새 일정" onClick={() => cal.openEvent(undefined, nextHour())}><PlusIcon />일정</button>
+        <button className="icon-btn head-action" aria-label="새 일정" title="새 일정" onClick={() => cal.openEvent(undefined, nextHour())}><PlusIcon /></button>
       </PageHead>
       {timeline}
       {/* Projects due today or overdue sit above the to-dos; their flag says which. */}

@@ -74,10 +74,20 @@ const isZone = (z: string) => { try { Temporal.Instant.fromEpochMilliseconds(0).
 /** Kakao event → ExternalEvent in `zone`; all-day events become midnight dates, like `fromGraph`. */
 export function fromKakao(e: KakaoEvent, zone: string): Omit<ExternalEvent, 'id'> {
   const allDay = !!e.time.all_day;
-  // ASSUMPTION (confirm in plan Task 0): all-day start_at/end_at are UTC instants at 00:00 of the date in the event's own time_zone, end exclusive.
+  // All-day dates: Kakao's docs show UTC midnight ("2022-10-27T00:00:00Z" → next day's 00:00Z, end exclusive); accept
+  // midnight in the event's own time_zone too. An end on/before the start (inclusive form) still lasts a day.
   const own = e.time.time_zone && isZone(e.time.time_zone) ? e.time.time_zone : zone;
-  const t = (s: string) => Temporal.Instant.from(s).toZonedDateTimeISO(allDay ? own : zone);
-  const day = (s: string) => t(s).toPlainDate().toZonedDateTime({ timeZone: zone });
-  const start = allDay ? day(e.time.start_at) : t(e.time.start_at), end = allDay ? day(e.time.end_at) : t(e.time.end_at);
+  const t = (s: string) => Temporal.Instant.from(s).toZonedDateTimeISO(zone);
+  const date = (s: string) => {
+    const utc = Temporal.Instant.from(s).toZonedDateTimeISO('UTC');
+    return (utc.hour === 0 && utc.minute === 0 && utc.second === 0 ? utc : utc.withTimeZone(own)).toPlainDate();
+  };
+  let start = t(e.time.start_at), end = t(e.time.end_at);
+  if (allDay) {
+    const s = date(e.time.start_at);
+    let en = date(e.time.end_at);
+    if (Temporal.PlainDate.compare(en, s) <= 0) en = s.add({ days: 1 });
+    start = s.toZonedDateTime({ timeZone: zone }); end = en.toZonedDateTime({ timeZone: zone });
+  }
   return { title: e.title?.trim() || '(제목 없음)', start: start.toString(), end: end.toString(), allDay };
 }

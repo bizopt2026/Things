@@ -131,4 +131,20 @@ describe('fromKakao', () => {
   test('missing title becomes (제목 없음)', () => {
     expect(fromKakao(ev('e6'), 'Asia/Seoul').title).toBe('(제목 없음)');
   });
+  const allDay = (start_at: string, end_at: string): KakaoEvent => ({ id: 'a', title: '종일', time: { start_at, end_at, time_zone: 'Asia/Seoul', all_day: true } });
+  test('all-day event in the documented UTC-midnight form keeps its dates', () => {
+    const r = fromKakao(allDay('2022-10-27T00:00:00Z', '2022-10-28T00:00:00Z'), 'Asia/Seoul');
+    expect(r.start).toBe('2022-10-27T00:00:00+09:00[Asia/Seoul]');
+    expect(r.end).toBe('2022-10-28T00:00:00+09:00[Asia/Seoul]');
+  });
+  test('UTC-midnight all-day dates hold in a zone west of UTC too', () => {
+    const r = fromKakao({ ...allDay('2022-10-27T00:00:00Z', '2022-10-28T00:00:00Z'), time: { start_at: '2022-10-27T00:00:00Z', end_at: '2022-10-28T00:00:00Z', time_zone: 'America/New_York', all_day: true } }, 'America/New_York');
+    expect(r.start.slice(0, 10)).toBe('2022-10-27');
+    expect(r.end.slice(0, 10)).toBe('2022-10-28');
+  });
+  test('an all-day end on the start date (inclusive) still lasts one day', () => {
+    const r = fromKakao(allDay('2022-10-27T00:00:00Z', '2022-10-27T00:00:00Z'), 'Asia/Seoul');
+    expect(r.start.slice(0, 10)).toBe('2022-10-27');
+    expect(r.end.slice(0, 10)).toBe('2022-10-28');
+  });
 });

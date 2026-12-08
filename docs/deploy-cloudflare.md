@@ -58,7 +58,7 @@ npx wrangler secret put ADMIN_SECRET   # 16자 이상 입력
 | 이름 | 설명 |
 |---|---|
 | `ADMIN_SECRET` | 필수. 16자 이상 |
-| `VAPID_SUBJECT` | 알림 발신자 연락처. 기본값 `mailto:admin@localhost` |
+| `VAPID_SUBJECT` | 알림 발신자 연락처. 비워 두면 앱의 https 주소를 씁니다 (아이폰은 `mailto:admin@localhost`를 거부합니다) |
 | `PUBLIC_URL` | 비워 두면 첫 요청의 주소를 씁니다 |
 | `MS_CLIENT_ID`, `MS_TENANT`, `MS_CLIENT_SECRET` | Outlook 1·2단계 연결(Graph)용. 리디렉션 URI는 `https://<주소>/api/outlook/callback` |
 | `KAKAO_CLIENT_SECRET` | 카카오 톡캘린더 가져오기용. 클라이언트 시크릿을 사용 설정한 경우에만. 리디렉션 URI는 `https://<주소>/api/kakao/callback`, 동의 항목은 `talk_calendar` |

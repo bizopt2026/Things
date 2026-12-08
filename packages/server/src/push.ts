@@ -26,8 +26,23 @@ export function saveSubscription(db: Db, device: string, sub: PushSub) {
     .run(sub.endpoint, device, JSON.stringify(sub));
 }
 
-export function webPushSender(db: Db, subject: string, fetchImpl?: typeof fetch): Sender {
-  return async (sub, payload) => sendWebPush(sub, payload, { keys: await ensureVapid(db), subject, ttl: 3600, fetchImpl });
+/**
+ * The VAPID `sub` claim. Apple's push service (iPhone, Safari) answers 403 BadJwtToken to `mailto:admin@localhost`,
+ * so without a configured contact use the app's own https address, which Apple accepts.
+ */
+export function vapidSubject(configured: string | undefined, publicUrl: string | undefined): string {
+  if (configured) return configured;
+  const url = (publicUrl ?? '').replace(/\/+$/, '');
+  return url.startsWith('https://') ? url : 'mailto:admin@localhost';
+}
+
+/** `subject` may be a function, read at each send, so an address learned from the first request is used. */
+export function webPushSender(db: Db, subject: string | (() => string), fetchImpl?: typeof fetch): Sender {
+  return async (sub, payload) => {
+    const res = await sendWebPush(sub, payload, { keys: await ensureVapid(db), subject: typeof subject === 'function' ? subject() : subject, ttl: 3600, fetchImpl });
+    if (res.statusCode >= 400) console.error(`push ${new URL(sub.endpoint ?? 'about:blank').host}: HTTP ${res.statusCode}`);
+    return res;
+  };
 }
 
 export function pushRoutes(db: Db) {

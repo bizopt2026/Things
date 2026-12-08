@@ -46,7 +46,7 @@ PUBLIC_URL=https://todo.example.com npm start
 | `WEB_DIR` | 없음 | 빌드한 웹앱 폴더(`packages/web/dist`) |
 | `PUBLIC_URL` | `http://localhost:$PORT` | 바깥에서 쓰는 HTTPS 주소. Outlook 로그인 후 돌아올 주소이자 카카오 리디렉션 URI(`/api/kakao/callback`)의 기준이 된다. |
 | `TIME_ZONE` | `Asia/Seoul` | 회사 일정·업무 시간의 시간대 |
-| `VAPID_SUBJECT` | `mailto:admin@localhost` | 웹 푸시 연락처 |
+| `VAPID_SUBJECT` | `PUBLIC_URL`(https일 때), 아니면 `mailto:admin@localhost` | 웹 푸시 연락처. 아이폰(Apple)은 `localhost` 주소를 거부하니 https 주소나 실제 메일을 쓰세요 |
 | `MS_CLIENT_ID` | 없음 | Azure 앱(클라이언트) ID. 있으면 설정에 “회사 계정 연결”이 켜진다. |
 | `MS_TENANT` | `organizations` | 회사 테넌트 ID 또는 `organizations` |
 | `MS_CLIENT_SECRET` | 없음 | Azure 앱을 “웹” 플랫폼(기밀 클라이언트)으로 등록했을 때만 |

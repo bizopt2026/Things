@@ -62,6 +62,7 @@ export function MagicPlus() {
     const near = place.before ?? place.after;
     const neighbour = near ? store.replica.state.todos.find((t) => t.id === near) : undefined;
     if (neighbour && (a === 'project' || a === 'area')) init.location = neighbour.location;
+    if (neighbour && a === 'anytime' && neighbour.location.kind !== 'inbox') { init.location = neighbour.location; init.when = { kind: 'none' }; }
     const id = createTodo(store, { title: '', ...init }, place);
     ui.select(id); ui.setOpenCard(id);
   };

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "할 일",
+  "productName": "띵즈",
   "mainBinaryName": "todo-shell",
   "version": "0.1.3",
   "identifier": "app.todo.shell",

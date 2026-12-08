@@ -84,3 +84,21 @@ test('project progress pie reflects completed/total', async ({ page }) => {
     a.completeTodo(store, t1);`);
   await expect(page.getByRole('link', { name: /이사 준비/ }).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
 });
+
+test('Space in 언제든지 adds a row in place, like 언젠가; with a row selected, into its area', async ({ page }) => {
+  await freshApp(page, '/anytime');
+  await page.keyboard.press('Space');
+  await page.keyboard.type('책 읽기');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('option').filter({ hasText: '책 읽기' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /수신함/ })).not.toContainText('1');
+  await seed(page, `const area = a.createArea(store, '집'); a.createTodo(store, { title: '청소', location: { kind: 'area', areaId: area } });`);
+  await page.getByRole('option').filter({ hasText: '청소' }).click();
+  await page.keyboard.press('Space');
+  await page.keyboard.type('빨래');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('option').filter({ hasText: '빨래' })).toBeVisible();
+  expect(await page.evaluate(() => (window as any).__todo.store.replica.state.todos.find((t: any) => t.title === '빨래').location.kind)).toBe('area');
+});

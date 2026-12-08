@@ -79,7 +79,7 @@ tailscale funnel --bg 8787
 회사가 사용자 동의를 허용할 때만 됩니다. 안 되면 ICS 게시(설정의 “ICS 구독 · 일정 읽기만”)를 쓰세요.
 
 1. [Microsoft Entra 관리 센터](https://entra.microsoft.com) → 앱 등록 → **새 등록**.
-   - 이름: 아무거나(예: “개인 할 일”).
+   - 이름: 아무거나(예: “띵즈”).
    - 지원되는 계정 유형: “이 조직 디렉터리의 계정만” 또는 “모든 조직 디렉터리”.
    - 리디렉션 URI: 플랫폼 **모바일 및 데스크톱 애플리케이션**(공용 클라이언트), 값 `https://todo.example.com/api/outlook/callback` (`PUBLIC_URL` + `/api/outlook/callback`). 서버가 PKCE로 코드를 바꾸므로 비밀이 필요 없습니다.
    - **단일 페이지 애플리케이션(SPA)**은 고르지 마세요. SPA용 코드는 브라우저에서만 바꿀 수 있어 서버에서 실패합니다.

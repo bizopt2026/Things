@@ -21,7 +21,7 @@ export const isTrashed = (t: Todo) => !!t.trashedAt;
 const open = (t: Todo) => t.status === 'open' && !isTrashed(t);
 
 function startedBy(w: When, today: DateStr): boolean {
-  return w.kind === 'none' || (w.kind === 'date' && cmpDate(w.date, today) <= 0);
+  return w.kind === 'none' || w.kind === 'anytime' || (w.kind === 'date' && cmpDate(w.date, today) <= 0);
 }
 
 export function isInbox(t: Todo, s: State, _ctx: Ctx): boolean {
@@ -43,8 +43,10 @@ export function isEvening(t: Todo, s: State, ctx: Ctx): boolean {
 }
 
 export function isAnytime(t: Todo, s: State, ctx: Ctx): boolean {
-  if (!open(t) || t.location.kind === 'inbox') return false;
-  return startedBy(effectiveWhen(t, s), todayIn(ctx.now, ctx.zone));
+  if (!open(t)) return false;
+  const w = effectiveWhen(t, s);
+  if (t.location.kind === 'inbox') return w.kind === 'anytime';
+  return startedBy(w, todayIn(ctx.now, ctx.zone));
 }
 
 export function isSomeday(t: Todo, s: State, _ctx: Ctx): boolean {

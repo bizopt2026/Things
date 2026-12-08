@@ -246,6 +246,7 @@ export function newTodoInit(route: Route, today: string): Partial<Todo> {
   const date = (evening = false): When => ({ kind: 'date', date: today, evening });
   if (a === 'today') return { when: date() };
   if (a === 'someday') return { when: { kind: 'someday' } };
+  if (a === 'anytime') return { when: { kind: 'anytime' } };
   if (a === 'project' && b) return { location: { kind: 'project', projectId: b } };
   if (a === 'area' && b) return { location: { kind: 'area', areaId: b } };
   return {};
@@ -253,7 +254,13 @@ export function newTodoInit(route: Route, today: string): Partial<Todo> {
 export function useCreateHere(route: Route) {
   const store = useStoreInstance(); const ui = useUi(); const ctx = useCtx();
   return () => {
-    const id = createTodo(store, { title: '', ...newTodoInit(route, todayStr(ctx)) }, ui.selected ? { after: ui.selected } : { top: true });
+    const init = newTodoInit(route, todayStr(ctx));
+    // 언제든지 groups by project/area: a new row below the selected one joins that row's group.
+    if (route.parts[0] === 'anytime') {
+      const near = ui.selected ? store.replica.state.todos.find((t) => t.id === ui.selected) : undefined;
+      if (near && near.location.kind !== 'inbox') { init.location = near.location; init.when = { kind: 'none' }; }
+    }
+    const id = createTodo(store, { title: '', ...init }, ui.selected ? { after: ui.selected } : { top: true });
     ui.select(id); ui.setEditingTitle(id);
     return id;
   };

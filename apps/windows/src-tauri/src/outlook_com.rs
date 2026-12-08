@@ -34,7 +34,7 @@ mod imp {
 
     use std::collections::BTreeSet;
 
-    use shell_core::outlook_busy::{clean_events, ms_from_ole, ole_date, parse_utc_ms, DesktopEvent, Op, OpResult};
+    use shell_core::outlook_busy::{clean_events, ms_from_ole, ole_date, parse_utc_ms, DesktopEvent, Op, OpResult, ReadItem, THINGS_PROP};
     use windows::core::{w, BSTR, GUID, HSTRING, PCWSTR};
     use windows::Win32::Foundation::{DISP_E_EXCEPTION, VARIANT_FALSE, VARIANT_TRUE};
     use windows::Win32::System::Com::{
@@ -50,6 +50,7 @@ mod imp {
     const OL_APPOINTMENT_ITEM: i32 = 1;
     const OL_BUSY: i32 = 2;
     const OL_PRIVATE: i32 = 2;
+    const OL_TEXT: i32 = 1;
     const OL_APPOINTMENT_CLASS: i32 = 26;
     const OL_MEETING_CANCELED: i32 = 5;
     const OL_MEETING_RECEIVED_AND_CANCELED: i32 = 7;
@@ -204,8 +205,18 @@ mod imp {
         })
     }
 
-    /// One calendar item as (EntryID, event); None for non-appointments, cancelled meetings or unreadable items.
-    fn event(it: &Obj) -> Option<(String, DesktopEvent)> {
+    /// The item's `THINGS_PROP` user property, if it has one.
+    fn things_prop(it: &Obj) -> Result<Option<Obj>, String> {
+        Ok(it.get_obj("UserProperties")?.call("Find", vec![Var::bstr(THINGS_PROP)])?.object())
+    }
+
+    /// The `THINGS_PROP` value this app stamped on its placeholders; None on any other item.
+    fn things_key(it: &Obj) -> Option<String> {
+        things_prop(it).ok()??.get("Value").ok()?.string()
+    }
+
+    /// One calendar item as read; None for non-appointments, cancelled meetings or unreadable items.
+    fn event(it: &Obj) -> Option<ReadItem> {
         if it.get("Class").ok()?.int()? != OL_APPOINTMENT_CLASS {
             return None;
         }
@@ -218,10 +229,11 @@ mod imp {
         let start = ms_from_ole(it.get("StartUTC").ok()?.f64()?);
         let end = ms_from_ole(it.get("EndUTC").ok()?.f64()?);
         let text = |name: &str| it.get(name).ok().and_then(|v| v.string()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
-        Some((
+        Some(ReadItem {
+            things_key: things_key(it),
             entry_id,
-            DesktopEvent { uid, title: text("Subject").unwrap_or_default(), start, end: end.max(start), all_day: it.get("AllDayEvent").map(|v| v.truthy()).unwrap_or(false), location: text("Location") },
-        ))
+            event: DesktopEvent { uid, title: text("Subject").unwrap_or_default(), start, end: end.max(start), all_day: it.get("AllDayEvent").map(|v| v.truthy()).unwrap_or(false), location: text("Location") },
+        })
     }
 
     /// Outlook's MAPI namespace, and the application object that owns it.
@@ -254,7 +266,7 @@ mod imp {
         (folder != ol.trash).then_some(it)
     }
 
-    fn set_busy(it: &Obj, start: &str, end: &str, subject: &str) -> Result<(), String> {
+    fn set_busy(it: &Obj, key: &str, start: &str, end: &str, subject: &str) -> Result<(), String> {
         let s = parse_utc_ms(start).ok_or_else(|| format!("시작 시각을 읽지 못했습니다: {start}"))?;
         let e = parse_utc_ms(end).ok_or_else(|| format!("끝 시각을 읽지 못했습니다: {end}"))?;
         it.put("Subject", Var::bstr(subject))?;
@@ -263,6 +275,12 @@ mod imp {
         it.put("BusyStatus", Var::i4(OL_BUSY))?;
         it.put("Sensitivity", Var::i4(OL_PRIVATE))?;
         it.put("ReminderSet", Var::boolean(false))?;
+        // Marks the item as ours for reading Outlook back, whatever its subject (see THINGS_PROP).
+        let prop = match things_prop(it)? {
+            Some(p) => p,
+            None => it.get_obj("UserProperties")?.call_obj("Add", vec![Var::bstr(THINGS_PROP), Var::i4(OL_TEXT), Var::boolean(false)])?,
+        };
+        prop.put("Value", Var::bstr(key))?;
         it.call("Save", vec![]).map(drop)
     }
 
@@ -270,15 +288,15 @@ mod imp {
         let done = |id: Option<String>| OpResult { ok: true, id, ..Default::default() };
         let gone = || OpResult { gone: true, ..Default::default() };
         Ok(match op {
-            Op::Create { start, end, subject, .. } => {
+            Op::Create { key, start, end, subject, .. } => {
                 let it = ol.items.call_obj("Add", vec![Var::i4(OL_APPOINTMENT_ITEM)])?;
-                set_busy(&it, start, end, subject)?;
+                set_busy(&it, key, start, end, subject)?;
                 done(Some(it.entry_id()?))
             }
-            Op::Update { id, start, end, subject, .. } => match find(ol, id) {
+            Op::Update { key, id, start, end, subject, .. } => match find(ol, id) {
                 None => gone(),
                 Some(it) => {
-                    set_busy(&it, start, end, subject)?;
+                    set_busy(&it, key, start, end, subject)?;
                     done(Some(it.entry_id()?))
                 }
             },

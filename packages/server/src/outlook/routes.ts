@@ -19,6 +19,13 @@ export const IMPORT_BACK_DAYS = 7, IMPORT_AHEAD_DAYS = 60;
 const PENDING_TTL = 10 * 60_000;
 /** Company events the Windows app read from desktop Outlook win over the (slower) published ICS for this long. */
 export const DESKTOP_FRESH_MS = 30 * 60_000;
+/**
+ * While a Windows app has direct reading switched on, ICS stays off even when that PC sleeps: the published calendar
+ * shows this app's private placeholders as "비공개 약속" and cannot be told apart. Past this silence (the app removed,
+ * the PC gone) the server falls back to ICS rather than let company events go stale.
+ */
+export const DESKTOP_STALE_MS = 3 * 24 * 3600_000;
+const desktopReadOn = (db: Db) => db.kvGet('outlook.desktopRead') === '1';
 const DESKTOP_MAX_EVENTS = 5000;
 
 /** One company event as the Windows app reads it from desktop Outlook (times in epoch ms). */
@@ -103,8 +110,9 @@ export function createOutlookSync(d: OutlookDeps) {
       try {
         let events;
         if (conn.level === 3) {
-          // The Windows app read desktop Outlook recently: that is fresher than the published calendar.
-          if (d.now() - Number(d.db.kvGet('outlook.desktopImport') ?? 0) < DESKTOP_FRESH_MS) return 0;
+          // The Windows app reads desktop Outlook: fresher than the published calendar, and free of our placeholders.
+          const hold = desktopReadOn(d.db) ? DESKTOP_STALE_MS : DESKTOP_FRESH_MS;
+          if (d.now() - Number(d.db.kvGet('outlook.desktopImport') ?? 0) < hold) return 0;
           const res = await d.fetchImpl(conn.icsUrl!.replace(/^webcal:/, 'https:'));
           if (!res.ok) throw new Error(`ics ${res.status}`);
           const today = now.toZonedDateTimeISO(d.zone).toPlainDate();
@@ -165,7 +173,7 @@ export function outlookRoutes(d: OutlookDeps, onChange: () => void = () => {}) {
       return c.json({
         graphConfigured: !!d.cfg, level: conn?.level ?? null, status: conn?.status ?? null, lastImport: conn?.lastImport ?? null,
         lastError: conn?.lastError ?? null, canWrite: conn?.level === 1 && conn.status === 'ok', settings: loadSettings(d.db),
-        desktopImport: Number(d.db.kvGet('outlook.desktopImport') ?? 0) || null,
+        desktopImport: Number(d.db.kvGet('outlook.desktopImport') ?? 0) || null, desktopRead: desktopReadOn(d.db),
       });
     });
     app.post('/api/outlook/connect', async (c) => {
@@ -221,14 +229,20 @@ export function outlookRoutes(d: OutlookDeps, onChange: () => void = () => {}) {
       const events = (b.events as DesktopEvent[]).map((e) => fromDesktop(e, d.zone));
       const n = await serial(d.db, async () => {
         const written = importExternal(d.hub, events, d.now());
-        d.db.kvSet('outlook.desktopImport', String(d.now()));
+        d.db.kvSet('outlook.desktopImport', String(d.now())); d.db.kvSet('outlook.desktopRead', '1');
         const cur = loadConn(d.db); if (cur) saveConn(d.db, { ...cur, status: 'ok', lastImport: d.now(), lastError: undefined });
         return written;
       });
       if (n) onChange();
       return c.json({ imported: n });
     });
+    // The Windows app switched direct reading off: the published calendar takes over again right away.
+    app.post('/api/outlook/desktop/stop', async (c) => {
+      await serial(d.db, async () => { d.db.kvSet('outlook.desktopRead', '0'); d.db.kvSet('outlook.desktopImport', '0'); });
+      const n = await sync.importNow(); if (n) onChange();
+      return c.json({ ok: true, imported: n });
+    });
     app.post('/api/outlook/refresh', async (c) => { const n = await sync.importNow(); onChange(); return c.json({ imported: n }); });
-    app.delete('/api/outlook', async (c) => { await sync.removePlaceholders(); saveConn(d.db, null); d.db.kvSet('outlook.desktopImport', '0'); importExternal(d.hub, [], d.now()); return c.json({ ok: true }); });
+    app.delete('/api/outlook', async (c) => { await sync.removePlaceholders(); saveConn(d.db, null); d.db.kvSet('outlook.desktopImport', '0'); d.db.kvSet('outlook.desktopRead', '0'); importExternal(d.hub, [], d.now()); return c.json({ ok: true }); });
   };
 }

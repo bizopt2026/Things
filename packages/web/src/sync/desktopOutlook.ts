@@ -125,7 +125,14 @@ export async function setDesktopOutlook(on: boolean): Promise<void> {
 
 export async function setDesktopRead(read: boolean): Promise<void> {
   set({ read, readError: null });
-  if (read) await syncDesktopOutlook();
+  if (read) { await syncDesktopOutlook(); return; }
+  // The server keeps ICS off while this PC reads; switching off hands company events back to ICS right away.
+  const conn = loadConn(); if (!conn) return;
+  try {
+    const res = await fetch(`${conn.server}/api/outlook/desktop/stop`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${conn.token}` }, body: '{}' });
+    if (!res.ok) throw new Error('서버에 알리지 못했습니다');
+    await refreshOutlook(conn);
+  } catch (e) { set({ readError: `${message(e)} — 3일 뒤 ICS로 돌아갑니다` }); }
 }
 
 /**

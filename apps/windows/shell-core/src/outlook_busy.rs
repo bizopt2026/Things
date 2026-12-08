@@ -9,6 +9,13 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+/// The Outlook user property (text) every placeholder carries, holding its `Wanted` key ("event:…", "block:…").
+/// Reading Outlook directly, an item with this property is this app's own busy time, not a company event —
+/// whatever its subject, and even if the map file on this PC is lost.
+/// Written with `UserProperties.Add(THINGS_PROP, olText, false)`: not added to the folder's fields, so the
+/// calendar views do not change.
+pub const THINGS_PROP: &str = "ThingsKey";
+
 /// Rows whose busy time ended this long ago are forgotten (beyond the import window).
 pub const FORGET_AFTER_MS: i64 = 8 * 24 * 3600_000;
 
@@ -33,6 +40,9 @@ pub struct Placeholder {
     pub subject: String,
     #[serde(default)]
     pub user_deleted: bool,
+    /// The item carries `THINGS_PROP`. Rows saved before tagging load as false and are rewritten once.
+    #[serde(default)]
+    pub tagged: bool,
 }
 
 pub type Placeholders = BTreeMap<String, Placeholder>;
@@ -82,7 +92,7 @@ pub fn plan(rows: &Placeholders, wanted: &[Wanted], subject: &str, now_ms: i64) 
         match row {
             Some(r) if r.user_deleted => {}
             None => ops.push(Op::Create { key: w.key.clone(), start: w.start.clone(), end: w.end.clone(), end_ms: w.end_ms, subject: subject.into() }),
-            Some(r) if r.start != w.start || r.end != w.end || r.subject != subject => ops.push(Op::Update {
+            Some(r) if r.start != w.start || r.end != w.end || r.subject != subject || !r.tagged => ops.push(Op::Update {
                 key: w.key.clone(),
                 id: r.entry_id.clone(),
                 start: w.start.clone(),
@@ -122,7 +132,7 @@ pub fn apply(rows: &mut Placeholders, ops: &[Op], results: &[OpResult], forget: 
         match op {
             Op::Create { key, start, end, end_ms, subject } => {
                 if let (true, Some(id)) = (res.ok, &res.id) {
-                    rows.insert(key.clone(), Placeholder { entry_id: id.clone(), start: start.clone(), end: end.clone(), end_ms: *end_ms, subject: subject.clone(), user_deleted: false });
+                    rows.insert(key.clone(), Placeholder { entry_id: id.clone(), start: start.clone(), end: end.clone(), end_ms: *end_ms, subject: subject.clone(), user_deleted: false, tagged: true });
                     rep.created += 1;
                 }
             }
@@ -138,6 +148,7 @@ pub fn apply(rows: &mut Placeholders, ops: &[Op], results: &[OpResult], forget: 
                     r.end = end.clone();
                     r.end_ms = *end_ms;
                     r.subject = subject.clone();
+                    r.tagged = true;
                     rep.updated += 1;
                 }
             }
@@ -211,13 +222,22 @@ pub fn restrict_filter(from: &str, to_exclusive: &str) -> Option<String> {
     (ok(from) && ok(to_exclusive)).then(|| format!("[Start] < '{to_exclusive} 00:00' AND [End] > '{from} 00:00'"))
 }
 
-/// Drops this app's own placeholders and repeated rows (same event and start).
-pub fn clean_events(events: Vec<(String, DesktopEvent)>, own_entry_ids: &std::collections::BTreeSet<String>) -> Vec<DesktopEvent> {
+/// One calendar item as read from Outlook: its EntryID, its `THINGS_PROP` value if it has one, and the event.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReadItem {
+    pub entry_id: String,
+    pub things_key: Option<String>,
+    pub event: DesktopEvent,
+}
+
+/// Drops this app's own placeholders and repeated rows (same event and start). An item is ours when it carries
+/// `THINGS_PROP` (whatever its subject, even with the map file lost) or its EntryID is in the map.
+pub fn clean_events(items: Vec<ReadItem>, own_entry_ids: &std::collections::BTreeSet<String>) -> Vec<DesktopEvent> {
     let mut seen = std::collections::BTreeSet::new();
-    events
+    items
         .into_iter()
-        .filter(|(entry_id, _)| !own_entry_ids.contains(entry_id))
-        .map(|(_, e)| e)
+        .filter(|it| !it.things_key.as_deref().is_some_and(|k| !k.trim().is_empty()) && !own_entry_ids.contains(&it.entry_id))
+        .map(|it| it.event)
         .filter(|e| seen.insert((e.uid.clone(), e.start)))
         .collect()
 }
@@ -230,7 +250,7 @@ mod tests {
         Wanted { key: key.into(), start: start.into(), end: end.into(), end_ms }
     }
     fn row(id: &str, start: &str, end: &str, end_ms: i64) -> Placeholder {
-        Placeholder { entry_id: id.into(), start: start.into(), end: end.into(), end_ms, subject: "바쁨".into(), user_deleted: false }
+        Placeholder { entry_id: id.into(), start: start.into(), end: end.into(), end_ms, subject: "바쁨".into(), user_deleted: false, tagged: true }
     }
     const NOW: i64 = 1_000_000_000_000;
     const DAY: i64 = 24 * 3600_000;
@@ -335,13 +355,56 @@ mod tests {
     fn own_placeholders_and_repeats_are_dropped_from_read_events() {
         let ev = |uid: &str, start: i64| DesktopEvent { uid: uid.into(), title: "회의".into(), start, end: start + 1, all_day: false, location: None };
         let own = ["OURS".to_string()].into_iter().collect();
-        let out = clean_events(vec![("E1".into(), ev("A", 1)), ("OURS".into(), ev("B", 1)), ("E1".into(), ev("A", 1)), ("E1".into(), ev("A", 2))], &own);
+        let it = |id: &str, e: DesktopEvent| ReadItem { entry_id: id.into(), things_key: None, event: e };
+        let out = clean_events(vec![it("E1", ev("A", 1)), it("OURS", ev("B", 1)), it("E1", ev("A", 1)), it("E1", ev("A", 2))], &own);
         assert_eq!(out.iter().map(|e| (e.uid.as_str(), e.start)).collect::<Vec<_>>(), [("A", 1), ("A", 2)]);
         assert_eq!(serde_json_like(&out[0]), r#"{"uid":"A","title":"회의","start":1,"end":2,"allDay":false}"#);
     }
 
     fn serde_json_like(e: &DesktopEvent) -> String {
         serde_json::to_string(e).unwrap()
+    }
+
+    #[test]
+    fn placeholders_written_before_tagging_are_rewritten_once_to_carry_the_things_key() {
+        let mut rows = Placeholders::new();
+        rows.insert("event:old".into(), Placeholder { tagged: false, ..row("E1", "s", "e", NOW + DAY) });
+        rows.insert("event:done".into(), Placeholder { tagged: false, user_deleted: true, ..row("E2", "s", "e", NOW + DAY) });
+        let wanted = [w("event:old", "s", "e", NOW + DAY), w("event:done", "s", "e", NOW + DAY)];
+        let (ops, forget) = plan(&rows, &wanted, "바쁨", NOW);
+        // Only the live one is touched; one the user deleted stays deleted.
+        assert!(matches!(&ops[..], [Op::Update { key, id, .. }] if key == "event:old" && id == "E1"));
+        apply(&mut rows, &ops, &[OpResult { ok: true, id: Some("E1".into()), ..Default::default() }], &forget);
+        assert!(rows["event:old"].tagged);
+        assert_eq!(plan(&rows, &wanted, "바쁨", NOW).0, vec![]);
+    }
+
+    #[test]
+    fn rows_saved_by_older_versions_load_as_untagged_and_new_ones_as_tagged() {
+        let old: Placeholder = serde_json::from_str(r#"{"entryId":"E1","start":"s","end":"e","endMs":5,"subject":"바쁨"}"#).unwrap();
+        assert!(!old.tagged);
+        let mut rows = Placeholders::new();
+        let (ops, forget) = plan(&rows, &[w("event:a", "s", "e", NOW + DAY)], "바쁨", NOW);
+        apply(&mut rows, &ops, &[OpResult { ok: true, id: Some("E9".into()), ..Default::default() }], &forget);
+        assert!(rows["event:a"].tagged);
+    }
+
+    #[test]
+    fn items_carrying_the_things_key_are_dropped_even_when_the_map_does_not_know_them() {
+        let ev = |uid: &str, title: &str| DesktopEvent { uid: uid.into(), title: title.into(), start: 1, end: 2, all_day: false, location: None };
+        let it = |id: &str, key: Option<&str>, e: DesktopEvent| ReadItem { entry_id: id.into(), things_key: key.map(Into::into), event: e };
+        let own = std::collections::BTreeSet::new(); // map file lost, or written from another PC
+        let out = clean_events(
+            vec![
+                it("E1", Some("event:a"), ev("A", "바쁨")),
+                it("E2", Some("block:b"), ev("B", "외근")), // subject changed by hand: still ours
+                it("E3", Some(""), ev("C", "회의")),         // an empty value marks nothing
+                it("E4", None, ev("D", "바쁨")),             // a company "바쁨" stays
+            ],
+            &own,
+        );
+        assert_eq!(out.iter().map(|e| e.uid.as_str()).collect::<Vec<_>>(), ["C", "D"]);
+        assert_eq!(THINGS_PROP, "ThingsKey");
     }
 
     #[test]

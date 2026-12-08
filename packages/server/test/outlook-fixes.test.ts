@@ -164,6 +164,36 @@ describe('outlook review fixes', () => {
     expect((await (await s.call('GET', '/api/outlook', undefined, token)).json()).desktopImport).toBe(s.now);
   });
 
+  test('while the Windows app reads desktop Outlook, ICS stays off past the 30 minutes, until it is switched off or goes silent for 3 days', async () => {
+    const ics = ['BEGIN:VCALENDAR',
+      'BEGIN:VEVENT', 'UID:P1', 'SUMMARY:비공개 약속', 'DTSTART;TZID=Korea Standard Time:20261207T100000', 'DTEND;TZID=Korea Standard Time:20261207T110000', 'END:VEVENT',
+      'END:VCALENDAR'].join('\r\n');
+    const ms = fakeMs({ ics }); const s = setup(ms); const token = await s.register();
+    let now = s.now; s.deps.now = () => now;
+    saveConn(s.d, { level: 3, status: 'ok', icsUrl: 'https://o.example/calendar.ics' });
+    const meeting = { uid: 'T1', title: 'Teams 회의', start: Date.parse('2026-12-08T05:00:00Z'), end: Date.parse('2026-12-08T05:30:00Z'), allDay: false };
+    await s.call('POST', '/api/outlook/desktop', { events: [meeting] }, token);
+    expect((await (await s.call('GET', '/api/outlook', undefined, token)).json()).desktopRead).toBe(true);
+    const icsFetches = () => ms.calls.filter((c) => c.includes('calendar.ics')).length;
+    const titles = () => s.hub.replica().state.external.map((e) => e.title);
+
+    now += 2 * 3600_000; // PC asleep for the evening: the published calendar (with our placeholders as "비공개 약속") stays out
+    expect(await createOutlookSync(s.deps).importNow()).toBe(0);
+    expect(icsFetches()).toBe(0);
+    expect(titles()).toEqual(['Teams 회의']);
+
+    now += 3 * 24 * 3600_000; // silent for 3 days (app removed, PC gone): fall back to ICS rather than go stale
+    await createOutlookSync(s.deps).importNow();
+    expect(icsFetches()).toBe(1);
+
+    // Switched off on the PC: ICS comes back at once.
+    await s.call('POST', '/api/outlook/desktop', { events: [meeting] }, token);
+    const before = icsFetches();
+    expect((await s.call('POST', '/api/outlook/desktop/stop', {}, token)).status).toBe(200);
+    expect(icsFetches()).toBe(before + 1);
+    expect((await (await s.call('GET', '/api/outlook', undefined, token)).json()).desktopRead).toBe(false);
+  });
+
   test('desktop events are refused when the server itself reads Outlook through Graph, and bad input is rejected', async () => {
     const ms = fakeMs(); const s = setup(ms); const token = await s.register();
     expect((await (await s.call('POST', '/api/outlook/desktop', { events: [] }, token)).json())).toEqual({ skipped: true });

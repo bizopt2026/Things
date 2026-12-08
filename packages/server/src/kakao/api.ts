@@ -6,7 +6,9 @@ export interface KakaoTokens { access: string; refresh: string; expiresAt: numbe
 export class KakaoAuthError extends Error {}
 
 const AUTH = 'https://kauth.kakao.com/oauth';
-const API = 'https://kapi.kakao.com/v2/api/calendar';
+const API_HOST = 'kapi.kakao.com';
+const API = `https://${API_HOST}/v2/api/calendar`;
+const MAX_PAGES = 50;
 
 export function kakaoAuthorizeUrl(cfg: KakaoConfig, state: string): string {
   const u = new URL(`${AUTH}/authorize`);
@@ -50,10 +52,13 @@ export function kakaoClient(getToken: () => Promise<string>, f: typeof fetch): K
     async listEvents(from, to, zone) {
       const out: KakaoEvent[] = [];
       let url: string | undefined = `${API}/events?${new URLSearchParams({ from, to, time_zone: zone, limit: '1000' })}`;
-      for (let i = 0; url && i < 50; i++) {
+      for (let i = 0; url; i++) {
+        // A partial list would make the importer delete the missing events: fail instead of truncating.
+        if (i === MAX_PAGES) throw new Error(`kakao events: more than ${MAX_PAGES} pages`);
         const j = (await get(url)) as { events?: KakaoEvent[]; has_next?: boolean; after_url?: string };
         out.push(...(j.events ?? []));
         url = j.has_next ? j.after_url : undefined;
+        if (url && new URL(url).host !== API_HOST) throw new Error('kakao events: unexpected after_url host'); // never send the token elsewhere
       }
       return out;
     },
@@ -64,11 +69,13 @@ export function kakaoClient(getToken: () => Promise<string>, f: typeof fetch): K
   };
 }
 
+const isZone = (z: string) => { try { Temporal.Instant.fromEpochMilliseconds(0).toZonedDateTimeISO(z); return true; } catch { return false; } };
+
 /** Kakao event → ExternalEvent in `zone`; all-day events become midnight dates, like `fromGraph`. */
 export function fromKakao(e: KakaoEvent, zone: string): Omit<ExternalEvent, 'id'> {
   const allDay = !!e.time.all_day;
   // ASSUMPTION (confirm in plan Task 0): all-day start_at/end_at are UTC instants at 00:00 of the date in the event's own time_zone, end exclusive.
-  const own = e.time.time_zone || zone;
+  const own = e.time.time_zone && isZone(e.time.time_zone) ? e.time.time_zone : zone;
   const t = (s: string) => Temporal.Instant.from(s).toZonedDateTimeISO(allDay ? own : zone);
   const day = (s: string) => t(s).toPlainDate().toZonedDateTime({ timeZone: zone });
   const start = allDay ? day(e.time.start_at) : t(e.time.start_at), end = allDay ? day(e.time.end_at) : t(e.time.end_at);

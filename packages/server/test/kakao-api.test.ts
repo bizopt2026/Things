@@ -80,6 +80,21 @@ describe('kakao client', () => {
     expect([...ids]).toEqual(['sub-1']);
     expect(a.calls[0]!.url).toContain('filter=SUBSCRIBE');
   });
+  test('listEvents refuses to return a truncated list when the page cap is hit', async () => {
+    const after = 'https://kapi.kakao.com/v2/api/calendar/events?next_page_token=T';
+    const a = fake(() => Response.json({ events: [ev('e1')], has_next: true, after_url: after }));
+    const err = await kakaoClient(async () => 't', a.f).listEvents('a', 'b', 'Asia/Seoul').catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(KakaoAuthError);
+    expect(a.calls).toHaveLength(50);
+  });
+  test('listEvents only follows after_url on kapi.kakao.com', async () => {
+    const a = fake(() => Response.json({ events: [ev('e1')], has_next: true, after_url: 'https://evil.example/v2/api/calendar/events?x=1' }));
+    const err = await kakaoClient(async () => 't', a.f).listEvents('a', 'b', 'Asia/Seoul').catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(KakaoAuthError);
+    expect(a.calls).toHaveLength(1);
+  });
   test('api 401 throws KakaoAuthError', async () => {
     const a = fake(() => new Response('{}', { status: 401 }));
     await expect(kakaoClient(async () => 't', a.f).listEvents('a', 'b', 'Asia/Seoul')).rejects.toBeInstanceOf(KakaoAuthError);
@@ -100,6 +115,12 @@ describe('fromKakao', () => {
     expect(r.start.slice(0, 10)).toBe('2026-12-10');
     expect(r.end.slice(0, 10)).toBe('2026-12-11');
     expect(r.start).toBe('2026-12-10T00:00:00+09:00[Asia/Seoul]');
+  });
+  test('an unknown event time_zone falls back to the app zone', () => {
+    const e = ev('e2');
+    const r = fromKakao({ ...e, time: { ...e.time, time_zone: 'Not/AZone' } }, 'Asia/Seoul');
+    expect(r.start).toBe('2026-12-10T00:00:00+09:00[Asia/Seoul]');
+    expect(r.end).toBe('2026-12-11T00:00:00+09:00[Asia/Seoul]');
   });
   test('missing title becomes (제목 없음)', () => {
     expect(fromKakao(ev('e6'), 'Asia/Seoul').title).toBe('(제목 없음)');

@@ -115,3 +115,10 @@
 .side-sync:hover { background: var(--bg-hover); }
 .side-sync.error { color: var(--due); }
 .side-sync + .side-footer { margin-top: 0; }
+/* Minimal pass: the date whispers beside the title, + is a bare icon, and section headings stay small. */
+.page-date { font-size: var(--fs-small); color: var(--text-3); padding-bottom: 6px; }
+.page-head .head-action.icon-btn { color: var(--text-3); margin-right: -6px; }
+.page-head .head-action.icon-btn .icon { width: 20px; height: 20px; }
+.page-head .head-action.icon-btn:hover { color: var(--text); background: var(--bg-hover); }
+@media (pointer: coarse) { .page-head .head-action.icon-btn { width: 44px; height: 44px; } }
+.section-title { font-size: var(--fs-md); margin-top: 24px; border-bottom-color: color-mix(in srgb, var(--line) 70%, transparent); }

@@ -48,3 +48,7 @@
 }
 /* Dark: the selection tint is darker than the page, so the context line steps up a shade to keep its contrast. */
 @media (prefers-color-scheme: dark) { .row.selected .row-context { color: color-mix(in srgb, var(--text) 82%, var(--text-2)); } }
+
+/* Minimal pass: deadlines are red text, not a red pill. */
+.deadline.overdue { background: none; padding: 0; }
+.deadline.soon, .deadline.overdue { font-weight: var(--fw-medium); }

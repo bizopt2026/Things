@@ -69,11 +69,11 @@ test('dragging a to-do on an empty day opens the hours over the list without mov
   await expect(page.locator('.timeline.dragging')).toHaveCount(0);
 });
 
-test('free time between events is a button that starts an event there; the current hour is shown', async ({ page }) => {
+test('the plain gap between events starts an event there; the current hour is shown', async ({ page }) => {
   await today(page, ev('주간 회의', '14:00', '15:00') + ev('저녁 약속', '19:00', '20:00'));
   await expect(page.locator('.tl-hour[data-hour="9"]')).toBeAttached();
   await expect(page.locator('.tl-now')).toBeAttached();
-  await page.getByRole('button', { name: /15:00–19:00 4시간 비어 있음/ }).click();
+  await page.getByRole('button', { name: '15:00–19:00 비어 있음, 일정 추가' }).click();
   const dlg = page.getByRole('dialog', { name: '일정 편집' });
   await expect(dlg).toBeVisible();
   await expect(dlg.getByLabel('시작')).toHaveValue('15:00');

@@ -130,13 +130,9 @@ export function Timeline({ items, date, ctx, label, hours, compact, capped }: { 
       {segs.map((seg, si) => (
         <div key={seg.from} className="tl-seg-wrap">
           {si > 0 && (compact ? <div className="tl-gap" aria-hidden /> : (() => {
-            const from = segs[si - 1]!.to, n = seg.from - from;
-            return (
-              <button type="button" className="tl-gap labelled" title="이 시간에 일정 추가" aria-label={`${pad(from)}:00–${pad(seg.from)}:00 ${n}시간 비어 있음, 일정 추가`}
-                onClick={() => cal.openEvent(undefined, atMinutes(date, from * 60, zone))}>
-                <span>{pad(from)}:00–{pad(seg.from)}:00 · {n}시간 비어 있음</span><span className="tl-gap-add" aria-hidden>+ 일정</span>
-              </button>
-            );
+            const from = segs[si - 1]!.to;
+            return <button type="button" className="tl-gap" title="이 시간에 일정 추가" aria-label={`${pad(from)}:00–${pad(seg.from)}:00 비어 있음, 일정 추가`}
+              onClick={() => cal.openEvent(undefined, atMinutes(date, from * 60, zone))} />;
           })())}
           <div className="tl-seg" data-date={date} style={{ height: (seg.to - seg.from) * HOUR_PX }}
             onDragOver={(e) => {
@@ -226,7 +222,7 @@ export function Timeline({ items, date, ctx, label, hours, compact, capped }: { 
                       if (ev.shiftKey) { const ne = Math.max(p.s + 15, p.e + d); updateBlock(store, b.id, b.start, atMinutes(date, ne, zone)); ui.showToast(`시간 블록 길이를 바꿨습니다: ${fmtMin(p.s)}–${fmtMin(ne)}${busyNote(p.s, ne)}`); }
                       else { const ns = Math.min(Math.max(0, p.s + d), 1440 - (p.e - p.s)); updateBlock(store, b.id, atMinutes(date, ns, zone), atMinutes(date, ns + (p.e - p.s), zone)); ui.showToast(`시간 블록을 옮겼습니다: ${fmtMin(ns)}–${fmtMin(ns + (p.e - p.s))}${busyNote(ns, ns + (p.e - p.s))}`); }
                     }}>
-                    <span className="tl-time">{height < 30 ? fmtMin(s) : time}</span><span className="tl-title">{title(p.item)}</span>
+                    <span className="tl-time">{fmtMin(s)}</span><span className="tl-title">{title(p.item)}</span>
                     {busyNote(s, e) && <span className="tl-tag busy" aria-hidden>바쁨</span>}
                     <button className="tl-x" aria-label="시간 블록 지우기" title="시간 블록 지우기 (Delete)" onClick={() => { deleteBlock(store, b.id); ui.showToast('시간 블록을 지웠습니다'); }}><XIcon /></button>
                     <div className="tl-resize" aria-hidden />
@@ -239,7 +235,7 @@ export function Timeline({ items, date, ctx, label, hours, compact, capped }: { 
                 <button key={key(p.item)} className={`tl-item ${ext ? 'external' : 'event'}${height < 30 ? ' short' : ''}${p.lanes > 1 ? ' laned' : ''}`} style={style} title={`${ev.title} · ${time}${ext ? ` · ${externalSourceLabel(ev.id)}` : ''}`}
                   aria-label={`${ev.title} ${time}${ext ? ` ${externalSourceLabel(ev.id)}` : ''}`}
                   onClick={() => (ext ? cal.showExternal(ev.id) : cal.openEvent(ev.id))}>
-                  <span className="tl-time">{height < 30 ? fmtMin(s) : time}</span><span className="tl-title">{ev.title}</span>
+                  <span className="tl-time">{fmtMin(s)}</span><span className="tl-title">{ev.title}</span>
                   {ext && <span className="tl-tag">{externalSourceLabel(ev.id)}</span>}
                 </button>
               );

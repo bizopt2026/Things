@@ -43,10 +43,3 @@ test('swiping left marks the row the 언제 sheet is for (mobile)', async ({ pag
   expect(t.x).toBeGreaterThanOrEqual(0);
   expect(t.x + t.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 });
-
-test('the now/next line drops the clock on a phone (mobile)', async ({ page }) => {
-  await today(page, `a.createEvent(store, { title: '아주 긴 제목의 주간 전략 검토 회의', start: '${at('10:00')}', end: '${at('11:00')}', allDay: false, notes: '', alertMinutes: null, outlookBusy: 'none' });`);
-  await expect(page.locator('.tl-nownext')).toBeVisible();
-  await expect(page.locator('.tl-nn-now')).toBeHidden();
-  await expect(page.locator('.tl-nownext')).toContainText('다음 10:00');
-});

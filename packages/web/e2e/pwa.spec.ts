@@ -50,3 +50,10 @@ test('export downloads the whole database as JSON', async ({ page }) => {
   const file = await dl;
   expect(file.suggestedFilename()).toMatch(/^todo-\d{4}-\d{2}-\d{2}\.json$/);
 });
+
+test('settings shows which build is running', async ({ page }) => {
+  await freshApp(page, '/settings');
+  const about = page.getByRole('region', { name: '앱 정보' });
+  await expect(about.getByText(/^\d+\.\d+\.\d+/)).toBeVisible();
+  await expect(about.getByText(/\d{4}년 \d{1,2}월 \d{1,2}일 \d{2}:\d{2}/)).toBeVisible();
+});

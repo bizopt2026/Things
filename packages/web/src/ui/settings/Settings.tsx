@@ -10,6 +10,7 @@ import { PageHead } from '../pages';
 import { GearIcon } from '../icons';
 import { useUi } from '../uiState';
 import { OutlookSection } from './OutlookSection';
+import { BUILD, formatBuild } from '../../buildInfo';
 import './settings.css';
 
 const STATUS = SYNC_TEXT;
@@ -34,6 +35,7 @@ export function SettingsPage() {
       )}
       {finePointer() && <KeysSection />}
       <DataSection />
+      <AboutSection />
     </div>
   );
 }
@@ -177,6 +179,19 @@ function DataSection() {
       <h2>데이터</h2>
       <p className="set-sub">모든 할 일·프로젝트·일정을 JSON 파일 하나로 받습니다.</p>
       <button className="set-btn" onClick={exportAll}>전체 내보내기</button>
+    </section>
+  );
+}
+
+function AboutSection() {
+  const b = formatBuild(BUILD);
+  return (
+    <section className="set-card" aria-label="앱 정보">
+      <h2>앱 정보</h2>
+      <dl className="set-about">
+        <dt>버전</dt><dd>{b.version}</dd>
+        <dt>빌드</dt><dd>{b.builtAt}</dd>
+      </dl>
     </section>
   );
 }

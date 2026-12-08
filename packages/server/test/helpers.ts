@@ -1,4 +1,4 @@
-import { openDb } from '../src/db';
+import { openDb } from '../src/nodeDb';
 import { createApp } from '../src/app';
 
 export function setup(file = ':memory:') {

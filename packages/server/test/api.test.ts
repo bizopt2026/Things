@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openDb } from '../src/db';
+import { openDb } from '../src/nodeDb';
 import { createHub } from '../src/hub';
 import { setup } from './helpers';
 

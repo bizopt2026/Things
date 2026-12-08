@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openDb } from '../src/db';
+import { openDb } from '../src/nodeDb';
 import { backupDb } from '../src/backup';
 
 const dir = () => mkdtempSync(join(tmpdir(), 'bk-'));

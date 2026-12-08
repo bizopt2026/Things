@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Temporal } from '@js-temporal/polyfill';
-import { openDb } from '../src/db';
+import { openDb } from '../src/nodeDb';
 import { createHub } from '../src/hub';
 import { createApp } from '../src/app';
 import { createScheduler, ensureVapid, pushRoutes, saveSubscription, type Sender } from '../src/push';
@@ -72,7 +72,7 @@ test('subscribe requires auth; key endpoint is stable', async () => {
   const k1 = await (await app.request('/api/push/key')).json();
   const k2 = await (await app.request('/api/push/key')).json();
   expect(k1).toEqual(k2);
-  expect(k1).toEqual({ publicKey: ensureVapid(f.db).publicKey });
+  expect(k1).toEqual({ publicKey: (await ensureVapid(f.db)).publicKey });
   const body = JSON.stringify({ subscription: sub('https://push/x') });
   expect((await app.request('/api/push/subscribe', { method: 'POST', body })).status).toBe(401);
   const { token } = registerDevice(f.db, 'x', Date.now());

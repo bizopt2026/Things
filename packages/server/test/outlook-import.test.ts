@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { openDb } from '../src/db';
+import { openDb } from '../src/nodeDb';
 import { createHub } from '../src/hub';
 import { createApp } from '../src/app';
 import { openToken, sealToken } from '../src/outlook/crypto';

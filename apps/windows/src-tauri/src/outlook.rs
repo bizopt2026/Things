@@ -1,13 +1,13 @@
 //! Writes busy placeholders into desktop (classic) Outlook on this PC, for servers that cannot write through
 //! Graph (ICS or read-only connections). The web app sends what Outlook should hold; the placeholders written
-//! so far are kept in the app config folder (outlook_busy.json). Outlook is driven by a PowerShell script
-//! through its COM object model, so no Microsoft sign-in or company consent is involved.
+//! so far are kept in the app config folder (outlook_busy.json). Outlook is driven directly through its COM
+//! object model (see outlook_com.rs), so no Microsoft sign-in, consent or helper process is involved.
 
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use shell_core::outlook_busy::{self, Placeholders, Report, Wanted};
+use shell_core::outlook_busy::{self, DesktopEvent, Placeholders, Report, Wanted};
 use tauri::{AppHandle, Manager, Webview};
 
 /// One run at a time: the map file and Outlook are shared.
@@ -35,13 +35,29 @@ fn same_origin(a: &tauri::Url, b: &str) -> bool {
     tauri::Url::parse(b).map(|b| a.origin() == b.origin()).unwrap_or(false)
 }
 
+fn check_page(app: &AppHandle, webview: &Webview) -> Result<(), String> {
+    let server = crate::server(app).ok_or("서버가 연결되어 있지 않습니다")?;
+    let url = webview.url().map_err(|e| e.to_string())?;
+    if same_origin(&url, &server) { Ok(()) } else { Err("이 페이지는 Outlook을 쓸 수 없습니다".into()) }
+}
+
+/// Company events in desktop Outlook from `from` up to `to_exclusive` (local dates), without this app's placeholders.
+#[tauri::command]
+pub async fn outlook_read_events(app: AppHandle, webview: Webview, from: String, to_exclusive: String) -> Result<Vec<DesktopEvent>, String> {
+    check_page(&app, &webview)?;
+    let filter = outlook_busy::restrict_filter(&from, &to_exclusive).ok_or("날짜 형식이 올바르지 않습니다")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+        let own = load(&app).into_values().map(|p| p.entry_id).collect();
+        crate::outlook_com::read(&filter, &own)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 pub async fn outlook_busy_sync(app: AppHandle, webview: Webview, wanted: Vec<Wanted>, subject: String) -> Result<Report, String> {
-    let server = crate::server(&app).ok_or("서버가 연결되어 있지 않습니다")?;
-    let url = webview.url().map_err(|e| e.to_string())?;
-    if !same_origin(&url, &server) {
-        return Err("이 페이지는 Outlook에 쓸 수 없습니다".into());
-    }
+    check_page(&app, &webview)?;
     let subject = subject.trim().chars().take(40).collect::<String>();
     if subject.is_empty() {
         return Err("바쁨 문구가 비어 있습니다".into());
@@ -51,7 +67,7 @@ pub async fn outlook_busy_sync(app: AppHandle, webview: Webview, wanted: Vec<Wan
         let mut rows = load(&app);
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
         let (ops, forget) = outlook_busy::plan(&rows, &wanted, &subject, now);
-        let results = if ops.is_empty() { Ok(vec![]) } else { run_script(&outlook_busy::script_input(&ops)) };
+        let results = if ops.is_empty() { Ok(vec![]) } else { crate::outlook_com::run(&ops) };
         let rep = match results {
             Ok(res) => outlook_busy::apply(&mut rows, &ops, &res, &forget),
             Err(e) => {
@@ -66,33 +82,4 @@ pub async fn outlook_busy_sync(app: AppHandle, webview: Webview, wanted: Vec<Wan
     })
     .await
     .map_err(|e| e.to_string())?
-}
-
-#[cfg(windows)]
-fn run_script(input: &str) -> Result<Vec<outlook_busy::OpResult>, String> {
-    use std::io::Write;
-    use std::os::windows::process::CommandExt;
-    use std::process::{Command, Stdio};
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let mut child = Command::new("powershell.exe")
-        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", &outlook_busy::encoded_command(outlook_busy::SCRIPT)])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn()
-        .map_err(|e| format!("PowerShell을 실행하지 못했습니다: {e}"))?;
-    child.stdin.take().ok_or("PowerShell 입력을 열지 못했습니다")?.write_all(input.as_bytes()).map_err(|e| e.to_string())?;
-    let out = child.wait_with_output().map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        let err = String::from_utf8_lossy(&out.stderr);
-        let first = err.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("알 수 없는 오류");
-        return Err(format!("Outlook에 쓰지 못했습니다: {first}"));
-    }
-    outlook_busy::parse_output(&String::from_utf8_lossy(&out.stdout))
-}
-
-#[cfg(not(windows))]
-fn run_script(_input: &str) -> Result<Vec<outlook_busy::OpResult>, String> {
-    Err("Outlook 쓰기는 Windows에서만 됩니다".into())
 }

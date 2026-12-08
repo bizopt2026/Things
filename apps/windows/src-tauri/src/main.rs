@@ -4,6 +4,7 @@
 
 mod active_url;
 mod outlook;
+mod outlook_com;
 
 use std::path::PathBuf;
 use std::str::FromStr;
@@ -179,7 +180,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![set_server, outlook::outlook_busy_sync])
+        .invoke_handler(tauri::generate_handler![set_server, outlook::outlook_busy_sync, outlook::outlook_read_events])
         .setup(|app| {
             let handle = app.handle().clone();
             let cfg = load_config(&handle);

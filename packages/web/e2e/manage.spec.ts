@@ -31,12 +31,12 @@ test('an untitled, empty area is discarded on leaving', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => (window as any).__todo.store.replica.state.areas.length)).toBe(0);
 });
 
-test('+ 머리글 adds a heading named in place; it can be renamed and deleted', async ({ page }) => {
+test('머리글 추가 adds a heading named in place; it can be renamed and deleted', async ({ page }) => {
   native = noNativeDialogs(page);
   await freshApp(page, '/inbox');
   const id = await page.evaluate(() => { const w = window as any; return w.__todo.actions.createProject(w.__todo.store, { title: '이사' }); });
   await goto(page, `/project/${id}`);
-  await page.getByRole('button', { name: '+ 머리글' }).click();
+  await page.getByRole('button', { name: '머리글 추가' }).click();
   const h = page.getByRole('textbox', { name: '머리글 이름' });
   await expect(h).toBeFocused();
   await h.fill('짐 싸기');

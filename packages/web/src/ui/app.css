@@ -86,3 +86,10 @@
 .section-title .name-input { font-size: inherit; }
 .area-projects { margin: 0 0 12px; }
 .area-projects .side-item { font-size: var(--fs); height: var(--row-h); padding: 0 6px; margin-left: -6px; }
+
+/* Text buttons get a full touch target on coarse pointers; the label stays the same size. */
+@media (pointer: coarse) {
+  .ghost-btn, .side-footer button, .home-actions button, .head-action { min-height: 44px; display: inline-flex; align-items: center; }
+}
+.ghost-btn.with-icon { display: inline-flex; align-items: center; gap: 4px; }
+.ghost-btn.with-icon .icon { width: 14px; height: 14px; }

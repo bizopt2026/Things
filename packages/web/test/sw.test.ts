@@ -17,7 +17,7 @@ describe('service worker handlers', () => {
     const w = waitUntil();
     onPush({ registration: { showNotification } } as never, { data: null, waitUntil: w.fn } as never);
     await Promise.all(w.ps);
-    expect(showNotification).toHaveBeenCalledWith('할 일', expect.objectContaining({ data: { url: '/today' } }));
+    expect(showNotification).toHaveBeenCalledWith('띵즈', expect.objectContaining({ data: { url: '/today' } }));
   });
 
   test('notification click focuses an open window and navigates it', async () => {

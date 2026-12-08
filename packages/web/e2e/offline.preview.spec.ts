@@ -18,7 +18,7 @@ test('manifest declares the app', async ({ request }) => {
   const href = /<link rel="manifest" href="([^"]+)"/.exec(html)?.[1];
   expect(href).toBeTruthy();
   const m = await (await request.get(href!)).json();
-  expect(m).toMatchObject({ name: '할 일', display: 'standalone', start_url: '/today', theme_color: '#FFFFFF' });
+  expect(m).toMatchObject({ name: '띵즈', display: 'standalone', start_url: '/today', theme_color: '#FFFFFF' });
   expect(m.icons.map((i: { sizes: string }) => i.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']));
   expect(m.shortcuts.map((s: { url: string }) => s.url)).toEqual(expect.arrayContaining(['/add', '/today']));
 });

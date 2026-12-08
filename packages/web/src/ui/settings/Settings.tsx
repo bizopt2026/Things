@@ -98,13 +98,13 @@ function SyncSection({ conn, setConn }: { conn: Conn | null; setConn(c: Conn | n
           ) : (
             <button className="set-btn" onClick={async () => { try { setCode({ code: await requestPairCode(conn), until: Date.now() + 10 * 60_000 }); } catch (e) { setErr((e as Error).message); } }}>기기 연결 코드 만들기</button>
           )}
-          {err && <p className="set-error" role="alert">{err}</p>}
           <button className="set-btn quiet" onClick={() => setAsking(true)}>연결 끊기</button>
           {asking && <ConfirmSheet label="동기화 연결 끊기" action="연결 끊기" onClose={() => setAsking(false)} onConfirm={() => { saveConn(null); setConn(null); startSync(store); }}>
             이 기기는 더 이상 다른 기기와 맞추지 않습니다. 이 기기의 데이터는 그대로 남습니다.
           </ConfirmSheet>}
         </div>
       )}
+      {conn && err && <p className="set-error" role="alert">{err}</p>}
     </section>
   );
 }
@@ -135,8 +135,10 @@ function NotifySection({ conn }: { conn: Conn }) {
         : state === 'denied' ? <p className="set-sub">알림이 차단되어 있습니다. 브라우저(또는 iPhone 설정 → 알림)에서 허용해 주세요.</p>
         : <>
             <p className="set-sub">앱을 닫아 두어도 마감 1시간 전, 일정 시작 전에 알려 줍니다.</p>
+            <div className="set-actions">
+              <button className="set-btn" disabled={state === 'busy'} onClick={() => void enable()}>{state === 'busy' ? '켜는 중…' : '알림 켜기'}</button>
+            </div>
             {state === 'error' && <p className="set-error" role="alert">알림을 켜지 못했습니다. 잠시 뒤 다시 해 주세요.</p>}
-            <button className="set-btn" disabled={state === 'busy'} onClick={() => void enable()}>알림 켜기</button>
           </>}
     </section>
   );
@@ -157,8 +159,10 @@ function KeysSection() {
   return (
     <section className="set-card" aria-label="키보드">
       <h2>키보드</h2>
-      <p className="set-sub">어느 화면에서든 <kbd>?</kbd>를 누르면 단축키를 봅니다.</p>
-      <button className="set-btn" onClick={() => setOpen(true)}>단축키 보기</button>
+      <div className="set-split">
+        <p className="set-sub">어느 화면에서든 <kbd>?</kbd>를 누르면 단축키를 봅니다.</p>
+        <button className="set-btn" onClick={() => setOpen(true)}>단축키 보기</button>
+      </div>
       {open && <Shortcuts onClose={() => setOpen(false)} />}
     </section>
   );
@@ -179,8 +183,10 @@ function DataSection() {
   return (
     <section className="set-card" aria-label="데이터">
       <h2>데이터</h2>
-      <p className="set-sub">모든 할 일·프로젝트·일정을 JSON 파일 하나로 받습니다.</p>
-      <button className="set-btn" onClick={exportAll}>전체 내보내기</button>
+      <div className="set-split">
+        <p className="set-sub">모든 할 일·프로젝트·일정을 JSON 파일 하나로 받습니다.</p>
+        <button className="set-btn" onClick={exportAll}>전체 내보내기</button>
+      </div>
     </section>
   );
 }

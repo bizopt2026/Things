@@ -1,11 +1,8 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import { completeTodo, localZone } from '../store/actions';
-import { loadSolbox, solboxLink } from '../sync/solbox';
+import { completeTodo } from '../store/actions';
 import { useStoreInstance } from '../store/useStore';
 
 export const LINGER_MS = 1200;
-/** A link shown beside the toast text, e.g. "솔박스에 기록" after finishing a work to-do. */
-export interface ToastLink { label: string; href: string }
 export type CardPanel = 'when' | 'deadline' | 'tags' | 'repeat' | null;
 interface UiState {
   selected: string | null; select(id: string | null): void;
@@ -18,7 +15,7 @@ interface UiState {
   openCard: string | null; setOpenCard(id: string | null, panel?: CardPanel): void; cardPanel: CardPanel;
   editingTitle: string | null; setEditingTitle(id: string | null): void;
   lingering: Set<string>; toggleComplete(id: string): void;
-  toast: { text: string; key: number; undo: object | null; link?: ToastLink } | null; showToast(text: string, link?: ToastLink): void; hideToast(): void;
+  toast: { text: string; key: number; undo: object | null } | null; showToast(text: string): void; hideToast(): void;
 }
 const Ctx = createContext<UiState | null>(null);
 export const useUi = () => { const c = useContext(Ctx); if (!c) throw new Error('UiProvider missing'); return c; };
@@ -39,12 +36,12 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const showToast = useCallback((text: string, link?: ToastLink) => {
+  const showToast = useCallback((text: string) => {
     // Undo is offered only when this toast reports an action recorded a moment ago.
     const top = store.undoTop;
-    setToast({ text, key: Date.now(), undo: top && Date.now() - store.undoPushedAt < 600 ? top : null, ...(link ? { link } : {}) });
+    setToast({ text, key: Date.now(), undo: top && Date.now() - store.undoPushedAt < 600 ? top : null });
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), link ? 8000 : 4000);
+    toastTimer.current = setTimeout(() => setToast(null), 4000);
   }, [store]);
   const hideToast = useCallback(() => setToast(null), []);
 
@@ -61,9 +58,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
       timers.current.delete(id);
       setLingering((s) => { const n = new Set(s); n.delete(id); return n; });
       completeTodo(store, id);
-      const s = store.replica.state; const done = s.todos.find((x) => x.id === id);
-      const href = done && solboxLink(done, s, loadSolbox(), localZone());
-      showToast('완료했습니다', href ? { label: '솔박스에 기록', href } : undefined);
+      showToast('완료했습니다');
     }, LINGER_MS));
   }, [store, showToast]);
 

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { freshApp, seed } from './helpers';
+import { freshApp, openSetting, seed } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -14,8 +14,9 @@ const outlook = (page: Page) => page.getByRole('region', { name: 'Outlook' });
 test('settings shows outlook level and saves work hours', async ({ page }) => {
   await pair(page);
   await expect(outlook(page)).toContainText('연결 안 됨');
-  // Graph is not configured on the e2e server: account buttons are off, ICS is the way in.
-  await expect(outlook(page).getByRole('button', { name: '회사 계정 연결(읽기·쓰기)' })).toBeDisabled();
+  // Graph is not configured on the e2e server: no account buttons, ICS is the way in.
+  await expect(outlook(page).getByRole('button', { name: '회사 계정 연결(읽기·쓰기)' })).toHaveCount(0);
+  await expect(outlook(page)).toContainText('회사 계정 연결이 설정되어 있지 않아');
   await outlook(page).getByLabel('ICS 주소').fill('https://127.0.0.1:9/calendar.ics');
   await outlook(page).getByRole('button', { name: 'ICS 주소로 연결' }).click();
   await expect(outlook(page)).toContainText('ICS 구독');
@@ -26,6 +27,8 @@ test('settings shows outlook level and saves work hours', async ({ page }) => {
   await outlook(page).getByRole('button', { name: '업무 시간 저장' }).click();
   await expect(outlook(page)).toContainText('저장했습니다');
   await page.reload();
+  await expect(outlook(page)).toContainText('ICS 구독');
+  await openSetting(page, 'Outlook');
   await expect(outlook(page).getByRole('checkbox', { name: '토' })).toBeChecked();
   await expect(outlook(page).getByLabel('시작')).toHaveValue('08:30');
   await expect(outlook(page).getByLabel('바쁨 문구')).toHaveValue('외근');
@@ -46,6 +49,8 @@ test('event editor warns 반영 안 됨 at level 3', async ({ page }) => {
   await expect(page.getByRole('dialog')).toContainText('Outlook에 반영 안 됨');
   await page.keyboard.press('Escape');
   await page.goto('/settings');
+  await expect(outlook(page)).toContainText('ICS 구독');
+  await openSetting(page, 'Outlook');
   await outlook(page).getByRole('button', { name: 'Outlook 연결 끊기' }).click();
   await page.getByRole('dialog', { name: 'Outlook 연결 끊기' }).getByRole('button', { name: '연결 끊기' }).click();
   await expect(outlook(page)).toContainText('연결 안 됨');
@@ -74,6 +79,7 @@ test('connecting the company account opens the sign-in window and the status upd
 
 test('an ICS error appears right under the ICS field', async ({ page }) => {
   await pair(page);
+  await openSetting(page, 'Outlook');
   const field = outlook(page).getByLabel('ICS 주소');
   await field.fill('not a url');
   await outlook(page).getByRole('button', { name: 'ICS 주소로 연결' }).click();
@@ -102,6 +108,7 @@ test('in the Windows app, busy time can be written to this PC’s Outlook and ta
     a.createEvent(store, { title: '치과', start: day + 'T10:00:00+09:00[Asia/Seoul]', end: day + 'T11:00:00+09:00[Asia/Seoul]', allDay: false, notes: '', alertMinutes: null, outlookBusy: 'auto' }); await store.flush();`);
   const calls = () => page.evaluate(() => (window as unknown as { __calls: { cmd: string; args: { wanted: { start: string }[]; subject: string } }[] }).__calls);
 
+  await openSetting(page, 'Outlook');
   const toggle = outlook(page).getByRole('checkbox', { name: '이 PC의 Outlook에 바쁨 쓰기' });
   await expect(toggle).not.toBeChecked();
   await expect(outlook(page)).toContainText('Windows 앱에서');
@@ -123,6 +130,8 @@ test('in the Windows app, busy time can be written to this PC’s Outlook and ta
   await page.keyboard.press('Escape');
 
   await page.goto('/settings');
+  await expect(outlook(page)).toContainText('ICS 구독');
+  await openSetting(page, 'Outlook');
   await outlook(page).getByRole('checkbox', { name: '이 PC의 Outlook에 바쁨 쓰기' }).uncheck();
   await expect.poll(async () => (await calls()).at(-1)!.args.wanted.length).toBe(0);
 });
@@ -154,6 +163,8 @@ test('in the Windows app, company events can be read from this PC’s Outlook an
   await page.reload();
   await page.locator('main').waitFor();
 
+  await expect(outlook(page)).toContainText('ICS 구독');
+  await openSetting(page, 'Outlook');
   const read = outlook(page).getByRole('checkbox', { name: '이 PC의 Outlook에서 회사 일정 읽기' });
   await expect(read).not.toBeChecked();
   await read.check();

@@ -12,6 +12,7 @@ import { useUi } from '../uiState';
 import { OutlookSection } from './OutlookSection';
 import { KakaoSection } from './KakaoSection';
 import { SolboxSection } from './SolboxSection';
+import { Group, Row } from './Row';
 import './settings.css';
 
 const STATUS = SYNC_TEXT;
@@ -25,19 +26,22 @@ export function SettingsPage() {
   return (
     <div className="page settings">
       <PageHead icon={<GearIcon style={{ color: 'var(--text-2)' }} />} title="설정" />
-      <SyncSection conn={conn} setConn={setConn} />
-      {conn ? <NotifySection conn={conn} /> : <NeedsSync title="알림" what="마감·일정 알림은 서버가 보냅니다. 받으려면" />}
-      {conn ? <OutlookSection conn={conn} /> : <NeedsSync title="Outlook" what="회사 일정은 서버가 가져옵니다. 가져오고 바쁨을 표시하려면" />}
-      {conn ? <KakaoSection conn={conn} /> : <NeedsSync title="카카오 톡캘린더" what="카카오 일정은 서버가 가져옵니다. 가져오려면" />}
-      <SolboxSection />
-      {isIos() && !isStandalone() && (
-        <section className="set-card hint" aria-label="홈 화면에 추가">
-          <h2>iPhone에 설치하기</h2>
-          <p>Safari 아래쪽의 <strong>공유</strong> 버튼 → <strong>홈 화면에 추가</strong>를 누르면 앱처럼 열리고 알림도 받을 수 있습니다.</p>
-        </section>
-      )}
-      {finePointer() && <KeysSection />}
-      <DataSection />
+      <Group title="기기">
+        <SyncSection conn={conn} setConn={setConn} />
+        {conn ? <NotifySection conn={conn} /> : <NeedsSync title="알림" what="마감·일정 알림은 서버가 보냅니다." />}
+        {isIos() && !isStandalone() && (
+          <Row title="iPhone에 설치하기" status={<>Safari의 <strong>공유</strong> → <strong>홈 화면에 추가</strong>를 누르면 앱처럼 열리고 알림도 받습니다.</>} />
+        )}
+      </Group>
+      <Group title="캘린더와 업무 도구">
+        {conn ? <OutlookSection conn={conn} /> : <NeedsSync title="Outlook" what="회사 일정은 서버가 가져옵니다." />}
+        {conn ? <KakaoSection conn={conn} /> : <NeedsSync title="카카오 톡캘린더" what="카카오 일정은 서버가 가져옵니다." />}
+        <SolboxSection />
+      </Group>
+      <Group title="일반">
+        {finePointer() && <KeysSection />}
+        <DataSection />
+      </Group>
     </div>
   );
 }
@@ -65,21 +69,30 @@ function SyncSection({ conn, setConn }: { conn: Conn | null; setConn(c: Conn | n
     } catch (e) { setErr((e as Error).message || '연결하지 못했습니다.'); }
     finally { setBusy(false); }
   };
+  const makeCode = async () => {
+    setErr('');
+    try { setCode({ code: await requestPairCode(conn!), until: Date.now() + 10 * 60_000 }); } catch (e) { setErr((e as Error).message); }
+  };
+  const host = conn ? conn.server.replace(/^https?:\/\//, '') : '';
+  const pairing = !!code && code.until > Date.now();
 
   return (
-    <section className="set-card" aria-label="동기화">
-      <h2>동기화</h2>
-      <p className={`set-status ${conn ? status : 'local'}`} role="status" aria-label="동기화 상태">
-        <span className={`sync-dot ${conn ? status : 'local'}`} aria-hidden />{conn ? shown : STATUS.local}
-      </p>
-      {conn && last && <p className="set-sub">마지막 동기화 {hhmm(last)} · {conn.server}</p>}
+    <Row title="동기화" tone={conn ? status : 'local'} statusLabel="동기화 상태"
+      status={conn ? <>{shown}{last && <span className="set-meta"> · 마지막 동기화 {hhmm(last)} · {host}</span>}</> : STATUS.local}
+      action={conn && <>
+        {!pairing && <button className="set-btn" onClick={() => void makeCode()}>기기 연결 코드 만들기</button>}
+        <button className="set-btn quiet" onClick={() => setAsking(true)}>연결 끊기</button>
+        {asking && <ConfirmSheet label="동기화 연결 끊기" action="연결 끊기" onClose={() => setAsking(false)} onConfirm={() => { saveConn(null); setConn(null); startSync(store); }}>
+          이 기기는 더 이상 다른 기기와 맞추지 않습니다. 이 기기의 데이터는 그대로 남습니다.
+        </ConfirmSheet>}
+      </>}>
       {!conn ? (
-        <form onSubmit={(e) => { e.preventDefault(); void connect(); }}>
+        <form className="set-form" onSubmit={(e) => { e.preventDefault(); void connect(); }}>
           <div className="tabs" role="tablist" aria-label="연결 방법">
             <button type="button" role="tab" aria-selected={mode === 'secret'} onClick={() => { setMode('secret'); setSecret(''); }}>비밀번호로 연결</button>
             <button type="button" role="tab" aria-selected={mode === 'code'} onClick={() => { setMode('code'); setSecret(''); }}>코드로 연결</button>
           </div>
-          <p className="set-sub">{mode === 'secret' ? '처음 연결하는 기기는 서버의 관리자 비밀번호로 연결합니다.' : '이미 연결된 기기의 설정에서 “기기 연결 코드”를 만들어 입력하세요.'}</p>
+          <p className="set-help">{mode === 'secret' ? '처음 연결하는 기기는 서버의 관리자 비밀번호로 연결합니다.' : '이미 연결된 기기의 설정에서 “기기 연결 코드”를 만들어 입력하세요.'}</p>
           <label>서버 주소<input value={server} onChange={(e) => setServer(e.target.value)} inputMode="url" autoComplete="url" /></label>
           {mode === 'secret'
             ? <label>관리자 비밀번호<input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="current-password" /></label>
@@ -88,24 +101,18 @@ function SyncSection({ conn, setConn }: { conn: Conn | null; setConn(c: Conn | n
           {err && <p className="set-error" role="alert">{err}</p>}
           <button className="set-primary" type="submit" disabled={busy || !secret.trim() || !server.trim()}>{busy ? '연결 중…' : '연결'}</button>
         </form>
-      ) : (
-        <div className="set-actions">
-          {code && code.until > Date.now() ? (
+      ) : (pairing || err) ? (
+        <>
+          {pairing && (
             <div className="pair">
-              <span data-testid="pair-code" className="pair-code">{code.code.slice(0, 3)} {code.code.slice(3)}</span>
-              <span className="set-sub">다른 기기의 설정 → “코드로 연결”에 10분 안에 입력하세요. 한 번만 쓸 수 있습니다.</span>
+              <span data-testid="pair-code" className="pair-code">{code!.code.slice(0, 3)} {code!.code.slice(3)}</span>
+              <span className="set-help">다른 기기의 설정 → “코드로 연결”에 10분 안에 입력하세요. 한 번만 쓸 수 있습니다.</span>
             </div>
-          ) : (
-            <button className="set-btn" onClick={async () => { try { setCode({ code: await requestPairCode(conn), until: Date.now() + 10 * 60_000 }); } catch (e) { setErr((e as Error).message); } }}>기기 연결 코드 만들기</button>
           )}
-          <button className="set-btn quiet" onClick={() => setAsking(true)}>연결 끊기</button>
-          {asking && <ConfirmSheet label="동기화 연결 끊기" action="연결 끊기" onClose={() => setAsking(false)} onConfirm={() => { saveConn(null); setConn(null); startSync(store); }}>
-            이 기기는 더 이상 다른 기기와 맞추지 않습니다. 이 기기의 데이터는 그대로 남습니다.
-          </ConfirmSheet>}
-        </div>
-      )}
-      {conn && err && <p className="set-error" role="alert">{err}</p>}
-    </section>
+          {err && <p className="set-error" role="alert">{err}</p>}
+        </>
+      ) : null}
+    </Row>
   );
 }
 
@@ -127,44 +134,33 @@ function NotifySection({ conn }: { conn: Conn }) {
       setState(res.ok ? 'on' : 'error');
     } catch { setState('error'); }
   };
+  const status = !supported ? (isIos() ? '홈 화면에 추가한 앱에서 켤 수 있습니다.' : '이 브라우저는 알림을 지원하지 않습니다.')
+    : state === 'on' ? '마감·일정 알림을 이 기기로 받습니다.'
+    : state === 'denied' ? '차단됨 · 브라우저(또는 iPhone 설정 → 알림)에서 허용해 주세요.'
+    : '앱을 닫아 두어도 마감 1시간 전, 일정 시작 전에 알려 줍니다.';
+  const tone = !supported ? undefined : state === 'on' ? 'idle' : state === 'denied' || state === 'error' ? 'error' : undefined;
   return (
-    <section className="set-card" aria-label="알림">
-      <h2>알림</h2>
-      {!supported ? <p className="set-sub">{isIos() ? '홈 화면에 추가한 앱에서 알림을 켤 수 있습니다.' : '이 브라우저는 알림을 지원하지 않습니다.'}</p>
-        : state === 'on' ? <p className="set-sub">마감·일정 알림을 이 기기로 받습니다.</p>
-        : state === 'denied' ? <p className="set-sub">알림이 차단되어 있습니다. 브라우저(또는 iPhone 설정 → 알림)에서 허용해 주세요.</p>
-        : <>
-            <p className="set-sub">앱을 닫아 두어도 마감 1시간 전, 일정 시작 전에 알려 줍니다.</p>
-            <div className="set-actions">
-              <button className="set-btn" disabled={state === 'busy'} onClick={() => void enable()}>{state === 'busy' ? '켜는 중…' : '알림 켜기'}</button>
-            </div>
-            {state === 'error' && <p className="set-error" role="alert">알림을 켜지 못했습니다. 잠시 뒤 다시 해 주세요.</p>}
-          </>}
-    </section>
+    <Row title="알림" status={status} tone={tone}
+      action={supported && (state === 'off' || state === 'busy' || state === 'error') && (
+        <button className="set-btn" disabled={state === 'busy'} onClick={() => void enable()}>{state === 'busy' ? '켜는 중…' : '알림 켜기'}</button>
+      )}>
+      {state === 'error' && <p className="set-error" role="alert">알림을 켜지 못했습니다. 잠시 뒤 다시 해 주세요.</p>}
+    </Row>
   );
 }
 
-/** A section that only works once sync is set up: say what it is for and what to do first. */
+/** A row that only works once sync is set up: say what it is for and what to do first. */
 function NeedsSync({ title, what }: { title: string; what: string }) {
-  return (
-    <section className="set-card is-off" aria-label={title}>
-      <h2>{title}</h2>
-      <p className="set-sub">{what} 위의 동기화를 먼저 연결하세요.</p>
-    </section>
-  );
+  return <Row title={title} muted status={`${what} 동기화를 먼저 연결하세요.`} />;
 }
 
 function KeysSection() {
   const [open, setOpen] = useState(false);
   return (
-    <section className="set-card" aria-label="키보드">
-      <h2>키보드</h2>
-      <div className="set-split">
-        <p className="set-sub">어느 화면에서든 <kbd>?</kbd>를 누르면 단축키를 봅니다.</p>
-        <button className="set-btn" onClick={() => setOpen(true)}>단축키 보기</button>
-      </div>
+    <Row title="키보드 단축키" status={<>어느 화면에서든 <kbd>?</kbd>를 누르면 봅니다.</>}
+      action={<button className="set-btn" onClick={() => setOpen(true)}>단축키 보기</button>}>
       {open && <Shortcuts onClose={() => setOpen(false)} />}
-    </section>
+    </Row>
   );
 }
 
@@ -181,12 +177,7 @@ function DataSection() {
     ui.showToast('내보냈습니다');
   };
   return (
-    <section className="set-card" aria-label="데이터">
-      <h2>데이터</h2>
-      <div className="set-split">
-        <p className="set-sub">모든 할 일·프로젝트·일정을 JSON 파일 하나로 받습니다.</p>
-        <button className="set-btn" onClick={exportAll}>전체 내보내기</button>
-      </div>
-    </section>
+    <Row title="데이터 내보내기" status="모든 할 일·프로젝트·일정을 JSON 파일 하나로 받습니다."
+      action={<button className="set-btn" onClick={exportAll}>전체 내보내기</button>} />
   );
 }

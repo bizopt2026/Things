@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Temporal } from '@js-temporal/polyfill';
 import { emptyReplica, type State, type Todo } from '@todo/core';
-import { outgoing, pushTarget, solboxItem } from '../src/sync/solboxPush';
+import { BATCH_BYTES, batches, fingerprint, outgoing, pushTarget, solboxItem } from '../src/sync/solboxPush';
 import { isMeetingTitle } from '../src/sync/solbox';
 
 const now = Temporal.Instant.from('2026-12-09T01:00:00Z');
@@ -34,12 +34,12 @@ describe('SolBox memo push', () => {
 
   it('sends only what changed, and marks sent ones that left the work area as removed', () => {
     const s = base([todo('same'), todo('edited', { title: '새 제목' }), todo('moved', { location: { kind: 'inbox' } })]);
-    const sent = { same: JSON.stringify(solboxItem(s.todos[0]!, s)), edited: '{"old":1}', moved: '{}', gone: '{}' };
+    const sent = { same: fingerprint(solboxItem(s.todos[0]!, s)), edited: '{"old":1}', moved: '{}', gone: '{}' };
     const { items, prints } = outgoing(s, settings, sent, now);
     expect(ids(items)).toEqual(['edited', 'gone', 'moved']);
     expect(items.find((x) => x.id === 'gone')).toEqual({ id: 'gone', removed: true });
     expect(prints).toMatchObject({ gone: null, moved: null });
-    expect(prints.edited).toContain('새 제목');
+    expect(prints.edited).toBe(fingerprint(solboxItem(s.todos.find((t) => t.id === 'edited')!, s)));
   });
 
   it('leaves long-finished to-dos out the first time, but keeps updating ones already sent', () => {
@@ -75,5 +75,32 @@ describe('meeting transcripts ([회의])', () => {
       todo('old', { status: 'done', completedAt: Z('2026-11-09') }),
     ]);
     expect(ids(outgoing(s, settings, {}, now).items)).toEqual(['m']);
+  });
+});
+
+describe('large transcripts', () => {
+  const item = (id: string, notes: string) => solboxItem(todo(id, { title: `[회의] ${id}`, notes }), base([]));
+  it('the remembered fingerprint is short however long the notes are, and changes with the content', () => {
+    const a = fingerprint(item('a', '가'.repeat(100_000)));
+    expect(a.length).toBeLessThan(40);
+    expect(fingerprint(item('a', '가'.repeat(100_000)))).toBe(a);
+    expect(fingerprint(item('a', '가'.repeat(99_999) + '나'))).not.toBe(a);
+    expect(fingerprint(item('b', '가'.repeat(100_000)))).not.toBe(a);
+  });
+  it('a batch stays under the byte limit SolBox accepts, without losing or reordering items', () => {
+    const bytes = (x: unknown) => new TextEncoder().encode(JSON.stringify(x)).length;
+    const items = Array.from({ length: 20 }, (_, i) => item(`m${i}`, '가'.repeat(100_000))); // ~300 KB each
+    const out = batches(items);
+    expect(out.flat().map((x) => x.id)).toEqual(items.map((x) => x.id));
+    expect(out.length).toBeGreaterThan(1);
+    for (const b of out) expect(bytes({ items: b })).toBeLessThanOrEqual(BATCH_BYTES + 100);
+    expect(BATCH_BYTES).toBeLessThan(4 * 1024 * 1024); // SolBox MAX_BODY_BYTES
+  });
+  it('small items still go 200 at a time, and one oversized item goes alone', () => {
+    const small = Array.from({ length: 450 }, (_, i) => item(`s${i}`, ''));
+    expect(batches(small).map((b) => b.length)).toEqual([200, 200, 50]);
+    const out = batches([item('a', ''), item('huge', 'x'.repeat(BATCH_BYTES + 10)), item('b', '')]);
+    expect(out.map((b) => b.map((x) => x.id))).toEqual([['a'], ['huge'], ['b']]);
+    expect(batches([])).toEqual([]);
   });
 });

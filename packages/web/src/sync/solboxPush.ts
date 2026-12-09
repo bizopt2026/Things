@@ -12,6 +12,8 @@ import { inArea, isMeetingTitle, loadSolbox, normalizeSolboxUrl, workAreaId, typ
  */
 const KEY = 'todo.solboxPush';
 export const BATCH = 200; // SolBox takes at most 500 per request
+/** A request stays under this many bytes (SolBox refuses 4 MB; a 100,000-character Korean transcript is about 300 KB). */
+export const BATCH_BYTES = 1_000_000;
 const DEBOUNCE_MS = 5_000;
 const EVERY_MS = 2 * 60_000;
 /** Finished to-dos older than this are not sent the first time (connecting does not flood the inbox with the logbook). */
@@ -60,6 +62,30 @@ export function solboxItem(t: Todo, s: State): SolboxItem {
   };
 }
 
+/**
+ * What this device remembers of an item SolBox accepted: its length and two 32-bit hashes, not the item itself
+ * (a meeting transcript is up to 100,000 characters, and localStorage holds about 5 million in all).
+ */
+export function fingerprint(item: SolboxItem): string {
+  const text = JSON.stringify(item);
+  let a = 0x811c9dc5, b = 5381;
+  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = (Math.imul(b, 33) + c) | 0; }
+  return `${text.length.toString(36)}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`;
+}
+
+/** Splits what goes out into requests of at most BATCH items and about BATCH_BYTES; an item larger than that goes alone. */
+export function batches(items: Outgoing[]): Outgoing[][] {
+  const enc = new TextEncoder();
+  const out: Outgoing[][] = []; let cur: Outgoing[] = []; let size = 0;
+  for (const it of items) {
+    const n = enc.encode(JSON.stringify(it)).length + 1;
+    if (cur.length && (cur.length >= BATCH || size + n > BATCH_BYTES)) { out.push(cur); cur = []; size = 0; }
+    cur.push(it); size += n;
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+
 /** What to send now: work to-dos that are new or changed since `sent`, and sent ones that left the work area. */
 export function outgoing(s: State, settings: SolboxSettings, sent: Record<string, string>, now: Temporal.Instant): { items: Outgoing[]; prints: Record<string, string | null> } {
   const areaId = workAreaId(s, settings);
@@ -71,7 +97,7 @@ export function outgoing(s: State, settings: SolboxSettings, sent: Record<string
     // Never sent: leave the logbook out. A meeting transcript is born finished, so it goes however long this PC was off.
     if (old && !(t.id in sent) && !isMeetingTitle(t.title)) continue;
     keep.add(t.id);
-    const item = solboxItem(t, s); const fp = JSON.stringify(item);
+    const item = solboxItem(t, s); const fp = fingerprint(item);
     if (sent[t.id] !== fp) { items.push(item); prints[t.id] = fp; }
   }
   for (const id of Object.keys(sent)) if (!keep.has(id)) { items.push({ id, removed: true }); prints[id] = null; }
@@ -115,8 +141,7 @@ async function pushOnce(): Promise<void> {
   set({ running: true });
   let count = 0;
   try {
-    for (let i = 0; i < items.length; i += BATCH) {
-      const batch = items.slice(i, i + BATCH);
+    for (const batch of batches(items)) {
       await post(t.base, t.key, '/api/thingz/memos', { items: batch });
       const sent = { ...current.sent };
       for (const it of batch) { const fp = prints[it.id]; if (fp == null) delete sent[it.id]; else sent[it.id] = fp; }

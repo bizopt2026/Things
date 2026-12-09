@@ -6,6 +6,7 @@ import { openDb } from '../src/nodeDb';
 import { createHub } from '../src/hub';
 import { createApp } from '../src/app';
 import { importExternal } from '../src/outlook/importer';
+import { compactLog } from '../src/compact';
 import { createKakaoSync, importWindows, kakaoRoutes, type KakaoDeps } from '../src/kakao/routes';
 import type { KakaoEvent } from '../src/kakao/api';
 
@@ -200,6 +201,24 @@ describe('kakao import', () => {
     expect(rows[0]!.id).toBe(row!.id);
     expect(rows[0]!.start).toBe('2026-12-09T13:00:00+09:00[Asia/Seoul]'); // the time really changed
     expect(rows[0]!.outlookBusy).toBe('off');
+  });
+
+  test("an event keeps its row id (and outlookBusy) after the old tombstone is compacted away", () => {
+    const s = setup();
+    const DAY = 86_400_000, T = Date.parse('2026-12-08T00:00:00Z');
+    const ev = { title: '치과', start: '2026-12-09T10:00:00+09:00[Asia/Seoul]', end: '2026-12-09T11:00:00+09:00[Asia/Seoul]', allDay: false, sourceId: 'gone1|x' };
+    importExternal(s.hub, [ev], T, 'k:');
+    const base = s.kakaoRows()[0]!.id;
+    importExternal(s.hub, [], T + 1, 'k:'); // vanished: `base` is tombstoned
+    importExternal(s.hub, [ev], T + 2, 'k:'); // back: lives at `base~1`
+    const [row] = s.kakaoRows(); expect(row!.id).toBe(`${base}~1`);
+    s.hub.append('pc', [{ kind: 'put', collection: 'external', id: row!.id, fields: { outlookBusy: 'on' }, hlc: `${String(T + 3).padStart(15, '0')}-00000-pc` }]);
+    compactLog(s.db, s.hub, T + 61 * DAY);
+    expect(s.hub.replica().meta[`external:${base}`]).toBeUndefined(); // the old tombstone is forgotten
+    importExternal(s.hub, [ev], T + 61 * DAY + 1, 'k:');
+    const rows = s.kakaoRows();
+    expect(rows.map((r) => r.id)).toEqual([`${base}~1`]);
+    expect(rows[0]!.outlookBusy).toBe('on');
   });
 
   test('occurrences that share one id, and events without an id, all import', async () => {

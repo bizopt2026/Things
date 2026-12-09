@@ -1,7 +1,8 @@
 import { withRo } from './korean';
 import { useEffect, useMemo, useState } from 'react';
-import { moveTodo, setWhen, trashTodo } from '../store/actions';
+import { moveTodo, setWhen, toggleTag, trashTodo } from '../store/actions';
 import { useReplica, useStoreInstance } from '../store/useStore';
+import { tagForShortcut } from '@todo/core';
 import { navigate, type Route } from './Router';
 import { SIDEBAR_NAV } from './nav';
 import { Shortcuts } from './Shortcuts';
@@ -68,6 +69,11 @@ export function useKeyboard(route: Route, createHere: () => string) {
         trashTodo(store, sel);
         ui.select(null);
         ui.showToast(sel.length > 1 ? `${sel.length}개를 휴지통으로 옮겼습니다` : '휴지통으로 옮겼습니다');
+        return;
+      }
+      if (sel.length && e.shiftKey && /^(Key[A-Z]|Digit[0-9])$/.test(e.code)) {
+        const tag = tagForShortcut(s, e.code.slice(e.code.startsWith('Key') ? 3 : 5).toLowerCase());
+        if (tag) { e.preventDefault(); const added = toggleTag(store, sel, tag.id); ui.showToast(`‘${tag.title}’ 태그를 ${added ? '붙였습니다' : '뗐습니다'}`); }
         return;
       }
       if (sel.length && !e.shiftKey) {

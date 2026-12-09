@@ -1,7 +1,7 @@
 import { generateKeyBetween } from 'fractional-indexing';
 import {
   applyBlockToTodo, defaultDeadlineReminder, newBlock, nextTodoOccurrence, toZoned,
-  type Area, type CalendarEvent, type Deadline, type Heading, type Location, type Project, type Tag, type Todo, type When, type ZonedStr,
+  type Area, type CalendarEvent, type OutlookBusy, type Deadline, type Heading, type Location, type Project, type Tag, type Todo, type When, type ZonedStr,
 } from '@todo/core';
 import { Temporal } from '@js-temporal/polyfill';
 import type { OpDraft, Store } from './store';
@@ -148,10 +148,28 @@ const fieldsOf = (patch: Record<string, unknown>) => { const f: Record<string, u
 export const updateArea = (s: Store, id: string, patch: Partial<Area>) => s.commit([put('areas', id, fieldsOf(patch))], '영역 변경');
 export const updateHeading = (s: Store, id: string, patch: Partial<Heading>) => s.commit([put('headings', id, fieldsOf(patch))], '머리글 변경');
 export const updateTag = (s: Store, id: string, patch: Partial<Tag>) => s.commit([put('tags', id, fieldsOf(patch))], '태그 변경');
+/** Removes the tag from every given to-do if all of them carry it, otherwise adds it to all. One undo step. Returns whether it was added, or null when there was nothing to change. */
+export function toggleTag(s: Store, todoIds: string[], tagId: string): boolean | null {
+  const todos = todoIds.map((id) => todo(s, id)).filter((t): t is Todo => !!t && !t.trashedAt);
+  const all = todos.length > 0 && todos.every((t) => t.tagIds.includes(tagId));
+  const drafts = todos.filter((t) => all || !t.tagIds.includes(tagId))
+    .map((t) => put('todos', t.id, { tagIds: all ? t.tagIds.filter((x) => x !== tagId) : [...t.tagIds, tagId] }));
+  if (!drafts.length) return null;
+  s.commit(drafts, all ? '태그 떼기' : '태그 붙이기');
+  return !all;
+}
 /** Only for an area that holds nothing (an untitled one left right after 영역). */
 export const deleteArea = (s: Store, id: string) => s.commit([{ kind: 'del', collection: 'areas', id }], '영역 삭제');
 /** Only for a heading never named and holding nothing. */
 export const deleteHeading = (s: Store, id: string) => s.commit([{ kind: 'del', collection: 'headings', id }], '머리글 삭제');
+
+/** Archives a heading: its open to-dos are completed (no next repeat) and it leaves the project. One undo step. */
+export function archiveHeading(s: Store, id: string, zone = localZone()) {
+  const at = nowZoned(zone);
+  const open = s.replica.state.todos.filter((t) => t.location.kind === 'project' && t.location.headingId === id && t.status === 'open' && !t.trashedAt);
+  s.commit([...open.map((t) => put('todos', t.id, { status: 'done', completedAt: at, ...(t.repeat ? { repeat: null } : {}) })), put('headings', id, { archived: true })], '머리글 보관');
+}
+export const unarchiveHeading = (s: Store, id: string) => s.commit([put('headings', id, { archived: false })], '머리글 되돌리기');
 
 /** Deletes a project and moves its open to-dos to the Trash, as one undoable step. */
 export function trashProject(s: Store, id: string, zone = localZone()) {
@@ -217,6 +235,9 @@ export const updateEvent = (s: Store, id: string, patch: Partial<CalendarEvent>)
   const f: Record<string, unknown> = {}; for (const [k, v] of Object.entries(patch)) f[k] = v ?? null;
   s.commit([put('events', id, f)], '일정 변경');
 };
+/** Whether a 카카오 event blocks Outlook as 바쁨; 'auto' clears the field. */
+export const setExternalBusy = (s: Store, id: string, v: OutlookBusy) =>
+  s.commit([put('external', id, { outlookBusy: v === 'auto' ? null : v })], 'Outlook 바쁨 표시');
 /** Soft delete (trashedAt), so Ctrl+Z brings it back; emptying Trash removes it for good. */
 export const deleteEvent = (s: Store, id: string, zone = localZone()) => s.commit([put('events', id, { trashedAt: nowZoned(zone) })], '일정 삭제');
 

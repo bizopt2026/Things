@@ -5,7 +5,7 @@ import { Temporal } from '@js-temporal/polyfill';
 import { openDb } from '../src/nodeDb';
 import { createHub } from '../src/hub';
 import { createApp } from '../src/app';
-import { createScheduler, ensureVapid, pushRoutes, saveSubscription, vapidSubject, webPushSender, type Sender } from '../src/push';
+import { createScheduler, DESKTOP_QUIET_MS, MISSED_ALERT_WINDOW_MS, ensureVapid, pushRoutes, saveSubscription, vapidSubject, webPushSender, type Sender } from '../src/push';
 import { registerDevice } from '../src/auth';
 
 const z = (s: string) => `${s}+09:00[Asia/Seoul]`;
@@ -109,5 +109,107 @@ describe('VAPID subject (Apple rejects mailto:admin@localhost with 403 BadJwtTok
     await send({ endpoint: 'https://web.push.apple.com/abc', keys: { p256dh, auth: 'AAAAAAAAAAAAAAAAAAAAAA' } }, '{}');
     const claims = JSON.parse(Buffer.from(jwts[0]!.split(' ')[1]!.slice(2).split('.')[1]!, 'base64url').toString());
     expect(claims.sub).toBe('https://things.example.workers.dev');
+  });
+});
+
+describe('desktop app device', () => {
+  async function desk() {
+    const f = fixture(); let now = ms('2026-12-07T08:59:30');
+    const app = createApp({ db: f.db, hub: f.hub, adminSecret: 's', now: () => now, extend: pushRoutes(f.db) });
+    const dev = registerDevice(f.db, 'pc', now);
+    const call = (method: string, path: string, body?: unknown) => app.request(path, { method, body: JSON.stringify(body ?? {}), headers: { authorization: `Bearer ${dev.token}`, 'content-type': 'application/json' } });
+    const sched = createScheduler({ db: f.db, hub: f.hub, send: f.send, now: () => now });
+    return { f, call, sched, dev, advance: (n: number) => { now += n; }, at: (t: string) => { now = ms(t); } };
+  }
+  test('subscribe stores the platform', async () => {
+    const d = await desk();
+    await d.call('POST', '/api/push/subscribe', { subscription: sub('https://push/w'), platform: 'windows' });
+    await d.call('POST', '/api/push/subscribe', { subscription: sub('https://push/i'), platform: 'ios' });
+    await d.call('POST', '/api/push/subscribe', { subscription: sub('https://push/o'), platform: 'toaster' });
+    await d.call('POST', '/api/push/subscribe', { subscription: sub('https://push/n') });
+    expect(d.f.db.raw.prepare('select endpoint, platform from push_subs order by endpoint').all()).toEqual([
+      { endpoint: 'https://push/i', platform: 'ios' }, { endpoint: 'https://push/n', platform: 'other' },
+      { endpoint: 'https://push/o', platform: 'other' }, { endpoint: 'https://push/w', platform: 'windows' }]);
+  });
+  test('while the desktop app syncs, windows subscriptions get no push but ios does', async () => {
+    const d = await desk();
+    await d.call('POST', '/api/push/subscribe', { subscription: sub('https://push/w'), platform: 'windows' });
+    await d.call('POST', '/api/push/subscribe', { subscription: sub('https://push/i'), platform: 'ios' });
+    d.f.hub.append('d', [reminderOp('t1', '2026-12-07T09:00:00')]);
+    expect((await d.call('PUT', '/api/notify/desktop', { on: true })).status).toBe(200);
+    expect(d.f.db.kvGet('notify.desktop_device')).toBe(d.dev.deviceId);
+    await d.sched.runOnce(); d.at('2026-12-07T09:00:10');
+    await d.call('POST', '/api/sync', { since: 0, ops: [] });
+    await d.sched.runOnce();
+    expect(d.f.calls.map((c) => c.endpoint)).toEqual(['https://push/i']);
+  });
+  test('windows pushes resume once the desktop app goes quiet', async () => {
+    const d = await desk();
+    await d.call('POST', '/api/push/subscribe', { subscription: sub('https://push/w'), platform: 'windows' });
+    d.f.hub.append('d', [reminderOp('t1', '2026-12-07T09:00:00')]);
+    await d.call('PUT', '/api/notify/desktop', { on: true });
+    d.at('2026-12-07T09:00:10');
+    await d.call('POST', '/api/sync', { since: 0, ops: [] });
+    d.advance(DESKTOP_QUIET_MS + 1);
+    await d.sched.runOnce();
+    expect(d.f.calls.map((c) => c.endpoint)).toEqual(['https://push/w']);
+  });
+  test('turning desktop notifications off lets windows subscriptions push', async () => {
+    const d = await desk();
+    await d.call('POST', '/api/push/subscribe', { subscription: sub('https://push/w'), platform: 'windows' });
+    d.f.hub.append('d', [reminderOp('t1', '2026-12-07T09:00:00')]);
+    await d.call('PUT', '/api/notify/desktop', { on: true });
+    await d.call('PUT', '/api/notify/desktop', { on: false });
+    expect(d.f.db.kvGet('notify.desktop_device')).toBe('');
+    d.at('2026-12-07T09:00:10');
+    await d.call('POST', '/api/sync', { since: 0, ops: [] });
+    await d.sched.runOnce();
+    expect(d.f.calls).toHaveLength(1);
+  });
+  test('old subscriptions without platform still get pushes', async () => {
+    const d = await desk();
+    d.f.db.raw.exec("insert into push_subs (endpoint, device, sub) values ('https://push/old', 'dev', '" + JSON.stringify(sub('https://push/old')) + "')");
+    d.f.hub.append('d', [reminderOp('t1', '2026-12-07T09:00:00')]);
+    await d.call('PUT', '/api/notify/desktop', { on: true });
+    d.at('2026-12-07T09:00:10');
+    await d.call('POST', '/api/sync', { since: 0, ops: [] });
+    await d.sched.runOnce();
+    expect(d.f.calls.map((c) => c.endpoint)).toEqual(['https://push/old']);
+  });
+  test('a reminder held while the app looked alive is pushed to windows once the app goes quiet', async () => {
+    const d = await desk();
+    await d.call('POST', '/api/push/subscribe', { subscription: sub('https://push/w'), platform: 'windows' });
+    await d.call('POST', '/api/push/subscribe', { subscription: sub('https://push/i'), platform: 'ios' });
+    d.f.hub.append('d', [reminderOp('t1', '2026-12-07T09:00:00')]);
+    await d.call('PUT', '/api/notify/desktop', { on: true });
+    d.at('2026-12-07T08:59:30');
+    await d.call('POST', '/api/sync', { since: 0, ops: [] });
+    d.at('2026-12-07T09:00:00');
+    await d.sched.runOnce();
+    expect(d.f.calls.map((c) => c.endpoint)).toEqual(['https://push/i']);
+    d.advance(DESKTOP_QUIET_MS + 60_000);
+    await d.sched.runOnce();
+    await d.sched.runOnce();
+    expect(d.f.calls.map((c) => c.endpoint)).toEqual(['https://push/i', 'https://push/w']);
+  });
+  test('held alerts expire after the missed-alert window', async () => {
+    const d = await desk();
+    await d.call('POST', '/api/push/subscribe', { subscription: sub('https://push/w'), platform: 'windows' });
+    d.f.hub.append('d', [reminderOp('t1', '2026-12-07T09:00:00')]);
+    await d.call('PUT', '/api/notify/desktop', { on: true });
+    d.at('2026-12-07T08:59:30');
+    await d.call('POST', '/api/sync', { since: 0, ops: [] });
+    d.at('2026-12-07T09:00:00');
+    await d.sched.runOnce();
+    d.advance(MISSED_ALERT_WINDOW_MS + 1);
+    await d.sched.runOnce();
+    expect(d.f.calls).toHaveLength(0);
+    expect(d.f.db.raw.prepare('select count(*) n from held_alerts').get()).toEqual({ n: 0 });
+  });
+  test('resubscribing without a platform keeps the stored one', async () => {
+    const d = await desk();
+    await d.call('POST', '/api/push/subscribe', { subscription: sub('https://push/w'), platform: 'windows' });
+    await d.call('POST', '/api/push/subscribe', { subscription: sub('https://push/w') });
+    expect(d.f.db.raw.prepare('select platform from push_subs').get()).toEqual({ platform: 'windows' });
   });
 });

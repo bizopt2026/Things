@@ -16,9 +16,10 @@ use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as _};
+use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
-const DEFAULT_SHORTCUT: &str = "Ctrl+Alt+Space";
+const DEFAULT_SHORTCUT: &str = "Ctrl+Alt+T";
 
 /// Saved in the app config folder as config.json. Edit `shortcut` there to change the hotkey.
 #[derive(Serialize, Deserialize, Clone, Default)]
@@ -73,17 +74,44 @@ fn open_main(app: &AppHandle, visible: bool) {
         .inner_size(1180.0, 800.0)
         .min_inner_size(420.0, 520.0)
         .visible(visible)
+        .on_navigation({
+            let app = app.clone();
+            move |url: &Url| mail_navigation(&app, url)
+        })
         .build();
 }
 
-/// Opens quick entry for whatever page is in front (Chrome/Edge address and window title, best effort).
+/// Navigation guard for the app's windows: an `outlook-mail:` link opens that mail in desktop Outlook (on another
+/// thread, since COM can be slow) and the navigation is cancelled; a failure shows a Windows notification.
+/// Anything else navigates as usual.
+fn mail_navigation(app: &AppHandle, url: &Url) -> bool {
+    let Some(id) = shell_core::parse_mail_link(url.as_str()) else {
+        return true;
+    };
+    let (id, app) = (id.to_string(), app.clone());
+    std::thread::spawn(move || {
+        if let Err(e) = outlook_com::open_mail(&id) {
+            eprintln!("could not open the Outlook mail: {e}");
+            let _ = app
+                .notification()
+                .builder()
+                .title("띵즈")
+                .body("메일을 열지 못했습니다. Outlook에서 메일이 옮겨졌거나 지워졌을 수 있습니다.")
+                .show();
+        }
+    });
+    false
+}
+
+/// Opens quick entry for whatever page is in front (Chrome/Edge address, Outlook's selected mail and window title,
+/// best effort).
 fn show_quick(app: &AppHandle) {
     let Some(server) = server(app) else {
         show_main(app);
         return;
     };
     let page = active_url::active_page(Duration::from_millis(400));
-    let Ok(url) = Url::parse(&shell_core::quick_entry_url(&server, page.url.as_deref(), page.title.as_deref())) else {
+    let Ok(url) = Url::parse(&shell_core::quick_entry_url(&server, page.url.as_deref(), page.title.as_deref(), page.link_title.as_deref())) else {
         return;
     };
     if let Some(w) = app.get_webview_window("quick") {
@@ -102,6 +130,10 @@ fn show_quick(app: &AppHandle) {
         .skip_taskbar(true)
         .center()
         .focused(true)
+        .on_navigation({
+            let app = app.clone();
+            move |url: &Url| mail_navigation(&app, url)
+        })
         .build();
 }
 
@@ -120,6 +152,15 @@ fn set_server(app: AppHandle, url: String) -> Result<String, String> {
         let _ = w.navigate(Url::parse(&format!("{s}/today")).map_err(|e| e.to_string())?);
     }
     Ok(s)
+}
+
+/// Shows a Windows notification for a due reminder. Only the saved server's own pages may call it. `url` is the
+/// app path of the to-do; clicking the notification only brings the app forward for now, so it is unused.
+#[tauri::command]
+fn notify(app: AppHandle, webview: tauri::Webview, title: String, body: String, url: String) -> Result<(), String> {
+    let _ = url;
+    outlook::check_page(&app, &webview)?;
+    app.notification().builder().title(title).body(body).show().map_err(|e| e.to_string())
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -170,6 +211,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -180,7 +222,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![set_server, outlook::outlook_busy_sync, outlook::outlook_read_events])
+        .invoke_handler(tauri::generate_handler![set_server, outlook::outlook_busy_sync, outlook::outlook_read_events, notify])
         .setup(|app| {
             let handle = app.handle().clone();
             let cfg = load_config(&handle);

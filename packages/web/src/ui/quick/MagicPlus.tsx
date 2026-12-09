@@ -3,6 +3,7 @@ import { createHeading, createTodo } from '../../store/actions';
 import { useStoreInstance } from '../../store/useStore';
 import { useRoute } from '../Router';
 import { newTodoInit } from '../pages';
+import { filterTagIds } from '../TagFilterBar';
 import { todayStr, useCtx } from '../time';
 import { useUi } from '../uiState';
 import { useQuick } from './QuickEntry';
@@ -63,7 +64,7 @@ export function MagicPlus() {
     const neighbour = near ? store.replica.state.todos.find((t) => t.id === near) : undefined;
     if (neighbour && (a === 'project' || a === 'area')) init.location = neighbour.location;
     if (neighbour && a === 'anytime' && neighbour.location.kind !== 'inbox') { init.location = neighbour.location; init.when = { kind: 'none' }; }
-    const id = createTodo(store, { title: '', ...init }, place);
+    const id = createTodo(store, { title: '', ...init, tagIds: filterTagIds(ui, route.path) }, place);
     ui.select(id); ui.setOpenCard(id);
   };
   // A tap always means the same thing: quick entry, which files into the list on screen (drag places a row exactly).

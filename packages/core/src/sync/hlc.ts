@@ -22,3 +22,6 @@ export function receive(c: Clock, remote: Hlc, nowMs: number): Clock {
 
 export const HLC_PATTERN = /^\d{15}-\d{5}-[A-Za-z0-9_-]{1,64}$/;
 export const isHlc = (h: unknown): h is Hlc => typeof h === 'string' && HLC_PATTERN.test(h);
+
+/** Smallest valid HLC at `ms` ('-' sorts below every other device-id character), so `deleted < hlcFloor(ms)` means "stamped before ms". */
+export const hlcFloor = (ms: number): Hlc => `${String(Math.max(0, Math.floor(ms))).padStart(15, '0')}-00000--`;

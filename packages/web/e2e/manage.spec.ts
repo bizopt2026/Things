@@ -45,7 +45,7 @@ test('머리글 추가 adds a heading named in place; it can be renamed and dele
   await page.getByRole('textbox', { name: '머리글 이름' }).fill('포장');
   await page.getByRole('textbox', { name: '머리글 이름' }).press('Enter');
   await expect.poll(() => page.evaluate(() => (window as any).__todo.store.replica.state.headings[0].title)).toBe('포장');
-  await page.getByRole('button', { name: '머리글 삭제' }).click();
+  await headingMenu(page, '삭제');
   await expect(page.getByRole('textbox', { name: '머리글 이름' })).toHaveCount(0);
   await page.locator('.toast-region').getByRole('button', { name: '실행 취소' }).click();
   await expect(page.getByRole('textbox', { name: '머리글 이름' })).toHaveValue('포장');
@@ -165,4 +165,88 @@ test('오늘 shows projects due today and overdue ones in red, and leaves later 
   await expect(due.getByRole('link')).toHaveText([/지난 마감/, /오늘 마감/]);
   await expect(due.getByRole('link', { name: /지난 마감/ }).locator('.deadline.overdue')).toBeVisible();
   await expect(page.getByText('오늘 할 일이 없습니다')).toHaveCount(0);
+});
+
+const headingProject = `const p = a.createProject(store, { title: '이사' }); const h = a.createHeading(store, p, '포장');
+  a.createTodo(store, { title: '박스 사기', location: { kind: 'project', projectId: p, headingId: h } });
+  a.createTodo(store, { title: '테이프 사기', location: { kind: 'project', projectId: p, headingId: h } });`;
+const headingMenu = async (page: Page, item: string) => {
+  await page.getByRole('button', { name: '머리글 메뉴' }).click();
+  await page.getByRole('menuitem', { name: item }).click();
+};
+
+test('archiving a heading with open to-dos asks, completes them and hides the heading', async ({ page }) => {
+  native = noNativeDialogs(page);
+  await freshApp(page, '/inbox');
+  await seed(page, headingProject);
+  await side(page).getByRole('link', { name: '이사' }).click();
+  await headingMenu(page, '보관');
+  await expect(page.getByText('남은 할 일 2개를 완료로 처리하고 보관할까요?')).toBeVisible();
+  await page.getByRole('button', { name: '보관', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: '머리글 이름' })).toHaveCount(0);
+  await expect(page.getByText('박스 사기')).toHaveCount(0);
+  const st = () => page.evaluate(() => { const s = (window as any).__todo.store.replica.state; return { done: s.todos.filter((t: any) => t.status === 'done' && t.completedAt).length, n: s.todos.length, arch: s.headings[0].archived }; });
+  await expect.poll(st).toEqual({ done: 2, n: 2, arch: true });
+});
+
+test('archiving an empty heading needs no confirmation', async ({ page }) => {
+  native = noNativeDialogs(page);
+  await freshApp(page, '/inbox');
+  await seed(page, `const p = a.createProject(store, { title: '이사' }); a.createHeading(store, p, '빈 머리글');`);
+  await side(page).getByRole('link', { name: '이사' }).click();
+  await headingMenu(page, '보관');
+  await expect(page.getByRole('textbox', { name: '머리글 이름' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '보관된 머리글 1개' })).toBeVisible();
+});
+
+test('archived headings are listed at the project foot and can be restored', async ({ page }) => {
+  native = noNativeDialogs(page);
+  await freshApp(page, '/inbox');
+  await seed(page, headingProject);
+  await side(page).getByRole('link', { name: '이사' }).click();
+  await expect(page.getByRole('button', { name: /보관된 머리글/ })).toHaveCount(0);
+  await headingMenu(page, '보관');
+  await page.getByRole('button', { name: '보관', exact: true }).click();
+  await page.getByRole('button', { name: '보관된 머리글 1개' }).click();
+  await expect(page.getByText('포장')).toBeVisible();
+  await page.getByRole('button', { name: '되돌리기' }).click();
+  await expect(page.getByRole('textbox', { name: '머리글 이름' })).toHaveValue('포장');
+  await expect(page.getByRole('button', { name: /보관된 머리글/ })).toHaveCount(0);
+  await expect(page.getByText('박스 사기')).toHaveCount(0); // the to-dos stay completed
+});
+
+test('Ctrl+Z after archiving restores the heading and its open to-dos', async ({ page }) => {
+  native = noNativeDialogs(page);
+  await freshApp(page, '/inbox');
+  await seed(page, headingProject);
+  await side(page).getByRole('link', { name: '이사' }).click();
+  await headingMenu(page, '보관');
+  await page.getByRole('button', { name: '보관', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: '머리글 이름' })).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(page.getByRole('textbox', { name: '머리글 이름' })).toHaveValue('포장');
+  await expect(page.getByText('박스 사기')).toBeVisible();
+  await expect(page.getByText('테이프 사기')).toBeVisible();
+});
+
+test('archiving completes a repeating to-do without creating its next occurrence', async ({ page }) => {
+  native = noNativeDialogs(page);
+  await freshApp(page, '/inbox');
+  await seed(page, `const p = a.createProject(store, { title: '이사' }); const h = a.createHeading(store, p, '포장');
+    const t = a.createTodo(store, { title: '주간 정리', location: { kind: 'project', projectId: p, headingId: h } });
+    a.updateTodo(store, t, { repeat: { mode: 'schedule', freq: 'weekly', interval: 1, anchorDate: '2026-12-01' } }, '반복');`);
+  await side(page).getByRole('link', { name: '이사' }).click();
+  await headingMenu(page, '보관');
+  await page.getByRole('button', { name: '보관', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: '머리글 이름' })).toHaveCount(0);
+  const st = () => page.evaluate(() => (window as any).__todo.store.replica.state.todos.map((t: any) => t.status));
+  await expect.poll(st).toEqual(['done']);
+});
+
+test('a to-do reopened under an archived heading shows with the loose to-dos', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  const p = await page.evaluate(`(async () => { const { store, actions: a } = window.__todo; const p = a.createProject(store, { title: '이사' }); const h = a.createHeading(store, p, '포장');
+    a.archiveHeading(store, h); a.createTodo(store, { title: '다시 열린 일', location: { kind: 'project', projectId: p, headingId: h } }); store.flush(); return p; })()`) as string;
+  await page.goto(`/project/${p}`);
+  await expect(page.locator('main li[data-todo-id]').filter({ hasText: '다시 열린 일' })).toBeVisible();
 });

@@ -170,7 +170,7 @@ export function Timeline({ items, date, ctx, label, hours, compact, capped }: { 
               if (p.item.kind === 'block') {
                 const b = p.item.block, todo = p.item.todo;
                 return (
-                  <div key={key(p.item)} data-block-id={b.id} className={`tl-item block${height < 30 ? ' short' : ''}${p.lanes > 1 ? ' laned' : ''}${todo.status === 'done' ? ' done' : ''}`} style={style} tabIndex={0}
+                  <div key={key(p.item)} data-block-id={b.id} data-block-todo={todo.id} className={`tl-item block${height < 30 ? ' short' : ''}${p.lanes > 1 ? ' laned' : ''}${todo.status === 'done' ? ' done' : ''}`} style={style} tabIndex={0}
                     title={`${title(p.item)} · ${time}${busyNote(todo.id, s, e) ? ' · Outlook에 바쁨' : ''}`}
                     aria-label={`${title(p.item)} ${time} 시간 블록${busyNote(todo.id, s, e) ? ', Outlook에 바쁨' : ''}${todo.status === 'done' ? ' (완료)' : ''}`}
                     onPointerDown={(ev) => {

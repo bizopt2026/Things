@@ -40,7 +40,9 @@ export interface CalendarEvent {
   trashedAt?: ZonedStr;
 }
 export interface TimeBlock { id: Id; todoId: Id; start: ZonedStr; end: ZonedStr; trashedAt?: ZonedStr }
-export interface ExternalEvent { id: Id; title: string; start: ZonedStr; end: ZonedStr; allDay: boolean; location?: string }
+export interface ExternalEvent { id: Id; title: string; start: ZonedStr; end: ZonedStr; allDay: boolean; location?: string;
+  /** Device-written opt-in/out of an Outlook "busy" placeholder (Kakao rows only); absent means 'auto'. */
+  outlookBusy?: OutlookBusy }
 export interface State {
   areas: Area[]; projects: Project[]; headings: Heading[]; todos: Todo[]; tags: Tag[];
   events: CalendarEvent[]; blocks: TimeBlock[]; external: ExternalEvent[];

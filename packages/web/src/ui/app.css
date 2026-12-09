@@ -141,5 +141,7 @@
 /* Tag filter bar: one quiet row that scrolls sideways instead of wrapping. */
 .tag-filter { display: flex; gap: 8px; margin: -8px 0 16px; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
 .tag-filter::-webkit-scrollbar { display: none; }
+/* Today: under the timeline, the bar keeps the list's rhythm instead of tucking under the title. */
+.today-cal ~ .tag-filter { margin: 8px 0 12px; }
 .tag-filter .chip { flex: none; border: 0; cursor: pointer; font-family: inherit; white-space: nowrap; }
-.tag-filter .chip[aria-pressed=true] { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 10%, transparent); font-weight: var(--fw-medium); }
+.tag-filter .chip[aria-pressed=true] { color: color-mix(in srgb, var(--accent-ink) 88%, var(--text)); background: color-mix(in srgb, var(--accent) 10%, transparent); font-weight: var(--fw-medium); }

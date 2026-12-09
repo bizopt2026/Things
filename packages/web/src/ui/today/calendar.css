@@ -96,11 +96,8 @@ kbd { font: 12px/1.6 var(--font); font-variant-numeric: tabular-nums; padding: 1
 .tl-x { position: relative; }
 .tl-x::after { content: ''; position: absolute; inset: -4px; }
 @media (pointer: coarse) { .tl-x::after { inset: -8px; } }
-/* Today: a now/next line, labelled free time, and a bounded height that scrolls inside. */
-.tl-nownext { margin: 0 0 6px; font-size: var(--fs-small); color: var(--text-2); font-variant-numeric: tabular-nums; }
+/* Today: a bounded height that scrolls inside. */
 .timeline.capped .tl-scroll { max-height: 296px; overflow-y: auto; scrollbar-width: thin; }
-.tl-gap.labelled { height: auto; padding: 3px 0 4px; }
-.tl-gap.labelled span { font-size: var(--fs-xs); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .tl-more { display: block; width: 100%; margin-top: 4px; padding: 4px 0; font-size: var(--fs-xs); color: var(--accent-ink); text-align: center; border-radius: 6px; }
 .tl-more:hover { background: var(--bg-hover); }
 @media (pointer: coarse) { .tl-more { min-height: 44px; } }
@@ -147,7 +144,8 @@ button.tl-band:hover { background: var(--bg-hover); }
 .tl-hour:first-child { border-top-color: transparent; }
 .tl-item { border: 0; border-left: 3px solid var(--personal); border-radius: 4px 8px 8px 4px;
   background: color-mix(in srgb, var(--personal) 8%, var(--bg)); }
-.tl-item.external { border: 0; border-left: 3px solid var(--text-3); background: var(--bg-hover); color: var(--text-2); }
+/* Opaque, so the hour lines don't run through the title. */
+.tl-item.external { border: 0; border-left: 3px solid var(--text-3); background: color-mix(in srgb, var(--text) 4%, var(--bg)); color: var(--text-2); }
 .tl-item.block { border: 0; border-left: 3px solid var(--star); background: color-mix(in srgb, var(--star) 12%, var(--bg)); }
 .tl-time { color: var(--text-3); }
 .tl-title { font-weight: var(--fw-medium); }
@@ -156,9 +154,16 @@ button.tl-band:hover { background: var(--bg-hover); }
 /* Free time stays a plain dashed gap, but it is also where a new event goes: hover shows it can be clicked. */
 button.tl-gap { display: block; width: calc(100% - 52px); cursor: pointer; border-radius: 0 0 4px 4px; }
 button.tl-gap:hover, button.tl-gap:focus-visible { background: var(--bg-hover); }
+/* Fingers: an hour's gap is drawn 12px tall; its target reaches 44px without crowding what it shows. */
+@media (pointer: coarse) {
+  button.tl-gap { position: relative; }
+  button.tl-gap::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+}
+/* Today: what already ended steps back a shade; its colour line still says what it was. */
+.tl-item.past .tl-title, .tl-item.past .tl-time { color: var(--text-3); }
 /* Dark: yellow over near-black turns olive, so the block's fill stays faint and the bar carries the colour. */
 @media (prefers-color-scheme: dark) {
   .tl-item.block { background: color-mix(in srgb, var(--star) 9%, var(--bg)); }
   .tl-item { background: color-mix(in srgb, var(--personal) 12%, var(--bg)); }
-  .tl-item.external { background: var(--bg-hover); }
+  .tl-item.external { background: color-mix(in srgb, var(--text) 5%, var(--bg)); }
 }

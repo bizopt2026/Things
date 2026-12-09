@@ -34,3 +34,27 @@ test('lists and checkboxes have distinct, plain names for screen readers', async
   await expect(page.getByRole('option', { name: '치과 예약 전화', exact: true })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: '치과 예약 전화 완료로 표시' })).toHaveAttribute('aria-checked', 'false');
 });
+
+test('free time gets room by its length: a 2-hour gap is taller than a 1-hour one', async ({ page }) => {
+  // 11→12 (1h: 주간 회의 ends 11, 점심 12) and 13→15 (2h: 점심 ends 13, 셋 at 15).
+  const h = async (name: RegExp) => (await page.getByRole('button', { name }).boundingBox())!.height;
+  expect(await h(/13:00–15:00 비어 있음/)).toBeGreaterThan(await h(/11:00–12:00 비어 있음/));
+});
+
+test('a block moved onto an event says so in its toast', async ({ page }) => {
+  await seed(page, `a.createTodoWithBlock(store, { title: '집중 작업' }, '${T(9)}');`);
+  await page.locator('[data-block-id]', { hasText: '집중 작업' }).focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.toast')).toContainText('10:00 주간 회의 일정과 겹칩니다');
+});
+
+test('Enter opens the card with the caret in the title; Esc closes it and keeps the row selected', async ({ page }) => {
+  await page.getByText('치과 예약 전화').click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox', { name: '할 일 제목' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('group', { name: '할 일 편집' })).toHaveCount(0);
+  await expect(page.locator('.row.selected')).toContainText('치과 예약 전화');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.row.selected')).toHaveCount(0);
+});

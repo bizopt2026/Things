@@ -64,11 +64,12 @@ export function TodayPage({ timeline }: { timeline?: ReactNode }) {
         <span className="page-date">{longDate(today)}</span>
         <button className="icon-btn head-action" aria-label="새 일정" title="새 일정" onClick={() => cal.openEvent(undefined, nextHour())}><PlusIcon /></button>
       </PageHead>
-      {bar}
       {timeline}
       {/* Projects due today or overdue sit above the to-dos; their flag says which. */}
       <ProjectLinks projects={v.projects} label="마감인 프로젝트" />
-      {empty ? <Empty icon={<StarIcon />} text="오늘 할 일이 없습니다. 차분한 하루예요." /> : (
+      {/* The filter narrows the to-dos, not the calendar: it sits right above them. */}
+      {bar}
+      {empty ? <Empty icon={<StarIcon />} text="오늘 할 일이 없습니다." /> : (
         <SectionedList sections={[
           { key: 'overdue', title: '기한 지남', className: 'overdue', todos: overdue, rowOptions: opts },
           // Under 기한 지남, the rest needs its own heading or it reads as overdue too.

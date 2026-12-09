@@ -9,7 +9,7 @@
 .check[aria-checked="true"].canceled { background: var(--text-3); border-color: var(--text-3); }
 .check svg { width: 11px; height: 11px; color: #fff; opacity: 0; transform: scale(.6); transition: opacity .15s, transform .2s var(--ease); }
 .check[aria-checked="true"] svg { opacity: 1; transform: none; }
-@media (max-width: 899px) { .check { width: 20px; height: 20px; border-radius: 5px; } .check svg { width: 13px; height: 13px; } }
+@media (max-width: 899px) { .check { width: 20px; height: 20px; border-radius: 4px; } .check svg { width: 13px; height: 13px; } }
 .row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
 .row-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-title.placeholder { color: var(--text-3); }
@@ -42,10 +42,14 @@
 @media (max-width: 599px) {
   .row { flex-wrap: wrap; row-gap: 0; }
   .row-main { flex-basis: calc(100% - 30px); }
+  /* A long title takes a second line instead of trailing off; past two lines it ends in an ellipsis. */
+  .row-title { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .row-meta { order: 3; flex-basis: 100%; padding: 0 0 8px 30px; margin-top: -4px; flex-wrap: wrap; }
   .tag-pill { line-height: 20px; }
   .row-meta:empty { display: none; }
 }
+/* On a hover or selection tint the red deadline steps toward the ink, so it keeps 4.5:1. */
+.row:hover .deadline.soon, .row:hover .deadline.overdue, .row.selected .deadline.soon, .row.selected .deadline.overdue { color: color-mix(in srgb, var(--due) 88%, var(--text)); }
 /* Dark: the selection tint is darker than the page, so the context line steps up a shade to keep its contrast. */
 @media (prefers-color-scheme: dark) { .row.selected .row-context { color: color-mix(in srgb, var(--text) 82%, var(--text-2)); } }
 

@@ -65,8 +65,14 @@ export function useKeyboard(route: Route, createHere: () => string) {
         return;
       }
       if (k === ' ') { e.preventDefault(); createHere(); return; }
-      if (k === 'Escape') { ui.setOpenCard(null); ui.select(null); return; }
-      if (k === 'Enter' && ui.selected && sel.includes(ui.selected) && !ui.openCard) { e.preventDefault(); ui.setOpenCard(ui.selected); return; }
+      // Esc closes an open card and keeps the row selected, so ↑↓ go on from there; a second Esc clears the selection.
+      if (k === 'Escape') { if (ui.openCard) ui.setOpenCard(null); else ui.select(null); return; }
+      if (k === 'Enter' && ui.selected && sel.includes(ui.selected) && !ui.openCard) {
+        e.preventDefault(); ui.setOpenCard(ui.selected);
+        // Opened from the keyboard: the caret goes to the end of the title, ready to type.
+        setTimeout(() => { const t = document.querySelector<HTMLInputElement>('.card .card-title'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 0);
+        return;
+      }
       if ((k === 'Delete' || k === 'Backspace') && sel.length) {
         e.preventDefault();
         trashTodo(store, sel);

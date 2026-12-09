@@ -16,6 +16,7 @@ use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as _};
+use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 const DEFAULT_SHORTCUT: &str = "Ctrl+Alt+T";
@@ -122,6 +123,15 @@ fn set_server(app: AppHandle, url: String) -> Result<String, String> {
     Ok(s)
 }
 
+/// Shows a Windows notification for a due reminder. Only the saved server's own pages may call it. `url` is the
+/// app path of the to-do; clicking the notification only brings the app forward for now, so it is unused.
+#[tauri::command]
+fn notify(app: AppHandle, webview: tauri::Webview, title: String, body: String, url: String) -> Result<(), String> {
+    let _ = url;
+    outlook::check_page(&app, &webview)?;
+    app.notification().builder().title(title).body(body).show().map_err(|e| e.to_string())
+}
+
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "열기", true, None::<&str>)?;
     let quick = MenuItem::with_id(app, "quick", "빠른 입력", true, None::<&str>)?;
@@ -170,6 +180,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -180,7 +191,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![set_server, outlook::outlook_busy_sync, outlook::outlook_read_events])
+        .invoke_handler(tauri::generate_handler![set_server, outlook::outlook_busy_sync, outlook::outlook_read_events, notify])
         .setup(|app| {
             let handle = app.handle().clone();
             let cfg = load_config(&handle);

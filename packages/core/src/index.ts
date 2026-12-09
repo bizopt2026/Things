@@ -11,3 +11,4 @@ export * from './sync/hlc';
 export * from './sync/replica';
 export * from './alerts';
 export * from './busy';
+export * from './tags';

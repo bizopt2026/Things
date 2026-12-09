@@ -96,6 +96,6 @@ export function parseQuickEntry(text: string, ctx: Ctx): QuickEntryResult {
   if (start.epochMilliseconds <= ctx.now.epochMilliseconds && !dated)
     start = at((day = day.add(rep?.weekday ? { weeks: 1 } : { days: 1 })));
   if (isDeadline) return { ...result, deadline: { kind: 'at', at: start.toString() } };
-  return { ...result, kind: 'event', eventStart: start.toString(), eventEnd: start.add({ minutes: EVENT_DEFAULT_MINUTES }).toString(),
+  return { ...result, kind: 'event', eventStart: start.toString(), eventEnd: start.add({ minutes: time.minutes ?? EVENT_DEFAULT_MINUTES }).toString(),
     ...(rep ? { eventRepeat: { freq: rep.freq, interval: 1 } } : {}) };
 }

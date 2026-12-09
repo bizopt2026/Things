@@ -43,8 +43,8 @@
 .sheet-actions { display: flex; gap: 8px; margin-top: 16px; }
 .sheet-actions button { height: 32px; padding: 0 16px; border-radius: 8px; font-size: var(--fs-md); color: var(--text-2); }
 .sheet-actions button:hover { background: var(--bg-hover); }
-.sheet-actions .primary { background: var(--accent); color: #fff; }
-.sheet-actions .primary:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
+.sheet-actions .primary { background: var(--primary); color: var(--on-primary); }
+.sheet-actions .primary:hover { background: color-mix(in srgb, var(--primary) 88%, #000); }
 .sheet-actions .danger { color: var(--due); }
 .ee-warn { grid-column: 1 / -1; margin: 0; padding: 8px 10px; border-radius: 8px; font-size: var(--fs-small); line-height: 1.45; color: var(--text); background: color-mix(in srgb, var(--due) 12%, transparent); }
 .tl-item.block.done { opacity: 0.55; }

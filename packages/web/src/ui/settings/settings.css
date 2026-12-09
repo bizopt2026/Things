@@ -70,8 +70,8 @@
 .set-btn.quiet:hover:not(:disabled) { color: var(--text); }
 .set-btn.danger { color: var(--due); }
 .set-btn.danger:hover:not(:disabled) { color: var(--due); background: color-mix(in srgb, var(--due) 8%, transparent); }
-.set-primary { align-self: flex-start; height: 36px; padding: 0 20px; border-radius: var(--radius); background: var(--accent); color: #fff; font-weight: var(--fw-medium); font-size: var(--fs-md); }
-.set-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, #000); }
+.set-primary { align-self: flex-start; height: 36px; padding: 0 20px; border-radius: var(--radius); background: var(--primary); color: var(--on-primary); font-weight: var(--fw-medium); font-size: var(--fs-md); }
+.set-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--primary) 88%, #000); }
 .set-primary:disabled { opacity: 0.45; cursor: default; }
 
 /* Segmented control */

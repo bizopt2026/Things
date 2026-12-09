@@ -74,20 +74,30 @@ fn open_main(app: &AppHandle, visible: bool) {
         .inner_size(1180.0, 800.0)
         .min_inner_size(420.0, 520.0)
         .visible(visible)
-        .on_navigation(mail_navigation)
+        .on_navigation({
+            let app = app.clone();
+            move |url: &Url| mail_navigation(&app, url)
+        })
         .build();
 }
 
 /// Navigation guard for the app's windows: an `outlook-mail:` link opens that mail in desktop Outlook (on another
-/// thread, since COM can be slow) and the navigation is cancelled. Anything else navigates as usual.
-fn mail_navigation(url: &Url) -> bool {
+/// thread, since COM can be slow) and the navigation is cancelled; a failure shows a Windows notification.
+/// Anything else navigates as usual.
+fn mail_navigation(app: &AppHandle, url: &Url) -> bool {
     let Some(id) = shell_core::parse_mail_link(url.as_str()) else {
         return true;
     };
-    let id = id.to_string();
+    let (id, app) = (id.to_string(), app.clone());
     std::thread::spawn(move || {
         if let Err(e) = outlook_com::open_mail(&id) {
             eprintln!("could not open the Outlook mail: {e}");
+            let _ = app
+                .notification()
+                .builder()
+                .title("띵즈")
+                .body("메일을 열지 못했습니다. Outlook에서 메일이 옮겨졌거나 지워졌을 수 있습니다.")
+                .show();
         }
     });
     false
@@ -120,7 +130,10 @@ fn show_quick(app: &AppHandle) {
         .skip_taskbar(true)
         .center()
         .focused(true)
-        .on_navigation(mail_navigation)
+        .on_navigation({
+            let app = app.clone();
+            move |url: &Url| mail_navigation(&app, url)
+        })
         .build();
 }
 

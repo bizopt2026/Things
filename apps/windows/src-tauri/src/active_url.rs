@@ -2,6 +2,7 @@
 //! Edge the address bar value read through UI Automation, and for desktop (classic) Outlook the selected mail.
 //! Best effort: any failure yields None, and the slow reads run on a helper thread with a time limit.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -36,6 +37,27 @@ fn within<T: Send + 'static>(timeout: Duration, f: impl FnOnce() -> Option<T> + 
     rx.recv_timeout(timeout).ok().flatten()
 }
 
+/// Set while an Outlook read is running (it may outlive its time limit); a new shortcut press then skips Outlook.
+static OUTLOOK_READING: AtomicBool = AtomicBool::new(false);
+
+/// Outlook's selected mail within `OUTLOOK_TIMEOUT`; None if a previous read is still pending or this one fails.
+fn outlook_mail() -> Option<(String, String)> {
+    if OUTLOOK_READING.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire).is_err() {
+        return None;
+    }
+    /// Clears the flag when the read ends, even by panic.
+    struct Done;
+    impl Drop for Done {
+        fn drop(&mut self) {
+            OUTLOOK_READING.store(false, Ordering::Release);
+        }
+    }
+    within(OUTLOOK_TIMEOUT, || {
+        let _done = Done;
+        crate::outlook_com::selected_mail()
+    })
+}
+
 /// Reads the foreground window. A browser's address gets `timeout` (Chrome's UIA tree can be slow); Outlook's
 /// selected mail gets `OUTLOOK_TIMEOUT`. On any failure only the window title is kept.
 pub fn active_page(timeout: Duration) -> ActivePage {
@@ -44,18 +66,12 @@ pub fn active_page(timeout: Duration) -> ActivePage {
     };
     let title = Some(shell_core::clean_title(&fg.title)).filter(|t| !t.is_empty());
     match fg.class.as_str() {
-        OUTLOOK_CLASS => {
-            let mail = within(OUTLOOK_TIMEOUT, crate::outlook_com::selected_mail)
-                .and_then(|(id, subject)| Some((shell_core::mail_link(&id)?, subject)));
-            match mail {
-                Some((link, subject)) => {
-                    let title = Some(subject.trim().to_string()).filter(|s| !s.is_empty()).or(title);
-                    let link_title = title.as_ref().map(|t| format!("메일: {t}"));
-                    ActivePage { url: Some(link), title, link_title }
-                }
-                None => ActivePage { title, ..Default::default() },
+        OUTLOOK_CLASS => match outlook_mail().and_then(|(id, subject)| shell_core::mail_page(&id, Some(&subject), Some(&fg.title))) {
+            Some((url, mail_title, link_title)) => {
+                ActivePage { url: Some(url), title: Some(mail_title).filter(|t| !t.is_empty()), link_title: Some(link_title) }
             }
-        }
+            None => ActivePage { title, ..Default::default() },
+        },
         CHROME_CLASS => {
             let hwnd = fg.hwnd;
             ActivePage { url: within(timeout, move || browser_url(hwnd)), title, link_title: None }

@@ -31,6 +31,20 @@ pub fn parse_mail_link(url: &str) -> Option<&str> {
     url.strip_prefix(MAIL_SCHEME).filter(|id| is_entry_id(id))
 }
 
+/// Quick-entry fields for a mail selected in desktop Outlook: (url, title, link title). The title is the trimmed
+/// subject, else the cleaned window title; the link title is "메일: <title>", or "Outlook 메일" with no title at all.
+/// None if the EntryID is not strict hex.
+pub fn mail_page(entry_id: &str, subject: Option<&str>, window_title: Option<&str>) -> Option<(String, String, String)> {
+    let url = mail_link(entry_id)?;
+    let title = subject
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .or_else(|| window_title.map(clean_title).filter(|t| !t.is_empty()))
+        .unwrap_or_default();
+    let link_title = if title.is_empty() { "Outlook 메일".to_string() } else { format!("메일: {title}") };
+    Some((url, title, link_title))
+}
+
 /// The quick-entry page for a server: `/add?close=1`, plus the page the user was looking at when known.
 pub fn quick_entry_url(server: &str, url: Option<&str>, title: Option<&str>, link_title: Option<&str>) -> String {
     let mut q = String::from("close=1");
@@ -116,6 +130,22 @@ mod tests {
         assert_eq!(mail_link("00\n"), None);
         assert_eq!(mail_link(&"A".repeat(1024)).is_some(), true);
         assert_eq!(mail_link(&"A".repeat(1025)), None);
+    }
+
+    #[test]
+    fn mail_page_uses_subject_then_window_title() {
+        let p = |a, b| (String::from("outlook-mail:00AB"), String::from(a), String::from(b));
+        assert_eq!(mail_page("00AB", Some("  주간 보고  "), Some("받은 편지함 - Outlook")), Some(p("주간 보고", "메일: 주간 보고")));
+        assert_eq!(mail_page("00AB", Some("   "), Some(" 받은 편지함 - Outlook ")), Some(p("받은 편지함 - Outlook", "메일: 받은 편지함 - Outlook")));
+        assert_eq!(mail_page("00AB", Some(""), None), Some(p("", "Outlook 메일")));
+        assert_eq!(mail_page("00AB", None, Some("  ")), Some(p("", "Outlook 메일")));
+    }
+
+    #[test]
+    fn mail_page_rejects_an_invalid_id() {
+        assert_eq!(mail_page("x;calc", Some("제목"), None), None);
+        assert_eq!(mail_page("", Some("제목"), Some("창")), None);
+        assert_eq!(mail_page("00AB ", Some("제목"), None), None);
     }
 
     #[test]

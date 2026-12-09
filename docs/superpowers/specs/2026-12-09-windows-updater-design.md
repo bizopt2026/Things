@@ -20,7 +20,7 @@ Windows 앱(껍데기)이 바뀔 때마다 설치 파일을 받아 다시 까는
   - iPhone·Chrome 웹앱의 설치 방식 변경.
 - 피할 것
   - 서명 확인 없이 받은 파일 실행.
-  - 서명 비밀 열쇠를 저장소·문서·대화에 남기는 것.
+  - 서명 비밀 열쇠를 저장소·문서·대화 글에 남기는 것 (세션의 임시 파일로만 건넨다).
   - 저장한 서버가 아닌 페이지가 업데이트 명령을 부를 수 있게 되는 것.
 
 ## 3. 지금 있는 것
@@ -48,19 +48,20 @@ CI     windows-shell: 빌드 + 서명 → packages/web/public/download/ 에
 
 ## 6. 만들 것
 ### 6.1 껍데기 (Rust)
-- `tauri-plugin-updater` 추가. 공개 열쇠는 `tauri.conf.json` 에, 확인 주소는 실행 중에 저장한 서버 주소로 만든다 (`<서버>/download/windows-latest.json`). 서버 주소가 없으면 확인하지 않는다.
+- `tauri-plugin-updater` 추가. 공개 열쇠는 `tauri.conf.json` 에, 확인 주소는 실행 중에 저장한 서버 주소로 만든다 (`<서버>/download/windows-latest.json`). 서버 주소가 없거나 `https://` 가 아니면 확인하지 않고 "확인하지 못했습니다(https 서버에서만 업데이트합니다)"로 알린다 (안전하지 않은 전송 허용 옵션은 켜지 않는다).
 - 서버 페이지가 부르는 명령 셋 (모두 `check_page` 통과, 메인 창만):
   - `shell_version` → 지금 버전 글.
   - `update_check` → `{ current, available?: { version, notes, date } }`. 닿지 못하면 오류 글.
-  - `update_install` → 받기·서명 확인·설치 후 다시 시작. 진행은 이벤트로 알린다(받은 양/전체). 실패하면 오류 글을 돌려주고 앱은 그대로 돈다.
+  - `update_install` → 받기·서명 확인·설치. 진행(받은 양/전체)은 명령의 `Channel` 인자로 알린다 (원격 페이지에 이벤트 듣기 권한을 열지 않는다). 설치 프로그램이 뜨면 앱이 끝나므로 성공은 돌아오지 않고, 실패했을 때만 오류 글이 돌아오며 앱은 그대로 돈다. 설치는 `passive`(작은 진행 창, 누를 것 없음)로 하고 설치 프로그램이 앱을 다시 켠다.
+- 세 명령은 `build.rs` 의 명령 목록, `generate_handler!`, `capabilities/server.json`(`allow-shell-version` 등)에 올린다. 플러그인 자체의 JS 명령(`updater:default`)은 원격 페이지에 열지 않는다.
 - 트레이 메뉴에 "업데이트 확인" (메인 창의 설정 › 버전과 업데이트를 연다).
 - `bundle.createUpdaterArtifacts` 를 켠다. 버전을 0.2.0 으로 올린다.
 - 버전 비교·주소 만들기처럼 Windows 없이 시험할 수 있는 부분은 `shell-core` 에 둔다.
 
 ### 6.2 릴리스 자동화 (`windows-shell.yml`)
-- 지금처럼 PR·push 에서 시험과 빌드. 서명 열쇠가 없으면(포크·열쇠 미등록) 서명 없이 빌드만 하고 릴리스 단계를 건너뛴다.
+- 지금처럼 PR·push 에서 시험과 빌드. 서명 열쇠가 없으면(PR·열쇠 미등록) `createUpdaterArtifacts` 를 끈 설정으로 빌드만 하고 릴리스 단계를 건너뛴다 (열쇠 없이 켜 두면 빌드가 실패한다). 워크플로에 `permissions: contents: write` 를 준다 (main 에는 보호 규칙이 없다).
 - main 에 push 됐고 `tauri.conf.json` 의 버전이 `windows-latest.json` 의 버전보다 높을 때만 릴리스: 세 파일을 `packages/web/public/download/` 에 쓰고 main 에 커밋한다 (커밋 메시지 `Release Windows app <버전>`). 이 커밋은 `apps/windows/` 를 건드리지 않아 워크플로를 다시 깨우지 않는다.
-- `windows-latest.json`: Tauri 정적 형식 `{ version, notes, pub_date, platforms: { "windows-x86_64": { signature, url } } }`. `url` 은 `/download/ddingz-windows-setup.exe?v=<버전>` 의 절대 주소가 필요하므로 서버 주소를 모르는 CI 대신 **껍데기가 저장한 서버 주소를 붙인다** (파일에는 경로만 쓰고, 껍데기가 확인 전에 주소를 완성한다. 플러그인이 이를 허용하지 않으면 워크플로 변수 `PUBLIC_URL` 로 절대 주소를 쓴다).
+- `windows-latest.json`: Tauri 정적 형식 `{ version, notes, pub_date, platforms: { "windows-x86_64": { signature, url } } }`. `url` 은 절대 주소여야 읽힌다. CI 는 서버 주소를 모르므로 자리표시 주소(`https://download.invalid/download/ddingz-windows-setup.exe?v=<버전>`)를 쓰고, **껍데기가 받기 전에 저장한 서버 주소로 바꾼다** (`Update.download_url`). 경로가 `/download/ddingz-windows-setup.exe` 가 아니면 설치하지 않는다.
 - `notes` 는 `apps/windows/CHANGELOG.md` 의 그 버전 단락.
 - 버전은 세 곳(`tauri.conf.json`, `src-tauri/Cargo.toml`, `CHANGELOG.md`)이 같아야 하고, 다르면 CI 가 실패한다.
 
@@ -77,7 +78,7 @@ CI     windows-shell: 빌드 + 서명 → packages/web/public/download/ 에
 
 ## 7. 내가 정한 것 (승인 때 봐 주세요)
 1. **설치 파일을 계속 저장소에 커밋한다** (CI 가 main 에 직접). 릴리스마다 약 2MB 가 저장소에 쌓인다. 회사 PC 가 GitHub 에서 못 받으므로 서버가 내려 줘야 하고, R2 등 다른 저장소는 Cloudflare 토큰 등록이 더 필요하다.
-2. **서명 열쇠는 이 세션에서 만들어 GitHub 비밀 값(`TAURI_SIGNING_PRIVATE_KEY`)으로 등록한다.** 등록이 권한으로 막히면 열쇠를 파일로 드리고 GitHub 설정에 직접 붙여 넣으시게 한다. 비밀 열쇠는 저장소·문서에 남기지 않는다. **열쇠를 잃으면** 새 열쇠로 만든 버전을 한 번 더 손으로 설치해야 한다.
+2. **서명 열쇠 (사용자 결정 대기).** 이 세션은 GitHub 비밀 값을 등록할 권한이 없다 (확인함). 그래서 열쇠 쌍을 이 세션에서 만들어(비밀번호 없음) 공개 열쇠는 `tauri.conf.json` 에 넣고, 비밀 열쇠는 세션의 임시 파일로만 드려 사용자가 GitHub 저장소 설정 › Secrets 에 `TAURI_SIGNING_PRIVATE_KEY` 로 직접 붙여 넣는다. 비밀 열쇠는 저장소·문서·대화 글에 남기지 않고, 세션이 끝나면 파일도 사라진다. **열쇠를 잃으면** 새 열쇠로 만든 버전을 한 번 더 손으로 설치해야 하므로, 등록한 뒤 비밀번호 관리자에도 보관하기를 권한다.
 3. **설치는 누를 때만.** 새 버전이 있다는 표시만 저절로 한다.
 4. **버전 번호는 사람이 올린다** (0.2.0 → 0.2.1). 올리지 않은 변경은 릴리스되지 않는다.
 5. **되돌리기는 만들지 않는다.** 문제가 생기면 고친 버전을 다음 번호로 낸다.

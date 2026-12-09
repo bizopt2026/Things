@@ -26,6 +26,7 @@ const SCHEMA = [
   'create table if not exists pair_codes (code text primary key, expires_at integer not null)',
   'create table if not exists kv (key text primary key, value text not null)',
   'create table if not exists push_subs (endpoint text primary key, device text not null, sub text not null)',
+  'create table if not exists held_alerts (key text primary key, payload text not null, held_at integer not null)',
   'create table if not exists sent_alerts (key text primary key, sent_at integer not null)',
 ];
 
@@ -33,7 +34,7 @@ const SCHEMA = [
 export function createDb<R extends Sql>(raw: R, transaction: (fn: () => void) => void): Db & { raw: R } {
   for (const s of SCHEMA) raw.exec(s);
   // Older databases lack the column; SQLite (and Durable Object SQLite) throws on a duplicate column, so ignore that.
-  try { raw.exec("alter table push_subs add column platform text not null default 'other'"); } catch { /* already there */ }
+  try { raw.exec("alter table push_subs add column platform text not null default 'other'"); } catch (e) { if (!/duplicate column/i.test(String((e as Error)?.message ?? e))) throw e; }
   return {
     raw,
     appendOps(device, ops) {

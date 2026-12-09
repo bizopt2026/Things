@@ -27,8 +27,9 @@ const asPlatform = (v: unknown): Platform => (v === 'windows' || v === 'ios' ? v
 
 export function saveSubscription(db: Db, device: string, sub: PushSub, platform?: unknown) {
   if (!sub?.endpoint) throw new Error('subscription.endpoint required');
-  db.raw.prepare('insert into push_subs (endpoint, device, sub, platform) values (?, ?, ?, ?) on conflict(endpoint) do update set device = excluded.device, sub = excluded.sub, platform = excluded.platform')
-    .run(sub.endpoint, device, JSON.stringify(sub), asPlatform(platform));
+  const given = platform === undefined ? null : asPlatform(platform);
+  db.raw.prepare('insert into push_subs (endpoint, device, sub, platform) values (?, ?, ?, coalesce(?, \'other\')) on conflict(endpoint) do update set device = excluded.device, sub = excluded.sub, platform = coalesce(?, push_subs.platform)')
+    .run(sub.endpoint, device, JSON.stringify(sub), given, given);
 }
 
 /**
@@ -86,15 +87,28 @@ export function createScheduler(deps: { db: Db; hub: Hub; send: Sender; now: () 
       const seen = Number(db.kvGet('notify.desktop_seen') ?? 0);
       const desktopAlive = !!db.kvGet('notify.desktop_device') && to - seen < DESKTOP_QUIET_MS;
       let sent = 0;
+      const deliver = async (list: typeof subs, payload: string) => {
+        for (const s of list) {
+          const { statusCode } = await send(JSON.parse(s.sub), payload);
+          if (statusCode === 404 || statusCode === 410) db.raw.prepare('delete from push_subs where endpoint = ?').run(s.endpoint);
+        }
+      };
+      // Alerts held back while the desktop app looked alive: if it has gone quiet, nobody showed them, so send them to Windows now.
+      db.raw.prepare('delete from held_alerts where held_at < ?').run(from);
+      if (!desktopAlive) {
+        const held = db.raw.prepare('select key, payload from held_alerts').all() as { key: string; payload: string }[];
+        for (const h of held) {
+          db.raw.prepare('delete from held_alerts where key = ?').run(h.key);
+          await deliver(subs.filter((s) => s.platform === 'windows'), h.payload);
+        }
+      }
       for (const a of alerts) {
         const claimed = db.raw.prepare('insert or ignore into sent_alerts (key, sent_at) values (?, ?)').run(a.key, to).changes > 0;
         if (!claimed) continue;
         const payload = JSON.stringify({ title: a.title, body: a.body, url: a.url, tag: a.key });
-        for (const s of subs) {
-          if (desktopAlive && s.platform === 'windows') continue;
-          const { statusCode } = await send(JSON.parse(s.sub), payload);
-          if (statusCode === 404 || statusCode === 410) db.raw.prepare('delete from push_subs where endpoint = ?').run(s.endpoint);
-        }
+        const skipped = desktopAlive ? subs.filter((s) => s.platform === 'windows') : [];
+        await deliver(subs.filter((s) => !skipped.includes(s)), payload);
+        if (skipped.length) db.raw.prepare('insert or ignore into held_alerts (key, payload, held_at) values (?, ?, ?)').run(a.key, payload, to);
         sent++;
       }
       db.kvSet('alerts_last_run', String(to));

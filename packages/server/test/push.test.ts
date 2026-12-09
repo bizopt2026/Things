@@ -5,7 +5,7 @@ import { Temporal } from '@js-temporal/polyfill';
 import { openDb } from '../src/nodeDb';
 import { createHub } from '../src/hub';
 import { createApp } from '../src/app';
-import { createScheduler, DESKTOP_QUIET_MS, ensureVapid, pushRoutes, saveSubscription, vapidSubject, webPushSender, type Sender } from '../src/push';
+import { createScheduler, DESKTOP_QUIET_MS, MISSED_ALERT_WINDOW_MS, ensureVapid, pushRoutes, saveSubscription, vapidSubject, webPushSender, type Sender } from '../src/push';
 import { registerDevice } from '../src/auth';
 
 const z = (s: string) => `${s}+09:00[Asia/Seoul]`;
@@ -175,5 +175,41 @@ describe('desktop app device', () => {
     await d.call('POST', '/api/sync', { since: 0, ops: [] });
     await d.sched.runOnce();
     expect(d.f.calls.map((c) => c.endpoint)).toEqual(['https://push/old']);
+  });
+  test('a reminder held while the app looked alive is pushed to windows once the app goes quiet', async () => {
+    const d = await desk();
+    await d.call('POST', '/api/push/subscribe', { subscription: sub('https://push/w'), platform: 'windows' });
+    await d.call('POST', '/api/push/subscribe', { subscription: sub('https://push/i'), platform: 'ios' });
+    d.f.hub.append('d', [reminderOp('t1', '2026-12-07T09:00:00')]);
+    await d.call('PUT', '/api/notify/desktop', { on: true });
+    d.at('2026-12-07T08:59:30');
+    await d.call('POST', '/api/sync', { since: 0, ops: [] });
+    d.at('2026-12-07T09:00:00');
+    await d.sched.runOnce();
+    expect(d.f.calls.map((c) => c.endpoint)).toEqual(['https://push/i']);
+    d.advance(DESKTOP_QUIET_MS + 60_000);
+    await d.sched.runOnce();
+    await d.sched.runOnce();
+    expect(d.f.calls.map((c) => c.endpoint)).toEqual(['https://push/i', 'https://push/w']);
+  });
+  test('held alerts expire after the missed-alert window', async () => {
+    const d = await desk();
+    await d.call('POST', '/api/push/subscribe', { subscription: sub('https://push/w'), platform: 'windows' });
+    d.f.hub.append('d', [reminderOp('t1', '2026-12-07T09:00:00')]);
+    await d.call('PUT', '/api/notify/desktop', { on: true });
+    d.at('2026-12-07T08:59:30');
+    await d.call('POST', '/api/sync', { since: 0, ops: [] });
+    d.at('2026-12-07T09:00:00');
+    await d.sched.runOnce();
+    d.advance(MISSED_ALERT_WINDOW_MS + 1);
+    await d.sched.runOnce();
+    expect(d.f.calls).toHaveLength(0);
+    expect(d.f.db.raw.prepare('select count(*) n from held_alerts').get()).toEqual({ n: 0 });
+  });
+  test('resubscribing without a platform keeps the stored one', async () => {
+    const d = await desk();
+    await d.call('POST', '/api/push/subscribe', { subscription: sub('https://push/w'), platform: 'windows' });
+    await d.call('POST', '/api/push/subscribe', { subscription: sub('https://push/w') });
+    expect(d.f.db.raw.prepare('select platform from push_subs').get()).toEqual({ platform: 'windows' });
   });
 });

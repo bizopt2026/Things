@@ -1,5 +1,5 @@
-import { newClock, tick, receive } from '../src/sync/hlc';
-import { emptyReplica, applyOp, applyOps, type Op } from '../src/sync/replica';
+import { newClock, tick, receive, hlcFloor, isHlc } from '../src/sync/hlc';
+import { emptyReplica, applyOp, applyOps, pruneTombstones, CLIENT_TOMBSTONE_DAYS, SERVER_TOMBSTONE_DAYS, type Op } from '../src/sync/replica';
 
 const base = { title: 'a', notes: '', location: { kind: 'inbox' }, when: { kind: 'none' }, tagIds: [], checklist: [],
   reminders: [], status: 'open', order: 'a', links: [] };
@@ -54,4 +54,36 @@ test('slow-clock device edit after receiving remote op wins', () => {
   [b, hb] = tick(b, 1_000_000 + 2000);             // B edits later in real time
   const r = applyOps(emptyReplica(), [put('t', { ...base, title: 'B' }, hb), put('t', { ...base, title: 'A' }, ha)]);
   expect(r.state.todos[0]!.title).toBe('B');
+});
+
+describe('tombstone pruning', () => {
+  const del = (id: string, hlc: string): Op => ({ kind: 'del', collection: 'todos', id, hlc });
+  test('hlcFloor is a valid HLC that sorts at or before every stamp of that ms', () => {
+    const f = hlcFloor(5000);
+    expect(isHlc(f)).toBe(true);
+    expect(f <= h(5000, 'A')).toBe(true);
+    expect(f <= h(5000, '0')).toBe(true);
+    expect(f > h(4999, 'zzz')).toBe(true);
+  });
+  test('prune drops old tombstones and keeps recent ones', () => {
+    const r = applyOps(emptyReplica(), [put('old', base, h(1)), del('old', h(2)), put('new', base, h(1)), del('new', h(9000)), put('live', base, h(1))]);
+    const p = pruneTombstones(r, hlcFloor(5000));
+    expect(p.meta['todos:old']).toBeUndefined();
+    expect(p.meta['todos:new']?.deleted).toBe(h(9000));
+    expect(p.meta['todos:live']).toBeDefined();
+    expect(p.state).toBe(r.state);
+  });
+  test('prune returns the same replica when nothing is old', () => {
+    const r = applyOps(emptyReplica(), [put('a', base, h(1)), del('b', h(9000))]);
+    expect(pruneTombstones(r, hlcFloor(5000))).toBe(r);
+  });
+  test('after pruning, a put for the id creates the row again', () => {
+    const r = applyOps(emptyReplica(), [put('x', base, h(1)), del('x', h(2))]);
+    const p = applyOp(pruneTombstones(r, hlcFloor(5000)), put('x', base, h(9000)));
+    expect(p.state.todos.map((t) => t.id)).toEqual(['x']);
+  });
+  test('retention constants', () => {
+    expect(CLIENT_TOMBSTONE_DAYS).toBe(30);
+    expect(SERVER_TOMBSTONE_DAYS).toBe(60);
+  });
 });

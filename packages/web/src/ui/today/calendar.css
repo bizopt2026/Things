@@ -156,3 +156,9 @@ button.tl-band:hover { background: var(--bg-hover); }
 /* Free time stays a plain dashed gap, but it is also where a new event goes: hover shows it can be clicked. */
 button.tl-gap { display: block; width: calc(100% - 52px); cursor: pointer; border-radius: 0 0 4px 4px; }
 button.tl-gap:hover, button.tl-gap:focus-visible { background: var(--bg-hover); }
+/* Dark: yellow over near-black turns olive, so the block's fill stays faint and the bar carries the colour. */
+@media (prefers-color-scheme: dark) {
+  .tl-item.block { background: color-mix(in srgb, var(--star) 9%, var(--bg)); }
+  .tl-item { background: color-mix(in srgb, var(--personal) 12%, var(--bg)); }
+  .tl-item.external { background: var(--bg-hover); }
+}

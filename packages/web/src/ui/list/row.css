@@ -42,7 +42,8 @@
 @media (max-width: 599px) {
   .row { flex-wrap: wrap; row-gap: 0; }
   .row-main { flex-basis: calc(100% - 30px); }
-  .row-meta { order: 3; flex-basis: 100%; padding: 0 0 8px 30px; margin-top: -6px; flex-wrap: wrap; }
+  .row-meta { order: 3; flex-basis: 100%; padding: 0 0 8px 30px; margin-top: -4px; flex-wrap: wrap; }
+  .tag-pill { line-height: 20px; }
   .row-meta:empty { display: none; }
 }
 /* Dark: the selection tint is darker than the page, so the context line steps up a shade to keep its contrast. */

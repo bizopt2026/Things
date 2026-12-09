@@ -43,6 +43,8 @@ export function syncEpoch(db: Db): string {
 /** True when a device syncing from `since` (with its saved `epoch`) can no longer catch up from the log. */
 export function needsReset(db: Db, since: number, epoch: string | undefined): boolean {
   if (since > 0 && since < Number(db.kvGet('compacted_through') ?? 0)) return true;
+  // A restore cleared the log: before `log_start` (a fresh device at 0 too) only /api/state has the data.
+  if (since < Number(db.kvGet('log_start') ?? 0)) return true;
   // Ahead of the server: its database was wiped or replaced by an older one.
   if (since > db.lastSeq()) return true;
   const current = db.kvGet('sync_epoch');

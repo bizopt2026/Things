@@ -18,7 +18,7 @@ use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEve
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as _};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
-const DEFAULT_SHORTCUT: &str = "Ctrl+Alt+Space";
+const DEFAULT_SHORTCUT: &str = "Ctrl+Alt+T";
 
 /// Saved in the app config folder as config.json. Edit `shortcut` there to change the hotkey.
 #[derive(Serialize, Deserialize, Clone, Default)]

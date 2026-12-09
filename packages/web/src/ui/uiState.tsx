@@ -18,6 +18,8 @@ interface UiState {
   openCard: string | null; setOpenCard(id: string | null, panel?: CardPanel): void; cardPanel: CardPanel;
   editingTitle: string | null; setEditingTitle(id: string | null): void;
   lingering: Set<string>; toggleComplete(id: string): void;
+  /** Tag chosen in each list's filter bar, by route path. Screen state only; never saved. */
+  tagFilters: Record<string, string>; setTagFilter(path: string, id: string | null): void;
   toast: { text: string; key: number; undo: object | null; link?: ToastLink } | null; showToast(text: string, link?: ToastLink): void; hideToast(): void;
 }
 const Ctx = createContext<UiState | null>(null);
@@ -35,6 +37,10 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const setOpenCard = useCallback((id: string | null, panel: CardPanel = null) => { setOpenCardRaw(id); setCardPanel(panel); }, []);
   const [editingTitle, setEditingTitle] = useState<string | null>(null);
   const [lingering, setLingering] = useState<Set<string>>(new Set());
+  const [tagFilters, setTagFilters] = useState<Record<string, string>>({});
+  const setTagFilter = useCallback((path: string, id: string | null) => setTagFilters((m) => {
+    const { [path]: _, ...rest } = m; return id ? { ...rest, [path]: id } : rest;
+  }), []);
   const [toast, setToast] = useState<UiState['toast']>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -67,7 +73,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
     }, LINGER_MS));
   }, [store, showToast]);
 
-  const value = useMemo(() => ({ selected, select, multi, setMulti, selecting, setSelecting, whenSheet, setWhenSheet, openCard, setOpenCard, cardPanel, editingTitle, setEditingTitle, lingering, toggleComplete, toast, showToast, hideToast }),
-    [selected, select, multi, selecting, whenSheet, openCard, setOpenCard, cardPanel, editingTitle, lingering, toggleComplete, toast, showToast, hideToast]);
+  const value = useMemo(() => ({ selected, select, multi, setMulti, selecting, setSelecting, whenSheet, setWhenSheet, openCard, setOpenCard, cardPanel, editingTitle, setEditingTitle, lingering, toggleComplete, tagFilters, setTagFilter, toast, showToast, hideToast }),
+    [selected, select, multi, selecting, whenSheet, openCard, setOpenCard, cardPanel, editingTitle, lingering, toggleComplete, tagFilters, setTagFilter, toast, showToast, hideToast]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

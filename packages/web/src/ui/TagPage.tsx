@@ -4,6 +4,7 @@ import { NameInput, PageMenu } from './manage';
 import { navigate } from './Router';
 import { useUi } from './uiState';
 import { SectionedList } from './list/ListView';
+import { todoHasTag } from '@todo/core';
 import { byOrder, contextLabel } from './lists';
 import { PageHead } from './pages';
 import { TagIcon } from './icons';
@@ -12,7 +13,7 @@ import { TagIcon } from './icons';
 export function TagPage({ id }: { id: string }) {
   const s = useReplica().state; const store = useStoreInstance(); const ui = useUi();
   const tag = s.tags.find((t) => t.id === id);
-  const todos = s.todos.filter((t) => t.status === 'open' && !t.trashedAt && t.tagIds.includes(id)).sort(byOrder);
+  const todos = s.todos.filter((t) => t.status === 'open' && !t.trashedAt && todoHasTag(t, id, s)).sort(byOrder);
   return (
     <div className="page">
       <PageHead icon={<TagIcon />} title={tag ? <NameInput label="태그 이름" placeholder="태그" value={tag.title} onSave={(v) => { if (v) updateTag(store, id, { title: v }); }} /> : '태그를 찾을 수 없습니다'}>

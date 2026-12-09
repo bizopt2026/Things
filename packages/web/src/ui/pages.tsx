@@ -15,6 +15,7 @@ import { ProjectLinks } from './ProjectLinks';
 import { useCalendar } from './today/EventEditor';
 import { atMinutes } from './today/zoned';
 import { useUi } from './uiState';
+import { useTagFilter } from './TagFilterBar';
 import { Link, navigate, type Route } from './Router';
 import { FlagIcon, PlusIcon, TrashIcon, BoxIcon, AreaIcon, ChevronLeft, InboxIcon, LayersIcon, LogbookIcon, MoonIcon, PieIcon, StarIcon } from './icons';
 
@@ -35,10 +36,12 @@ const Empty = ({ icon, text, add = true }: { icon: ReactNode; text: string; add?
 
 export function InboxPage() {
   const s = useReplica().state; const ctx = useCtx();
-  const todos = useMemo(() => inboxTodos(s, ctx), [s, ctx]);
+  const all = useMemo(() => inboxTodos(s, ctx), [s, ctx]);
+  const { bar, keep } = useTagFilter(all); const todos = all.filter(keep);
   return (
     <div className="page">
       <PageHead icon={<InboxIcon style={{ color: '#4a90e2' }} />} title={NAV[0]!.label} />
+      {bar}
       <SectionedList sections={[{ key: 'inbox', todos }]} empty={<Empty icon={<InboxIcon />} text="떠오르는 일을 모두 여기에 담으세요" />} />
     </div>
   );
@@ -52,7 +55,8 @@ export function TodayPage({ timeline }: { timeline?: ReactNode }) {
   const empty = !v.todos.length && !v.evening.length && !v.timeline.length && !v.allDay.length && !v.projects.length;
   // Past their deadline: pulled to the top so they are seen first.
   const late = (t: Todo) => !!t.deadline && deadlineState(t.deadline, ctx.now, ctx.zone) === 'overdue';
-  const overdue = [...v.todos, ...v.evening].filter(late);
+  const { bar, keep } = useTagFilter([...v.todos, ...v.evening]);
+  const overdue = [...v.todos, ...v.evening].filter(late).filter(keep);
   // New event at the next whole hour.
   const nextHour = () => atMinutes(today, Math.min(23, ctx.now.toZonedDateTimeISO(ctx.zone).hour + 1) * 60, ctx.zone);
   return (
@@ -61,6 +65,7 @@ export function TodayPage({ timeline }: { timeline?: ReactNode }) {
         <span className="page-date">{longDate(today)}</span>
         <button className="icon-btn head-action" aria-label="새 일정" title="새 일정" onClick={() => cal.openEvent(undefined, nextHour())}><PlusIcon /></button>
       </PageHead>
+      {bar}
       {timeline}
       {/* Projects due today or overdue sit above the to-dos; their flag says which. */}
       <ProjectLinks projects={v.projects} label="마감인 프로젝트" />
@@ -68,8 +73,8 @@ export function TodayPage({ timeline }: { timeline?: ReactNode }) {
         <SectionedList sections={[
           { key: 'overdue', title: '기한 지남', className: 'overdue', todos: overdue, rowOptions: opts },
           // Under 기한 지남, the rest needs its own heading or it reads as overdue too.
-          { key: 'today', label: '오늘 할 일', ...(overdue.length ? { title: '오늘 할 일' } : {}), todos: v.todos.filter((t) => !late(t)), rowOptions: opts },
-          { key: 'evening', label: '오늘 저녁 할 일', title: <><MoonIcon style={{ color: 'var(--evening)' }} />오늘 저녁</>, className: 'evening', todos: v.evening.filter((t) => !late(t)), rowOptions: opts },
+          { key: 'today', label: '오늘 할 일', ...(overdue.length ? { title: '오늘 할 일' } : {}), todos: v.todos.filter((t) => !late(t) && keep(t)), rowOptions: opts },
+          { key: 'evening', label: '오늘 저녁 할 일', title: <><MoonIcon style={{ color: 'var(--evening)' }} />오늘 저녁</>, className: 'evening', todos: v.evening.filter((t) => !late(t) && keep(t)), rowOptions: opts },
         ]} />
       )}
     </div>
@@ -78,7 +83,8 @@ export function TodayPage({ timeline }: { timeline?: ReactNode }) {
 
 export function AnytimePage() {
   const s = useReplica().state; const ctx = useCtx(); const today = todayStr(ctx);
-  const todos = useMemo(() => anytimeTodos(s, ctx), [s, ctx]);
+  const all = useMemo(() => anytimeTodos(s, ctx), [s, ctx]);
+  const { bar, keep } = useTagFilter(all); const todos = all.filter(keep);
   const groups = new Map<string, { title: string; todos: Todo[] }>();
   for (const t of todos) {
     const key = t.location.kind === 'project' ? `p:${t.location.projectId}` : t.location.kind === 'area' ? `a:${t.location.areaId}` : 'none';
@@ -89,6 +95,7 @@ export function AnytimePage() {
   return (
     <div className="page">
       <PageHead icon={<LayersIcon style={{ color: '#3aa99f' }} />} title={NAV[3]!.label} />
+      {bar}
       <SectionedList sections={[...groups].map(([key, g]) => ({ key, title: g.title, todos: g.todos, rowOptions: star }))}
         empty={<Empty icon={<LayersIcon />} text="지금 시작할 수 있는 일이 여기에 모입니다" />} />
     </div>
@@ -97,10 +104,12 @@ export function AnytimePage() {
 
 export function SomedayPage() {
   const s = useReplica().state; const ctx = useCtx();
-  const todos = useMemo(() => somedayTodos(s, ctx), [s, ctx]);
+  const all = useMemo(() => somedayTodos(s, ctx), [s, ctx]);
+  const { bar, keep } = useTagFilter(all); const todos = all.filter(keep);
   return (
     <div className="page">
       <PageHead icon={<BoxIcon style={{ color: 'var(--someday)' }} />} title={NAV[4]!.label} />
+      {bar}
       <SectionedList sections={[{ key: 'someday', todos, rowOptions: (t) => ({ context: contextLabel(t, s) }) }]}
         empty={<Empty icon={<BoxIcon />} text="언젠가 하고 싶은 일을 부담 없이 보관하세요" />} />
     </div>
@@ -168,6 +177,8 @@ export function ProjectPage({ id }: { id: string }) {
   const store = useStoreInstance(); const ui = useUi();
   const s = useReplica().state; const ctx = useCtx(); const [picking, setPicking] = useState(false);
   const p = s.projects.find((x) => x.id === id);
+  const allMine = s.todos.filter((t) => t.location.kind === 'project' && t.location.projectId === id && t.status === 'open' && !t.trashedAt).sort(byOrder);
+  const { bar, keep } = useTagFilter(allMine);
   // Leaving a project that was never named and holds nothing discards it.
   useEffect(() => () => {
     setTimeout(() => {
@@ -178,7 +189,7 @@ export function ProjectPage({ id }: { id: string }) {
     });
   }, [id, store]);
   if (!p) return <div className="page"><PageHead title="프로젝트를 찾을 수 없습니다" /></div>;
-  const mine = s.todos.filter((t) => t.location.kind === 'project' && t.location.projectId === id && t.status === 'open' && !t.trashedAt).sort(byOrder);
+  const mine = allMine.filter(keep);
   const headings = s.headings.filter((h) => h.projectId === id && !h.archived).sort(byOrder);
   const inHeading = (hid?: string) => mine.filter((t) => t.location.kind === 'project' && t.location.headingId === hid);
   const dl = p.deadline ? deadlineLabel(p.deadline, ctx) : null;
@@ -197,6 +208,7 @@ export function ProjectPage({ id }: { id: string }) {
           {picking && <DeadlinePicker value={p.deadline} onChange={(d) => updateProject(store, id, { deadline: d })} onClose={() => setPicking(false)} />}
         </div>
       )}
+      {bar}
       {p.notes && <p className="page-notes">{p.notes}</p>}
       <SectionedList sections={[
         { key: 'loose', todos: inHeading(undefined) },
@@ -213,6 +225,9 @@ export function ProjectPage({ id }: { id: string }) {
 export function AreaPage({ id }: { id: string }) {
   const s = useReplica().state; const ctx = useCtx(); const store = useStoreInstance(); const ui = useUi();
   const a = s.areas.find((x) => x.id === id);
+  const allTodos = s.todos.filter((t) => t.location.kind === 'area' && t.location.areaId === id && t.status === 'open' && !t.trashedAt &&
+    effectiveWhen(t, s).kind !== 'someday').sort(byOrder);
+  const { bar, keep } = useTagFilter(allTodos);
   // Leaving an area that was never named and holds nothing discards it.
   useEffect(() => () => {
     setTimeout(() => {
@@ -224,8 +239,7 @@ export function AreaPage({ id }: { id: string }) {
   }, [id, store]);
   if (!a) return <div className="page"><PageHead title="영역을 찾을 수 없습니다" /></div>;
   const projects = s.projects.filter((p) => p.areaId === id && p.status === 'open').sort(byOrder);
-  const todos = s.todos.filter((t) => t.location.kind === 'area' && t.location.areaId === id && t.status === 'open' && !t.trashedAt &&
-    effectiveWhen(t, s).kind !== 'someday').sort(byOrder);
+  const todos = allTodos.filter(keep);
   const today = todayStr(ctx);
   return (
     <div className="page">
@@ -234,6 +248,7 @@ export function AreaPage({ id }: { id: string }) {
           { label: '영역 삭제', danger: true, run: () => { trashArea(store, id); navigate('/'); ui.showToast('영역을 지웠습니다. 프로젝트와 할 일은 남아 있습니다'); } },
         ]} />
       </PageHead>
+      {bar}
       <ProjectLinks projects={projects} label="프로젝트" />
       <SectionedList sections={[{ key: 'todos', todos, rowOptions: (t) => ({ showStar: t.when.kind === 'date' && t.when.date <= today }) }]} />
     </div>

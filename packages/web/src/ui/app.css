@@ -123,3 +123,9 @@
 .page-head .head-action.icon-btn:hover { color: var(--text); background: var(--bg-hover); }
 @media (pointer: coarse) { .page-head .head-action.icon-btn { width: 44px; height: 44px; } }
 .section-title { font-size: var(--fs-md); margin-top: 24px; border-bottom-color: color-mix(in srgb, var(--line) 70%, transparent); }
+
+/* Tag filter bar: one quiet row that scrolls sideways instead of wrapping. */
+.tag-filter { display: flex; gap: 6px; margin: -8px 0 16px; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.tag-filter::-webkit-scrollbar { display: none; }
+.tag-filter .chip { flex: none; border: 0; cursor: pointer; font-family: inherit; white-space: nowrap; }
+.tag-filter .chip[aria-pressed=true] { color: var(--accent-ink); font-weight: var(--fw-bold); }

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useStoreInstance } from '../../store/useStore';
 import { loadConn, registerWithCode, registerWithSecret, requestPairCode, saveConn, type Conn } from '../../sync/connection';
+import { desktopInvoke } from '../../sync/desktopOutlook';
+import { platformOf } from '../../sync/desktopAlerts';
 import { startSync } from '../../sync/start';
 import { getSyncClient, SYNC_TEXT, useSyncStatus } from '../syncStatus';
 import { Shortcuts } from '../Shortcuts';
@@ -117,6 +119,11 @@ function SyncSection({ conn, setConn }: { conn: Conn | null; setConn(c: Conn | n
 }
 
 function NotifySection({ conn }: { conn: Conn }) {
+  if (desktopInvoke()) return <Row title="알림" status="Windows 알림으로 받습니다(이 PC의 Chrome에는 Windows 앱이 꺼져 있을 때만 갑니다)." tone="idle" />;
+  return <WebPushSection conn={conn} />;
+}
+
+function WebPushSection({ conn }: { conn: Conn }) {
   const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const [state, setState] = useState<'off' | 'on' | 'denied' | 'busy' | 'error'>(() => (supported && Notification.permission === 'denied' ? 'denied' : 'off'));
   useEffect(() => {
@@ -130,7 +137,7 @@ function NotifySection({ conn }: { conn: Conn }) {
       const { publicKey } = await (await fetch(`${conn.server}/api/push/key`)).json() as { publicKey: string };
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
-      const res = await fetch(`${conn.server}/api/push/subscribe`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${conn.token}` }, body: JSON.stringify({ subscription: sub.toJSON() }) });
+      const res = await fetch(`${conn.server}/api/push/subscribe`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${conn.token}` }, body: JSON.stringify({ subscription: sub.toJSON(), platform: platformOf(navigator.userAgent) }) });
       setState(res.ok ? 'on' : 'error');
     } catch { setState('error'); }
   };

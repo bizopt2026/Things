@@ -210,7 +210,7 @@ function ExternalSheet({ id, onClose }: { id: string; onClose(): void }) {
         {ev.location && <div><dt>장소</dt><dd>{ev.location}</dd></div>}
         <div><dt>캘린더</dt><dd>{src}</dd></div>
       </dl> : <p className="ts-free">이 일정은 더 이상 없습니다.</p>}
-      {ev && src === '카카오' && <label className="wide">Outlook<select aria-label="Outlook 바쁨" value={ev.outlookBusy ?? 'auto'} onChange={(e) => setExternalBusy(store, id, e.target.value as OutlookBusy)}>{BUSY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
+      {ev && src === '카카오' && <label className="xs-busy">Outlook에 바쁨 표시<select aria-label="Outlook 바쁨" value={ev.outlookBusy ?? 'auto'} onChange={(e) => setExternalBusy(store, id, e.target.value as OutlookBusy)}>{BUSY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
       <p className="xs-note">{src === '카카오'
         ? '카카오톡 캘린더에서 가져온 일정이라 내용은 여기서 고칠 수 없습니다. 회사 Outlook에는 제목 없이 ‘바쁨’으로만 표시됩니다.'
         : 'Outlook에서 가져온 일정이라 여기서는 고칠 수 없습니다. Outlook에서 고치면 다음 동기화 때 반영됩니다.'}</p>

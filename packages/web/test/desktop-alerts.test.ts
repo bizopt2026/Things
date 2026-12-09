@@ -56,4 +56,46 @@ describe('startDesktopAlerts', () => {
     expect(Object.keys(JSON.parse(localStorage.getItem('todo.desktopAlerts.shown')!))).toEqual(['r:t1:' + R]);
     stop();
   });
+
+  const conn = { server: 'https://s', token: 'tok', deviceId: 'd' };
+  const mk = () => ({ replica: { state: state({ todos: [todo(R)] }) } }) as never;
+
+  test('a failed notify is retried next tick', async () => {
+    vi.setSystemTime(ms('2026-12-09T00:59:40Z'));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
+    const invoke = vi.fn().mockRejectedValueOnce(new Error('shell busy')).mockResolvedValue(undefined);
+    const stop = startDesktopAlerts(mk(), conn, invoke);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(invoke).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(invoke).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  test('shown keys survive a restart of startDesktopAlerts', async () => {
+    vi.setSystemTime(ms('2026-12-09T00:59:40Z'));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
+    const invoke = vi.fn().mockResolvedValue(undefined);
+    const stop = startDesktopAlerts(mk(), conn, invoke);
+    await vi.advanceTimersByTimeAsync(60_000);
+    stop();
+    const stop2 = startDesktopAlerts(mk(), conn, invoke);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(invoke).toHaveBeenCalledTimes(1);
+    stop2();
+  });
+
+  test('registration is retried until the server accepts it', async () => {
+    vi.setSystemTime(ms('2026-12-09T00:00:00Z'));
+    const fetchFn = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ ok: false, status: 500 }).mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchFn);
+    const stop = startDesktopAlerts(mk(), conn, vi.fn().mockResolvedValue(undefined));
+    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fetchFn).toHaveBeenCalledTimes(3);
+    stop();
+  });
 });

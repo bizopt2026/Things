@@ -22,8 +22,10 @@ export function platformOf(ua: string): Platform {
   return 'other';
 }
 
-/** Alerts due in (to - 15 min, to] that have not been shown yet. */
-/** `from` is the previous tick; the window is always the full 15 minutes so late-synced reminders still show. */
+/**
+ * Alerts due in (to - 15 min, to] that have not been shown yet. `from` (the previous tick) is ignored on purpose:
+ * the window is always the full 15 minutes so late-synced reminders still show.
+ */
 export function alertsToShow(state: State, _from: number, to: number, shown: Set<string>, zone: string): Alert[] {
   const start = to - MISSED_ALERT_WINDOW_MS;
   const a = Temporal.Instant.fromEpochMilliseconds(start), b = Temporal.Instant.fromEpochMilliseconds(to);
@@ -39,22 +41,30 @@ function loadShown(now: number): Record<string, number> {
 
 /** Every minute, show what came due through the shell. Marks this PC as the desktop notifier on the server. */
 export function startDesktopAlerts(store: Store, conn: Conn, invoke: Invoke): () => void {
-  void fetch(`${conn.server}/api/notify/desktop`, {
-    method: 'PUT', headers: { 'content-type': 'application/json', authorization: `Bearer ${conn.token}` }, body: JSON.stringify({ on: true }),
-  }).catch(() => {});
+  let registered = false;
+  const register = async () => {
+    try {
+      const res = await fetch(`${conn.server}/api/notify/desktop`, {
+        method: 'PUT', headers: { 'content-type': 'application/json', authorization: `Bearer ${conn.token}` }, body: JSON.stringify({ on: true }),
+      });
+      if (res.ok) registered = true;
+    } catch { /* offline: retry next tick */ }
+  };
   let busy = false;
   const tick = async () => {
     if (busy) return;
     busy = true;
     try {
+      if (!registered) await register();
       const now = Date.now();
       const shown = loadShown(now);
       const due = alertsToShow(store.replica.state, now - EVERY_MS, now, new Set(Object.keys(shown)), localZone());
       for (const a of due) {
-        try { await invoke('notify', { title: a.title, body: a.body, url: a.url }); shown[a.key] = now; } catch { /* retry next tick */ }
+        try { await invoke('notify', { title: a.title, body: a.body, url: a.url }); } catch { continue; /* retry next tick */ }
+        shown[a.key] = now;
+        try { localStorage.setItem(SHOWN_KEY, JSON.stringify(shown)); } catch { /* storage full or blocked */ }
       }
-      localStorage.setItem(SHOWN_KEY, JSON.stringify(shown));
-    } finally { busy = false; }
+    } catch { /* never let a tick reject */ } finally { busy = false; }
   };
   void tick();
   const timer = setInterval(() => void tick(), EVERY_MS);

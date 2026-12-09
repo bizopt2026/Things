@@ -242,3 +242,11 @@ test('archiving completes a repeating to-do without creating its next occurrence
   const st = () => page.evaluate(() => (window as any).__todo.store.replica.state.todos.map((t: any) => t.status));
   await expect.poll(st).toEqual(['done']);
 });
+
+test('a to-do reopened under an archived heading shows with the loose to-dos', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  const p = await page.evaluate(`(async () => { const { store, actions: a } = window.__todo; const p = a.createProject(store, { title: '이사' }); const h = a.createHeading(store, p, '포장');
+    a.archiveHeading(store, h); a.createTodo(store, { title: '다시 열린 일', location: { kind: 'project', projectId: p, headingId: h } }); store.flush(); return p; })()`) as string;
+  await page.goto(`/project/${p}`);
+  await expect(page.locator('main li[data-todo-id]').filter({ hasText: '다시 열린 일' })).toBeVisible();
+});

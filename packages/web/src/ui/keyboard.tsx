@@ -96,7 +96,7 @@ export function useKeyboard(route: Route, createHere: () => string) {
     };
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
-  }, [createHere, ui, store, quick, cal, ctx, finder]);
+  }, [createHere, ui, store, quick, cal, ctx, finder, s]);
 
   const go = (path: string, select?: string) => { navigate(path); if (select) { ui.select(select); setTimeout(() => reveal(select), 50); } };
   const travel = useMemo(() => travelItems(s, ctx, go), [s, ctx]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -180,3 +180,12 @@ test('a row that leaves the filter while selected is not acted on', async ({ pag
   await page.keyboard.press('Delete');
   expect(await page.evaluate(`window.__todo.store.replica.state.todos.filter((t) => !t.trashedAt).length`)).toBe(2);
 });
+
+test('a shortcut set while a row is selected works right away', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await seed(page, `a.createTag(store, '업무'); a.createTodo(store, { title: '하나' });`);
+  await page.getByText('하나', { exact: true }).click();
+  await seed(page, `a.updateTag(store, store.replica.state.tags[0].id, { shortcut: 'w' });`);
+  await page.keyboard.press('Shift+KeyW');
+  await expect(page.getByText('‘업무’ 태그를 붙였습니다')).toBeVisible();
+});

@@ -2,7 +2,7 @@ import type { Store } from '../store/store';
 import { createSyncClient } from './client';
 import { loadConn, saveConn } from './connection';
 import { desktopInvoke } from './desktopOutlook';
-import { reportPlatform, startDesktopAlerts } from './desktopAlerts';
+import { isQuickWindow, reportPlatform, startDesktopAlerts } from './desktopAlerts';
 import { getSyncClient, setSyncClient } from '../ui/syncStatus';
 
 let stopAlerts: () => void = () => {};
@@ -17,6 +17,7 @@ export function startSync(store: Store) {
   setSyncClient(client);
   client.start();
   const invoke = desktopInvoke();
-  if (invoke) stopAlerts = startDesktopAlerts(store, conn, invoke);
+  // The quick entry window has no `notify` permission; the main window shows the alerts.
+  if (invoke) { if (!isQuickWindow(location.href)) stopAlerts = startDesktopAlerts(store, conn, invoke); }
   else void reportPlatform(conn);
 }

@@ -39,6 +39,12 @@ function loadShown(now: number): Record<string, number> {
   } catch { return {}; }
 }
 
+/** The Windows app's small quick entry window (`/add?close=1`): the main window already shows the alerts. */
+export function isQuickWindow(href: string): boolean {
+  const u = new URL(href);
+  return u.pathname === '/add' && u.searchParams.get('close') === '1';
+}
+
 /** Every minute, show what came due through the shell. Marks this PC as the desktop notifier on the server. */
 export function startDesktopAlerts(store: Store, conn: Conn, invoke: Invoke): () => void {
   let registered = false;

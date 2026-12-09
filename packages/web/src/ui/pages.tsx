@@ -198,7 +198,10 @@ export function ProjectPage({ id }: { id: string }) {
   const mine = allMine.filter(keep);
   const headings = s.headings.filter((h) => h.projectId === id && !h.archived).sort(byOrder);
   const archived = s.headings.filter((h) => h.projectId === id && h.archived).sort(byOrder);
-  const inHeading = (hid?: string) => mine.filter((t) => t.location.kind === 'project' && t.location.headingId === hid);
+  // A to-do whose heading is archived or gone (e.g. reopened after archiving) is listed with the loose ones.
+  const shownHeadings = new Set(headings.map((h) => h.id));
+  const inHeading = (hid?: string) => mine.filter((t) => t.location.kind === 'project' &&
+    (hid ? t.location.headingId === hid : !t.location.headingId || !shownHeadings.has(t.location.headingId)));
   const dl = p.deadline ? deadlineLabel(p.deadline, ctx) : null;
   return (
     <div className="page">

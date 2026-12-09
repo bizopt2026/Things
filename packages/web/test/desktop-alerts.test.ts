@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { emptyReplica, type State, type Todo } from '@todo/core';
-import { alertsToShow, platformOf, startDesktopAlerts } from '../src/sync/desktopAlerts';
+import { alertsToShow, isQuickWindow, platformOf, startDesktopAlerts } from '../src/sync/desktopAlerts';
 
 const state = (p: Partial<State>): State => ({ ...emptyReplica().state, ...p });
 const todo = (reminder: string): Todo => ({ ...(emptyReplica().state.todos[0] ?? {}), id: 't1', title: '약 먹기', status: 'open', reminders: [reminder] } as unknown as Todo);
@@ -15,6 +15,15 @@ describe('platformOf', () => {
     expect(platformOf('Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)')).toBe('ios');
     expect(platformOf('Mozilla/5.0 (Linux; Android 14) Chrome/120')).toBe('other');
     expect(platformOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)')).toBe('other');
+  });
+});
+
+describe('isQuickWindow', () => {
+  test('only the Windows quick entry window (/add?close=1) counts', () => {
+    expect(isQuickWindow('https://t.example/add?close=1')).toBe(true);
+    expect(isQuickWindow('https://t.example/add?close=1&url=https%3A%2F%2Fa.b')).toBe(true);
+    expect(isQuickWindow('https://t.example/add?title=x')).toBe(false);
+    expect(isQuickWindow('https://t.example/today')).toBe(false);
   });
 });
 

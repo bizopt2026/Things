@@ -84,7 +84,7 @@ fn show_quick(app: &AppHandle) {
         return;
     };
     let page = active_url::active_page(Duration::from_millis(400));
-    let Ok(url) = Url::parse(&shell_core::quick_entry_url(&server, page.url.as_deref(), page.title.as_deref())) else {
+    let Ok(url) = Url::parse(&shell_core::quick_entry_url(&server, page.url.as_deref(), page.title.as_deref(), None)) else {
         return;
     };
     if let Some(w) = app.get_webview_window("quick") {

@@ -228,3 +228,17 @@ test('Ctrl+Z after archiving restores the heading and its open to-dos', async ({
   await expect(page.getByText('박스 사기')).toBeVisible();
   await expect(page.getByText('테이프 사기')).toBeVisible();
 });
+
+test('archiving completes a repeating to-do without creating its next occurrence', async ({ page }) => {
+  native = noNativeDialogs(page);
+  await freshApp(page, '/inbox');
+  await seed(page, `const p = a.createProject(store, { title: '이사' }); const h = a.createHeading(store, p, '포장');
+    const t = a.createTodo(store, { title: '주간 정리', location: { kind: 'project', projectId: p, headingId: h } });
+    a.updateTodo(store, t, { repeat: { mode: 'schedule', freq: 'weekly', interval: 1, anchorDate: '2026-12-01' } }, '반복');`);
+  await side(page).getByRole('link', { name: '이사' }).click();
+  await headingMenu(page, '보관');
+  await page.getByRole('button', { name: '보관', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: '머리글 이름' })).toHaveCount(0);
+  const st = () => page.evaluate(() => (window as any).__todo.store.replica.state.todos.map((t: any) => t.status));
+  await expect.poll(st).toEqual(['done']);
+});

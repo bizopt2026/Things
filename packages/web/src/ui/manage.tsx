@@ -33,7 +33,7 @@ export function PageMenu({ label, items }: { label: string; items: MenuItem[] })
     <span className="page-menu">
       <button className="icon-btn" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><MoreIcon /></button>
       {open && (
-        <Popover label={label} onClose={() => setOpen(false)} style={{ right: 0, top: '100%', minWidth: 180 }}>
+        <Popover label={label} onClose={() => setOpen(false)}>
           <div ref={list} role="menu" aria-label={label} className="popover-list menu-list"
             onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); move(1); } if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); } }}>
             {items.map((i) => (

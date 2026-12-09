@@ -221,17 +221,17 @@ export function ProjectPage({ id }: { id: string }) {
         { key: 'loose', todos: inHeading(undefined) },
         ...headings.map((h) => ({ key: h.id, title: <HeadingTitle h={h} />, className: 'heading-title', todos: inHeading(h.id), footer: <span /> })),
       ]} empty={<Empty icon={<PieIcon value={0} />} text="이 프로젝트의 할 일이 여기에 모입니다" />} />
-      {archived.length > 0 && (
-        <div className="archived-headings">
-          <button className="ghost-btn" aria-expanded={showArchived} onClick={() => setShowArchived((o) => !o)}>보관된 머리글 {archived.length}개</button>
-          {showArchived && <ul>{archived.map((h) => (
-            <li key={h.id}><span>{h.title}</span><button className="ghost-btn" onClick={() => unarchiveHeading(store, h.id)}>되돌리기</button></li>
-          ))}</ul>}
-        </div>
-      )}
       <div className="page-foot">
         <button className="ghost-btn with-icon" aria-label="머리글 추가" onClick={() => createHeading(store, id, '')}><PlusIcon />머리글</button>
         <button className="ghost-btn" onClick={() => { updateProject(store, id, { status: 'done' }); navigate('/logbook'); }}>프로젝트 완료</button>
+        {archived.length > 0 && (
+          <div className="archived-headings">
+            <button className="ghost-btn" aria-expanded={showArchived} onClick={() => setShowArchived((o) => !o)}>보관된 머리글 {archived.length}개</button>
+            {showArchived && <ul>{archived.map((h) => (
+              <li key={h.id}><span>{h.title}</span><button className="ghost-btn" onClick={() => unarchiveHeading(store, h.id)}>되돌리기</button></li>
+            ))}</ul>}
+          </div>
+        )}
       </div>
     </div>
   );

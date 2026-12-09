@@ -11,6 +11,7 @@ import { backupDb } from './backup';
 import { compactLog } from './compact';
 import { createOutlookSync, outlookRoutes, type OutlookDeps } from './outlook/routes';
 import { createKakaoSync, kakaoRoutes, type KakaoDeps } from './kakao/routes';
+import { quickRoutes } from './quick';
 import type { Hono } from 'hono';
 
 const env = process.env;
@@ -31,7 +32,7 @@ const kakao: KakaoDeps = {
   db, hub, adminSecret: env.ADMIN_SECRET, fetchImpl: fetch, now: Date.now, zone,
 };
 const kakaoSync = createKakaoSync(kakao);
-const extras: ((app: Hono<Env>, hub: ReturnType<typeof createHub>) => void)[] = [pushRoutes(db), outlookRoutes(outlook), kakaoRoutes(kakao)];
+const extras: ((app: Hono<Env>, hub: ReturnType<typeof createHub>) => void)[] = [pushRoutes(db), outlookRoutes(outlook), kakaoRoutes(kakao), quickRoutes({ db, now: Date.now, zone })];
 const webDir = env.WEB_DIR && existsSync(env.WEB_DIR) ? resolve(env.WEB_DIR) : undefined;
 
 const app = createApp({

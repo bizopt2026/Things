@@ -11,6 +11,7 @@ import { compactLog } from '../src/compact';
 import { createScheduler, pushRoutes, vapidSubject, webPushSender } from '../src/push';
 import { createOutlookSync, outlookRoutes, type OutlookDeps } from '../src/outlook/routes';
 import { createKakaoSync, kakaoRoutes, type KakaoDeps } from '../src/kakao/routes';
+import { quickRoutes } from '../src/quick';
 import { clearFailedAttempts, deviceForToken, onDeviceRevoked, recordFailedAttempt, registrationLocked, safeEqual } from '../src/auth';
 import { backupToBucket, restoreFromBucket, type Bucket } from '../src/cloudBackup';
 
@@ -96,7 +97,7 @@ export class TodoServer extends DurableObject<Env> {
     this.kakao = createKakaoSync(kakaoDeps);
     this.app = createApp({
       db, hub: this.hub, adminSecret: env.ADMIN_SECRET ?? '', now: Date.now,
-      extend: (a, h) => { pushRoutes(db)(a); outlookRoutes(outlookDeps)(a); kakaoRoutes(kakaoDeps)(a); void h; },
+      extend: (a, h) => { pushRoutes(db)(a); outlookRoutes(outlookDeps)(a); kakaoRoutes(kakaoDeps)(a); quickRoutes({ db, now: Date.now, zone })(a, h); },
     });
     this.scheduler = createScheduler({ db, hub: this.hub, send: webPushSender(db, () => vapidSubject(env.VAPID_SUBJECT, env.PUBLIC_URL ?? db.kvGet('public_url'))), now: Date.now, zone });
     this.hub.subscribe((seq) => {

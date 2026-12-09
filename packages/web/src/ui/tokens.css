@@ -18,7 +18,9 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1c1c1e; --bg-side: #232326; --bg-hover: rgba(255, 255, 255, 0.05); --bg-selected: #233a5e; --bg-card: #2a2a2d;
+    --bg: #1c1c1e; --bg-side: #232326; --bg-hover: rgba(255, 255, 255, 0.05);
+    /* A quiet blue step, not a saturated navy: the selection reads, the row's text keeps its contrast. */
+    --bg-selected: color-mix(in srgb, var(--accent) 22%, #1c1c1e); --bg-card: #2a2a2d;
     --text: #f2f2f7; --text-2: #b4b4b9; --text-3: #98989d; --line: #38383b; --line-strong: #48484a; --check: #8e8e93;
     --accent-ink: #6ea8fe; --due: #ff6b6b;
     --shadow-card: 0 1px 2px rgba(0,0,0,.3), 0 8px 28px rgba(0,0,0,.45);

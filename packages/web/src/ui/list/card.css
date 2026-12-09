@@ -35,6 +35,8 @@
 /* Fingers get no tooltips: name each tool under its icon. */
 .tools .tool-label { display: none; }
 @media (pointer: coarse) {
-  .card .tools[role="toolbar"] button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 46px; height: 48px; }
+  .card .tools[role="toolbar"] button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 44px; height: 48px; }
   .tools .tool-label { display: block; font-size: var(--fs-xs); line-height: 1; color: var(--text-2); white-space: nowrap; }
 }
+/* Phones: the checkbox is 20px, so the card's body and footer start 30px in, on the title's line. */
+@media (max-width: 899px) { .card-body { padding-left: 30px; } .card-foot { padding-left: 30px; } }

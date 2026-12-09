@@ -34,10 +34,13 @@
 @media (max-width: 899px) {
   .week-scroll { scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
   .week-scroll::-webkit-scrollbar { display: none; }
-  .week-grid { grid-template-columns: 40px repeat(7, calc((100vw - 36px - 40px) / 3)); min-width: 0; }
+  .week-grid { grid-template-columns: 40px repeat(7, calc((100vw - 40px - 40px) / 3)); min-width: 0; }
   .week-head, .week-col { scroll-snap-align: start; scroll-margin-left: 40px; }
   .week-corner, .week-gutter { position: sticky; left: 0; z-index: 6; background: var(--bg); }
-  .page-head:has(.week-nav) { flex-wrap: wrap; row-gap: 6px; }
+  .page-head:has(.week-nav) { flex-wrap: wrap; row-gap: 8px; }
+  /* The week controls take their own row: arrows on the left under the title, the range on the right. */
+  .page-head .week-nav { flex-basis: 100%; margin-left: 0; }
+  .page-head .week-range { margin-left: auto; }
   .week-nav button { white-space: nowrap; }
 }
 @media (min-width: 1180px) {

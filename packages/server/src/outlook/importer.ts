@@ -30,8 +30,12 @@ export type ExternalSource = 'o:' | 'k:';
 export function importExternal(hub: Hub, events: (Omit<ExternalEvent, 'id'> & { sourceId: string })[], now: number, prefix: ExternalSource = 'o:'): number {
   const r = hub.replica();
   const current = new Map(r.state.external.filter((e) => e.id.startsWith(prefix)).map((e) => [e.id, e]));
+  // A live row keeps its id even if an older id's tombstone was since compacted away (`base` free again while it lives at `base~1`).
+  const liveByBase = new Map([...current.keys()].map((id) => [id.replace(/~\d+$/, ''), id]));
   const rowId = (src: string) => {
     const base = prefix + createHash('sha1').update(src).digest('hex').slice(0, 20);
+    const live = liveByBase.get(base);
+    if (live) return live;
     for (let n = 0; ; n++) { const id = n ? `${base}~${n}` : base; if (!r.meta[`external:${id}`]?.deleted) return id; }
   };
   const drafts: Draft[] = [];

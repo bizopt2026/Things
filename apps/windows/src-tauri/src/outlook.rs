@@ -35,7 +35,7 @@ fn same_origin(a: &tauri::Url, b: &str) -> bool {
     tauri::Url::parse(b).map(|b| a.origin() == b.origin()).unwrap_or(false)
 }
 
-fn check_page(app: &AppHandle, webview: &Webview) -> Result<(), String> {
+pub(crate) fn check_page(app: &AppHandle, webview: &Webview) -> Result<(), String> {
     let server = crate::server(app).ok_or("서버가 연결되어 있지 않습니다")?;
     let url = webview.url().map_err(|e| e.to_string())?;
     if same_origin(&url, &server) { Ok(()) } else { Err("이 페이지는 Outlook을 쓸 수 없습니다".into()) }

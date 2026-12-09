@@ -138,6 +138,7 @@ button.tl-band:hover { background: var(--bg-hover); }
 .xs-facts dt { width: 48px; flex: none; color: var(--text-2); font-size: var(--fs-small); }
 .xs-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
 .xs-note { font-size: var(--fs-small); color: var(--text-2); margin: 0 0 8px; }
+.xs-busy { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-xs); color: var(--text-2); margin: 0 0 12px; }
 
 /* Minimal pass: back to the first design's quiet calendar — a colour bar on the left instead of a full outline,
    light hour labels, start time only, plain gaps. */

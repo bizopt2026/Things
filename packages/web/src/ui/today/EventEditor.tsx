@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { Temporal } from '@js-temporal/polyfill';
 import { DEFAULT_EVENT_ALERT_MINUTES, externalSourceLabel, isWorkEvent, itemsOn, toZoned, type CalendarEvent, type Freq, type OutlookBusy, type ZonedStr } from '@todo/core';
 import { useReplica, useStoreInstance } from '../../store/useStore';
-import { addBlock, createEvent, deleteEvent, localZone, updateBlock, updateEvent } from '../../store/actions';
+import { addBlock, createEvent, deleteEvent, localZone, setExternalBusy, updateBlock, updateEvent } from '../../store/actions';
 import { useUi } from '../uiState';
 import { Sheet } from './Sheet';
 import { atMinutes, fmtMin, minutesOf, parseHm, snap } from './zoned';
@@ -36,6 +36,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
 const ALERTS: [string, string][] = [['', '없음'], ['0', '정시'], ['5', '5분 전'], ['10', '10분 전'], ['30', '30분 전'], ['60', '1시간 전']];
 const REPEATS: [string, string][] = [['', '반복 안 함'], ['daily', '매일'], ['weekly', '매주'], ['monthly', '매월'], ['yearly', '매년']];
 const BUSY: [OutlookBusy, string][] = [['auto', '업무 영역이면 업무 시간에 표시'], ['on', '항상 바쁨으로 표시'], ['off', '표시하지 않음']];
+/** Kakao is a personal calendar: it reaches Outlook only when the user asks for it. */
+const KAKAO_BUSY: [OutlookBusy, string][] = [['auto', '표시하지 않음'], ['on', '항상 바쁨으로 표시']];
 
 function nextQuarter(zone: string) {
   const n = Temporal.Now.zonedDateTimeISO(zone);
@@ -199,6 +201,7 @@ function TimeSheet({ todoId, onClose }: { todoId: string; onClose(): void }) {
 
 /** An Outlook or 카카오 event: what it is and when, read-only, with where it can be changed. */
 function ExternalSheet({ id, onClose }: { id: string; onClose(): void }) {
+  const store = useStoreInstance();
   const ev = useReplica().state.external.find((x) => x.id === id);
   const zone = localZone();
   const src = externalSourceLabel(id);
@@ -218,7 +221,10 @@ function ExternalSheet({ id, onClose }: { id: string; onClose(): void }) {
         {ev.location && <div><dt>장소</dt><dd>{ev.location}</dd></div>}
         <div><dt>캘린더</dt><dd>{src}</dd></div>
       </dl> : <p className="ts-free">이 일정은 더 이상 없습니다.</p>}
-      <p className="xs-note">{src === '카카오' ? '카카오톡 캘린더' : 'Outlook'}에서 가져온 일정이라 여기서는 고칠 수 없습니다. {src === '카카오' ? '카카오톡' : 'Outlook'}에서 고치면 다음 동기화 때 반영됩니다.</p>
+      {ev && src === '카카오' && <label className="xs-busy">Outlook에 바쁨 표시<select aria-label="Outlook 바쁨" value={ev.outlookBusy === 'on' ? 'on' : 'auto'} onChange={(e) => setExternalBusy(store, id, e.target.value as OutlookBusy)}>{KAKAO_BUSY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
+      <p className="xs-note">{src === '카카오'
+        ? '카카오톡 캘린더에서 가져온 일정이라 내용은 여기서 고칠 수 없습니다. 개인 일정이라 회사 Outlook에는 올리지 않습니다. ‘항상 바쁨으로 표시’를 고르면 제목 없이 ‘바쁨’으로만 막아 둡니다.'
+        : 'Outlook에서 가져온 일정이라 여기서는 고칠 수 없습니다. Outlook에서 고치면 다음 동기화 때 반영됩니다.'}</p>
       <div className="sheet-actions"><span style={{ flex: 1 }} /><button type="button" onClick={onClose}>닫기</button></div>
     </Sheet>
   );

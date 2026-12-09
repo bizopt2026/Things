@@ -95,3 +95,16 @@ export function mergeReplicas(a: Replica, b: Replica): Replica {
     (state as Record<Collection, unknown>)[c] = [...m.values()].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
   return { state, meta };
 }
+
+export const CLIENT_TOMBSTONE_DAYS = 30, SERVER_TOMBSTONE_DAYS = 60;
+
+/** Forgets tombstones stamped before `before`. Returns the same replica when nothing qualifies. */
+export function pruneTombstones(r: Replica, before: Hlc): Replica {
+  let meta: Record<string, Meta> | undefined;
+  for (const [key, m] of Object.entries(r.meta)) {
+    if (m.deleted === undefined || m.deleted >= before) continue;
+    meta ??= { ...r.meta };
+    delete meta[key];
+  }
+  return meta ? { state: r.state, meta } : r;
+}

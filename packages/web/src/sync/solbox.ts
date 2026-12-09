@@ -6,7 +6,11 @@ import type { State, Todo } from '@todo/core';
  * (`/activities/new?text=…`); the person reviews it and saves there. SolBox runs on the company network and only
  * the company PC's browser can reach it, so this is a per-device setting kept in localStorage, not synced.
  */
-export interface SolboxSettings { url: string; areaId?: string }
+export interface SolboxSettings {
+  url: string; areaId?: string;
+  /** 연결 열쇠 (솔박스 내 정보 › 띵즈 연결): with it, the work area's to-dos also go to SolBox's 메모함 (solboxPush). */
+  key?: string;
+}
 const KEY = 'todo.solbox';
 export const DEFAULT_AREA_TITLE = '업무';
 /** SolBox reads at most this many characters of `text` (solbox/app/routers/activities.py PREFILL_TEXT_LIMIT). */

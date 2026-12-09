@@ -54,3 +54,56 @@ test('without a SolBox address nothing is offered', async ({ page }) => {
   await expect(page.locator('.toast')).toContainText('완료했습니다');
   await expect(page.locator('.toast').getByRole('link')).toHaveCount(0);
 });
+
+test('with a 연결 열쇠, 업무 to-dos go to the SolBox 메모함; edits follow and deleted ones are taken out', async ({ page }) => {
+  // A fake SolBox: records what it receives, answers like /api/thingz (Bearer key, CORS).
+  const got: { items: { id: string; title?: string; area?: string; project?: string; status?: string; removed?: boolean }[]; auth: string }[] = [];
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Authorization, Content-Type', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
+  await page.route('https://solbox.corp:8443/api/thingz/**', async (r) => {
+    const req = r.request();
+    if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    const auth = req.headers()['authorization'] ?? '';
+    if (auth !== 'Bearer tz_good') return r.fulfill({ status: 401, headers: cors, json: { ok: false, error: '연결 열쇠가 맞지 않아요. 솔박스 내 정보에서 새 열쇠를 만들어 넣어 주세요.' } });
+    if (req.url().endsWith('/ping')) return r.fulfill({ headers: cors, json: { ok: true, name: '김사원' } });
+    got.push({ ...(req.postDataJSON() as { items: never[] }), auth });
+    return r.fulfill({ headers: cors, json: { ok: true, created: 0, updated: 0, removed: 0 } });
+  });
+  await freshApp(page, '/settings');
+  await page.evaluate(() => {
+    const { store, actions: A } = (window as any).__todo;
+    const work = A.createArea(store, '업무');
+    const pid = A.createProject(store, { title: '한빛병원 제안', areaId: work });
+    A.createTodo(store, { title: '견적서 보내기', location: { kind: 'project', projectId: pid } });
+    A.createTodo(store, { title: '주간 보고', location: { kind: 'area', areaId: work } });
+    A.createTodo(store, { title: '장보기' });
+  });
+  const section = page.getByRole('region', { name: '솔박스' });
+  await openSetting(page, '솔박스');
+  await section.getByLabel('솔박스 주소').fill('https://solbox.corp:8443');
+
+  // A wrong key: SolBox's own message, nothing sent.
+  await section.getByLabel('연결 열쇠').fill('tz_wrong');
+  await section.getByRole('button', { name: '저장' }).click();
+  await expect(section.getByRole('alert')).toContainText('연결 열쇠가 맞지 않아요');
+  expect(got).toHaveLength(0);
+
+  await section.getByLabel('연결 열쇠').fill('tz_good');
+  await section.getByRole('button', { name: '저장' }).click();
+  await expect(section.getByText('연결됐습니다 · 김사원님의 메모함')).toBeVisible();
+  await expect(section.getByText(/마지막으로 보낸 때.*보낸 할 일 2개/)).toBeVisible();
+  expect(got[0]!.items.map((i) => [i.title, i.area, i.project, i.status]).sort()).toEqual([['견적서 보내기', '업무', '한빛병원 제안', 'open'], ['주간 보고', '업무', '', 'open']]);
+
+  // Only the changes go next time: a rename, and a deleted to-do as removed.
+  await page.evaluate(() => {
+    const { store, actions: A } = (window as any).__todo; const s = store.replica.state;
+    const id = (t: string) => s.todos.find((x: { title: string }) => x.title === t).id;
+    A.updateTodo(store, id('주간 보고'), { title: '주간 보고 (금)' }); A.trashTodo(store, [id('견적서 보내기')]);
+  });
+  await section.getByRole('button', { name: '지금 보내기' }).click();
+  await expect.poll(() => got.length).toBeGreaterThan(1);
+  const last = got.at(-1)!.items;
+  expect(last).toHaveLength(2);
+  expect(last.find((i) => i.removed)).toBeTruthy();
+  expect(last.find((i) => !i.removed)?.title).toBe('주간 보고 (금)');
+  await expect(page.getByRole('region', { name: '솔박스' })).toContainText('메모함 연결됨');
+});

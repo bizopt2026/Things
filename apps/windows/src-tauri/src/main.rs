@@ -78,6 +78,13 @@ fn open_main(app: &AppHandle, visible: bool) {
             let app = app.clone();
             move |url: &Url| mail_navigation(&app, url)
         })
+        // The page marks a saved item by its title: this needs no IPC permission, so it works even when the
+        // close_quick call is refused.
+        .on_document_title_changed(|window, title| {
+            if title == shell_core::QUICK_DONE_TITLE {
+                let _ = window.hide();
+            }
+        })
         .build();
 }
 
@@ -133,6 +140,13 @@ fn show_quick(app: &AppHandle) {
         .on_navigation({
             let app = app.clone();
             move |url: &Url| mail_navigation(&app, url)
+        })
+        // The page marks a saved item by its title: this needs no IPC permission, so it works even when the
+        // close_quick call is refused.
+        .on_document_title_changed(|window, title| {
+            if title == shell_core::QUICK_DONE_TITLE {
+                let _ = window.hide();
+            }
         })
         .build();
 }

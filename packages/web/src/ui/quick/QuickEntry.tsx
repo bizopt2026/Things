@@ -40,13 +40,21 @@ function target(route: Route) {
 }
 
 /** Closes a quick-entry window only once the item is on disk (and, briefly, sent to the server). */
+/** Must match shell_core::QUICK_DONE_TITLE. */
+export const QUICK_DONE_TITLE = 'todo:quick-saved';
+
 async function closeWhenSaved(store: ReturnType<typeof useStoreInstance>) {
   try { await store.flush(); } catch { return; } // keep the window open: the item is not saved yet
   const sync = getSyncClient();
-  // The Windows app hides its quick window (WebView2 ignores window.close() there); the hidden page keeps syncing.
+  // In the Windows app, window.close() only blanks the window (WebView2 ignores it for a window the page did not
+  // open). The shell hides its quick window instead: on this title (no IPC permission needed) or on close_quick.
+  // The hidden page keeps syncing; it reloads the next time quick entry opens.
   const invoke = desktopInvoke();
   if (invoke) {
-    try { await invoke('close_quick'); void sync?.syncNow(); return; } catch { /* older Windows app: fall through */ }
+    document.title = QUICK_DONE_TITLE;
+    void invoke('close_quick').catch(() => {});
+    void sync?.syncNow();
+    return;
   }
   if (sync) await Promise.race([sync.syncNow(), new Promise((r) => setTimeout(r, 3000))]);
   window.close();

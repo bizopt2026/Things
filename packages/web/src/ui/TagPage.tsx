@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useReplica, useStoreInstance } from '../store/useStore';
 import { trashTag, updateTag } from '../store/actions';
 import { NameInput, PageMenu } from './manage';
@@ -39,26 +39,37 @@ export function TagPage({ id }: { id: string }) {
           </div>
         </Sheet>
       )}
-      {tag && sheet === 'shortcut' && (
-        <Sheet label="단축키 정하기" onClose={() => setSheet(null)}>
-          <h2 className="sheet-title">단축키 정하기</h2>
-          <div onKeyDown={(e) => {
-            const m = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(e.code);
-            if (!m || e.ctrlKey || e.metaKey || e.altKey) return;
-            e.preventDefault(); e.stopPropagation();
-            const key = (m[1] ?? m[2]!).toLowerCase();
-            const other = tagForShortcut(s, key);
-            if (other && other.id !== id) { ui.showToast(`‘${other.title}’ 태그가 쓰고 있습니다`); return; }
-            updateTag(store, id, { shortcut: key }); setSheet(null);
-          }}>
-            <p className="confirm-text">{tag.shortcut ? `지금은 Shift+${tag.shortcut.toUpperCase()}입니다. ` : ''}영문자나 숫자 키 하나를 누르세요. 선택한 할 일에서 Shift와 함께 누르면 이 태그를 붙이거나 뗍니다.</p>
-            <div className="sheet-actions">
-              <button onClick={() => setSheet(null)}>취소</button>
-              <button onClick={() => { updateTag(store, id, { shortcut: undefined }); setSheet(null); }}>지우기</button>
-            </div>
-          </div>
-        </Sheet>
-      )}
+      {tag && sheet === 'shortcut' && <ShortcutSheet id={id} onClose={() => setSheet(null)} />}
     </div>
+  );
+}
+
+/** Captures one key for a tag's shortcut; the capture element holds focus, so clicking inside the sheet keeps it working. */
+function ShortcutSheet({ id, onClose }: { id: string; onClose(): void }) {
+  const s = useReplica().state; const store = useStoreInstance();
+  const tag = s.tags.find((t) => t.id === id)!;
+  const [notice, setNotice] = useState('');
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { const h = setTimeout(() => ref.current?.focus(), 0); return () => clearTimeout(h); }, []);
+  return (
+    <Sheet label="단축키 정하기" onClose={onClose}>
+      <div ref={ref} tabIndex={-1} className="shortcut-capture" style={{ outline: 'none' }} onKeyDown={(e) => {
+        const m = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(e.code);
+        if (!m || e.ctrlKey || e.metaKey || e.altKey) return;
+        e.preventDefault(); e.stopPropagation();
+        const key = (m[1] ?? m[2]!).toLowerCase();
+        const other = tagForShortcut(s, key);
+        if (other && other.id !== id) { setNotice(`‘${other.title}’ 태그가 쓰고 있습니다`); return; }
+        updateTag(store, id, { shortcut: key }); onClose();
+      }}>
+        <h2 className="sheet-title">단축키 정하기</h2>
+        <p className="confirm-text">{tag.shortcut ? `지금은 Shift+${tag.shortcut.toUpperCase()}입니다. ` : ''}영문자나 숫자 키 하나를 누르세요. 선택한 할 일에서 Shift와 함께 누르면 이 태그를 붙이거나 뗍니다.</p>
+        {notice && <p className="confirm-text" role="alert">{notice}</p>}
+        <div className="sheet-actions">
+          <button onClick={onClose}>취소</button>
+          <button onClick={() => { updateTag(store, id, { shortcut: undefined }); onClose(); }}>지우기</button>
+        </div>
+      </div>
+    </Sheet>
   );
 }

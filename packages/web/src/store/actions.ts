@@ -131,13 +131,14 @@ const fieldsOf = (patch: Record<string, unknown>) => { const f: Record<string, u
 export const updateArea = (s: Store, id: string, patch: Partial<Area>) => s.commit([put('areas', id, fieldsOf(patch))], '영역 변경');
 export const updateHeading = (s: Store, id: string, patch: Partial<Heading>) => s.commit([put('headings', id, fieldsOf(patch))], '머리글 변경');
 export const updateTag = (s: Store, id: string, patch: Partial<Tag>) => s.commit([put('tags', id, fieldsOf(patch))], '태그 변경');
-/** Removes the tag from every given to-do if all of them carry it, otherwise adds it to all. One undo step. Returns whether it was added. */
-export function toggleTag(s: Store, todoIds: string[], tagId: string): boolean {
-  const todos = todoIds.map((id) => todo(s, id)).filter((t): t is Todo => !!t);
+/** Removes the tag from every given to-do if all of them carry it, otherwise adds it to all. One undo step. Returns whether it was added, or null when there was nothing to change. */
+export function toggleTag(s: Store, todoIds: string[], tagId: string): boolean | null {
+  const todos = todoIds.map((id) => todo(s, id)).filter((t): t is Todo => !!t && !t.trashedAt);
   const all = todos.length > 0 && todos.every((t) => t.tagIds.includes(tagId));
   const drafts = todos.filter((t) => all || !t.tagIds.includes(tagId))
     .map((t) => put('todos', t.id, { tagIds: all ? t.tagIds.filter((x) => x !== tagId) : [...t.tagIds, tagId] }));
-  if (drafts.length) s.commit(drafts, all ? '태그 떼기' : '태그 붙이기');
+  if (!drafts.length) return null;
+  s.commit(drafts, all ? '태그 떼기' : '태그 붙이기');
   return !all;
 }
 /** Only for an area that holds nothing (an untitled one left right after 영역). */

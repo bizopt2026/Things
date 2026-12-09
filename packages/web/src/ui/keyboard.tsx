@@ -73,7 +73,7 @@ export function useKeyboard(route: Route, createHere: () => string) {
       }
       if (sel.length && e.shiftKey && /^(Key[A-Z]|Digit[0-9])$/.test(e.code)) {
         const tag = tagForShortcut(s, e.code.slice(e.code.startsWith('Key') ? 3 : 5).toLowerCase());
-        if (tag) { e.preventDefault(); const added = toggleTag(store, sel, tag.id); ui.showToast(`‘${tag.title}’ 태그를 ${added ? '붙였습니다' : '뗐습니다'}`); }
+        if (tag) { e.preventDefault(); const added = toggleTag(store, sel, tag.id); if (added !== null) ui.showToast(`‘${tag.title}’ 태그를 ${added ? '붙였습니다' : '뗐습니다'}`); }
         return;
       }
       if (sel.length && !e.shiftKey) {

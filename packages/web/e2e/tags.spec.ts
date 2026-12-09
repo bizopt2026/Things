@@ -96,13 +96,23 @@ test('tag menu sets a one-letter shortcut and a second tag cannot take it', asyn
   await page.goto(`/tag/${ids.h}`);
   await tagMenu(page, '단축키 정하기');
   await page.keyboard.press('KeyW');
-  await expect(page.getByText('‘업무’ 태그가 쓰고 있습니다')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: '‘업무’ 태그가 쓰고 있습니다' })).toBeVisible();
   expect((await tagState(page, '집')).shortcut ?? null).toBeNull();
   await page.getByRole('button', { name: '지우기' }).click();
   await page.goto(`/tag/${ids.w}`);
   await tagMenu(page, '단축키 정하기');
   await page.getByRole('button', { name: '지우기' }).click();
   await expect.poll(async () => (await tagState(page, '업무')).shortcut ?? null).toBeNull();
+});
+
+test('shortcut sheet still captures a key after clicking its title', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  const id = await page.evaluate(`(async () => { const { store, actions: a } = window.__todo; const w = a.createTag(store, '업무'); store.flush(); return w; })()`) as string;
+  await page.goto(`/tag/${id}`);
+  await tagMenu(page, '단축키 정하기');
+  await page.getByRole('heading', { name: '단축키 정하기' }).click();
+  await page.keyboard.press('KeyK');
+  await expect.poll(async () => (await tagState(page, '업무')).shortcut).toBe('k');
 });
 
 test('Shift+letter toggles the tag on selected rows, also with the Korean layout', async ({ page }) => {

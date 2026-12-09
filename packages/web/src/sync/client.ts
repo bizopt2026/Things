@@ -36,7 +36,8 @@ export function createSyncClient(store: Store, conn: Conn, fetchImpl: typeof fet
       const ops: Op[] = store.pending.slice();
       const res = await fetchImpl(`${conn.server}/api/sync`, {
         method: 'POST', headers: headers(),
-        body: JSON.stringify({ since: store.seq, ops, ...(store.epoch ? { epoch: store.epoch } : {}) }),
+        // `epoch` is always sent (null when unknown): the server gives a reset only to apps that send it.
+        body: JSON.stringify({ since: store.seq, ops, epoch: store.epoch ?? null }),
       });
       check(res);
       const body = (await res.json()) as { reset: true } | { seq: number; ops: Op[]; more?: boolean; epoch?: string };

@@ -90,6 +90,8 @@ describe('reset after the server log was compacted or restored', () => {
     await c.syncNow();
     expect(c.status).toBe('idle');
     expect(calls.map((x) => x.path)).toEqual(['/api/sync', '/api/state', '/api/sync']);
+    // No epoch yet, but the key is sent: the server tells this app (which can reset) from an older one.
+    expect(calls[0]!.body).toHaveProperty('epoch', null);
     expect(calls[2]!.body!.since).toBe(40);
     expect(calls[2]!.body!.epoch).toBe('e2');
     expect(calls[2]!.body!.ops.map((o) => o.id)).toEqual([mine]);
@@ -113,6 +115,21 @@ describe('reset after the server log was compacted or restored', () => {
     expect(c.status).toBe('offline');
     expect(count).toBeLessThanOrEqual(4);
     expect(a.pending).toHaveLength(1);
+  });
+
+  test('a device without an epoch, ahead of a wiped server, is reset by the real server and keeps its edit', async () => {
+    const db = openDb(':memory:');
+    const app = createApp({ db, adminSecret: SECRET, now: Date.now });
+    const fetchImpl = (async (url: string, init?: RequestInit) => app.request(new URL(url).pathname, init)) as typeof fetch;
+    const a = await Store.open(memoryPersist());
+    a.receive([], 7); // synced with an older server, before epochs existed
+    const c = createSyncClient(a, await registerWithSecret('http://x', SECRET, 'pc', fetchImpl), fetchImpl);
+    createTodo(a, { title: '남길 편집' });
+    await c.syncNow();
+    expect(c.status).toBe('idle');
+    expect(a.pending).toEqual([]);
+    expect(a.epoch).toBe(db.kvGet('sync_epoch'));
+    expect(a.replica.state.todos.map((t) => t.title)).toEqual(['남길 편집']);
   });
 
   test('after a restore changes the epoch, the device resyncs and its edit reaches the server', async () => {

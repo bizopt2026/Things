@@ -19,7 +19,7 @@ function setup() {
     return (await res.json()) as Record<string, unknown>;
   };
   const register = async (name = 'pc') => (await call('/api/devices', { name, secret: 'secret' })) as { deviceId: string; token: string };
-  return { db, hub, call, register };
+  return { db, hub, app, call, register };
 }
 const opIds = (db: ReturnType<typeof openDb>) => db.opsSince(0, 1000).map((r) => `${r.op.kind}:${r.op.id}`);
 
@@ -70,13 +70,31 @@ test('sync with since before compacted_through answers reset', async () => {
   const a = await register();
   hub.append('d', [put('old', 'a', NOW - 90 * DAY), del('old', NOW - 61 * DAY), put('keep', 'k', NOW - 90 * DAY)]);
   compactLog(db, hub, NOW);
-  expect(await call('/api/sync', { since: 1, ops: [put('p', 'pending', NOW)] }, a.token)).toEqual({ reset: true });
+  expect(await call('/api/sync', { since: 1, ops: [put('p', 'pending', NOW)], epoch: null }, a.token)).toEqual({ reset: true });
   // The stale device's ops are not taken: it resends them after resetting.
   expect(opIds(db)).toEqual(['put:keep']);
   // At or after the mark the device syncs normally.
   const ok = await call('/api/sync', { since: 2, ops: [] }, a.token);
   expect(ok.reset).toBeUndefined();
   expect(ok.ops).toEqual([put('keep', 'k', NOW - 90 * DAY)]);
+});
+
+test('a client that sends no epoch key (older app) gets an error, not a reset it would mistake for an ack', async () => {
+  const { db, hub, app, call, register } = setup();
+  const a = await register();
+  hub.append('d', [put('old', 'a', NOW - 90 * DAY), del('old', NOW - 61 * DAY), put('keep', 'k', NOW - 90 * DAY)]);
+  compactLog(db, hub, NOW);
+  const res = await app.request('/api/sync', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${a.token}` },
+    body: JSON.stringify({ since: 1, ops: [put('p', 'pending', NOW)] }) });
+  expect(res.status).toBe(409);
+  expect(opIds(db)).toEqual(['put:keep']);
+  // Without a reset to give, an old client still syncs normally.
+  const ok = await call('/api/sync', { since: 2, ops: [] }, a.token);
+  expect(ok.reset).toBeUndefined();
+  // A non-string epoch other than null is still refused.
+  const bad = await app.request('/api/sync', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${a.token}` },
+    body: JSON.stringify({ since: 2, ops: [], epoch: 5 }) });
+  expect(bad.status).toBe(400);
 });
 
 test('sync with a different epoch answers reset', async () => {
@@ -144,6 +162,6 @@ test('a device ahead of the server (wiped database) answers reset', async () => 
   const { hub, call, register } = setup();
   const a = await register();
   hub.append('d', [put('k', 'k', NOW)]);
-  expect(await call('/api/sync', { since: 5, ops: [] }, a.token)).toEqual({ reset: true });
+  expect(await call('/api/sync', { since: 5, ops: [], epoch: null }, a.token)).toEqual({ reset: true });
   expect((await call('/api/sync', { since: 1, ops: [] }, a.token)).reset).toBeUndefined();
 });

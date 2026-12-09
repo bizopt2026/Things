@@ -55,10 +55,13 @@ export function createApp(deps: Deps): Hono<Env> {
     const body = (await c.req.json().catch(() => null)) as { since?: unknown; ops?: unknown; epoch?: unknown } | null;
     const since = Number(body?.since ?? 0);
     const ops = body?.ops ?? [];
+    // Current clients always send `epoch` (null until they have one); its absence marks an app from before resets existed.
+    const knowsReset = !!body && 'epoch' in body;
     const epoch = body?.epoch ?? undefined;
     if (!Number.isInteger(since) || since < 0 || !Array.isArray(ops) || !ops.every(isOp) || (epoch !== undefined && typeof epoch !== 'string')) return c.json({ error: 'bad request' }, 400);
     // The log no longer covers this device (compacted past `since`, or restored): it reloads /api/state and resends its ops.
-    if (needsReset(db, since, epoch)) return c.json({ reset: true });
+    // An older app would read `{reset}` as an ack and drop its unsent edits; an error keeps them until it updates.
+    if (needsReset(db, since, epoch)) return knowsReset ? c.json({ reset: true }) : c.json({ error: 'app update needed to sync' }, 409);
     hub.append(c.get('device'), ops);
     if (c.get('device') === db.kvGet('notify.desktop_device')) db.kvSet('notify.desktop_seen', String(now()));
     const rows = db.opsSince(since, SYNC_PAGE + 1);

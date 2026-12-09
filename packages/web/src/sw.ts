@@ -11,7 +11,7 @@ precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 // Font subsets: hashed file names, so cache-first forever. Only the Hangul ranges a device actually renders get fetched.
 registerRoute(({ request }) => request.destination === 'font', new CacheFirst({ cacheName: 'fonts' }));
-registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//] }));
+registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//, /^\/download\//] }));
 
 self.addEventListener('install', () => { void self.skipWaiting(); });
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));

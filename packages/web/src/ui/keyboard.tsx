@@ -14,6 +14,8 @@ import { Finder, moveItems, travelItems } from './finder/Finder';
 
 export const isTyping = (e: KeyboardEvent) => { const t = e.target as HTMLElement; return t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName); };
 const rowIds = () => [...document.querySelectorAll<HTMLElement>('main li[data-todo-id]')].map((el) => el.dataset.todoId!);
+/** To-dos on screen (list rows and today's time blocks): keys act only on these, never on a selection a filter hid. */
+const shownIds = () => new Set([...document.querySelectorAll<HTMLElement>('main li[data-todo-id], main [data-block-todo]')].map((el) => el.dataset.todoId ?? el.dataset.blockTodo!));
 const reveal = (id: string) => document.querySelector(`main li[data-todo-id="${id}"]`)?.scrollIntoView({ block: 'nearest' });
 
 /** The app-wide keyboard table (see plan Task 7). Returns the Type Travel / Move overlay to render. */
@@ -40,7 +42,8 @@ export function useKeyboard(route: Route, createHere: () => string) {
       if (e.code === 'KeyN' && e.altKey && !ctrl) { e.preventDefault(); quick.openQuick(); return; }
       if (e.code === 'KeyK' && ctrl) { e.preventDefault(); setFinder({ kind: 'travel', initial: '' }); return; }
       if (e.defaultPrevented || (!(ctrl || e.altKey) && (e.target as HTMLElement).closest?.('.timeline')) || isTyping(e) || quick.prefill || finder || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
-      const sel = ui.selected ? [ui.selected, ...[...ui.multi].filter((x) => x !== ui.selected)] : [];
+      const shown = shownIds();
+      const sel = (ui.selected ? [ui.selected, ...[...ui.multi].filter((x) => x !== ui.selected)] : []).filter((id) => shown.has(id));
       const ids = rowIds();
 
       if (e.altKey && !ctrl && /^Digit[1-7]$/.test(e.code)) { e.preventDefault(); navigate(SIDEBAR_NAV[Number(e.code.slice(5)) - 1]!.path); return; }
@@ -63,7 +66,7 @@ export function useKeyboard(route: Route, createHere: () => string) {
       }
       if (k === ' ') { e.preventDefault(); createHere(); return; }
       if (k === 'Escape') { ui.setOpenCard(null); ui.select(null); return; }
-      if (k === 'Enter' && ui.selected && !ui.openCard) { e.preventDefault(); ui.setOpenCard(ui.selected); return; }
+      if (k === 'Enter' && ui.selected && sel.includes(ui.selected) && !ui.openCard) { e.preventDefault(); ui.setOpenCard(ui.selected); return; }
       if ((k === 'Delete' || k === 'Backspace') && sel.length) {
         e.preventDefault();
         trashTodo(store, sel);

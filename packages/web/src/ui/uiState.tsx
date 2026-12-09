@@ -7,7 +7,7 @@ export const LINGER_MS = 1200;
 /** A link shown beside the toast text, e.g. "솔박스에 기록" after finishing a work to-do. */
 export interface ToastLink { label: string; href: string }
 export type CardPanel = 'when' | 'deadline' | 'tags' | 'repeat' | null;
-interface UiState {
+export interface UiState {
   selected: string | null; select(id: string | null): void;
   /** Extra rows in a Shift/Ctrl range selection (the focus row is `selected`). */
   multi: Set<string>; setMulti(ids: Set<string>): void;
@@ -38,9 +38,11 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [editingTitle, setEditingTitle] = useState<string | null>(null);
   const [lingering, setLingering] = useState<Set<string>>(new Set());
   const [tagFilters, setTagFilters] = useState<Record<string, string>>({});
-  const setTagFilter = useCallback((path: string, id: string | null) => setTagFilters((m) => {
-    const { [path]: _, ...rest } = m; return id ? { ...rest, [path]: id } : rest;
-  }), []);
+  // A new filter can hide the selected rows: drop the selection so keys don't act on what isn't shown.
+  const setTagFilter = useCallback((path: string, id: string | null) => {
+    setTagFilters((m) => { if ((m[path] ?? null) === id) return m; const { [path]: _, ...rest } = m; return id ? { ...rest, [path]: id } : rest; });
+    select(null);
+  }, [select]);
   const [toast, setToast] = useState<UiState['toast']>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);

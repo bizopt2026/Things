@@ -14,7 +14,7 @@ import { ProjectLinks } from './ProjectLinks';
 import { useCalendar } from './today/EventEditor';
 import { atMinutes } from './today/zoned';
 import { useUi } from './uiState';
-import { useTagFilter } from './TagFilterBar';
+import { filterTagIds, useTagFilter } from './TagFilterBar';
 import { Link, navigate, type Route } from './Router';
 import { FlagIcon, PlusIcon, TrashIcon, BoxIcon, AreaIcon, ChevronLeft, InboxIcon, LayersIcon, LogbookIcon, MoonIcon, PieIcon, StarIcon } from './icons';
 
@@ -290,7 +290,7 @@ export function useCreateHere(route: Route) {
       const near = ui.selected ? store.replica.state.todos.find((t) => t.id === ui.selected) : undefined;
       if (near && near.location.kind !== 'inbox') { init.location = near.location; init.when = { kind: 'none' }; }
     }
-    const id = createTodo(store, { title: '', ...init }, ui.selected ? { after: ui.selected } : { top: true });
+    const id = createTodo(store, { title: '', ...init, tagIds: filterTagIds(ui, route.path) }, ui.selected ? { after: ui.selected } : { top: true });
     ui.select(id); ui.setEditingTitle(id);
     return id;
   };

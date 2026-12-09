@@ -143,3 +143,40 @@ test('Shift+letter with no matching tag does nothing', async ({ page }) => {
   expect(await page.evaluate(`window.__todo.store.replica.state.todos[0].tagIds.length`)).toBe(0);
   await expect(page.getByText('태그를 붙였습니다').or(page.getByText('태그를 뗐습니다'))).toHaveCount(0);
 });
+
+test('Space under a tag filter makes a to-do with that tag, so it stays in view', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await seed(page, `const w = a.createTag(store, '업무'); a.createTodo(store, { title: '보고서', tagIds: [w] }); a.createTodo(store, { title: '청소' });`);
+  await bar(page).getByRole('button', { name: '업무' }).click();
+  await page.keyboard.press(' ');
+  await page.keyboard.type('회의 준비');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main li[data-todo-id]').filter({ hasText: '회의 준비' })).toBeVisible();
+  const tags = await page.evaluate(`(() => { const st = window.__todo.store.replica.state; const t = st.todos.find((x) => x.title === '회의 준비'); return t.tagIds.map((id) => st.tags.find((g) => g.id === id).title); })()`);
+  expect(tags).toEqual(['업무']);
+});
+
+test('choosing a filter clears the selection, and hidden rows ignore keys', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await seed(page, `const w = a.createTag(store, '업무'); a.createTodo(store, { title: '보고서', tagIds: [w] }); a.createTodo(store, { title: '청소' });`);
+  await page.getByText('청소', { exact: true }).click();
+  await expect(page.locator('.row.selected')).toHaveCount(1);
+  await bar(page).getByRole('button', { name: '업무' }).click();
+  await expect(page.locator('.row.selected')).toHaveCount(0);
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('KeyT');
+  const open = () => page.evaluate(`window.__todo.store.replica.state.todos.filter((t) => !t.trashedAt && t.when.kind === 'none').map((t) => t.title).sort()`);
+  expect(await open()).toEqual(['보고서', '청소']);
+});
+
+test('a row that leaves the filter while selected is not acted on', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await seed(page, `const w = a.createTag(store, '업무'); a.updateTag(store, w, { shortcut: 'w' });
+    a.createTodo(store, { title: '보고서', tagIds: [w] }); a.createTodo(store, { title: '회의록', tagIds: [w] });`);
+  await bar(page).getByRole('button', { name: '업무' }).click();
+  await page.getByText('보고서', { exact: true }).click();
+  await page.keyboard.press('Shift+KeyW'); // takes the tag off: the row leaves the filtered list
+  await expect(page.getByText('보고서', { exact: true })).toHaveCount(0);
+  await page.keyboard.press('Delete');
+  expect(await page.evaluate(`window.__todo.store.replica.state.todos.filter((t) => !t.trashedAt).length`)).toBe(2);
+});

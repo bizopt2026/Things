@@ -1,8 +1,11 @@
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { effectiveTagIds, todoHasTag, type Todo } from '@todo/core';
 import { useReplica } from '../store/useStore';
 import { useRoute } from './Router';
-import { useUi } from './uiState';
+import { useUi, type UiState } from './uiState';
+
+/** Tags a to-do made on this list gets, so the active filter keeps it in view. */
+export const filterTagIds = (ui: Pick<UiState, 'tagFilters'>, path: string): string[] => { const id = ui.tagFilters[path]; return id ? [id] : []; };
 
 /** Tag chips for a list: the tags its to-dos carry (own, project, area) and their parents, by name. */
 export function useTagFilter(todos: Todo[]): { bar: ReactNode; keep: (t: Todo) => boolean } {
@@ -18,6 +21,8 @@ export function useTagFilter(todos: Todo[]): { bar: ReactNode; keep: (t: Todo) =
   }, [todos, s]);
   const chosen = ui.tagFilters[path];
   const active = chosen && tags.some((t) => t.id === chosen) ? chosen : undefined;
+  // A filter whose tag left the list no longer applies: forget it, so new to-dos don't get that tag.
+  useEffect(() => { if (chosen && !active) ui.setTagFilter(path, null); }, [chosen, active, path, ui]);
   const keep = (t: Todo) => !active || todoHasTag(t, active, s);
   if (!tags.length) return { bar: null, keep };
   const bar = (

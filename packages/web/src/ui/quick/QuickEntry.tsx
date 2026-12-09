@@ -5,6 +5,7 @@ import { useReplica, useStoreInstance } from '../../store/useStore';
 import { createEvent, createTodo, createTodoWithBlock } from '../../store/actions';
 import { useRoute, navigate, type Route } from '../Router';
 import { newTodoInit } from '../pages';
+import { filterTagIds } from '../TagFilterBar';
 import { hhmm, todayStr, useCtx } from '../time';
 import { homePath } from '../finder/Finder';
 import { useUi } from '../uiState';
@@ -115,7 +116,8 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
       return finish(day === todayStr(ctx) ? '/today' : '/upcoming');
     }
     const fields = {
-      title, notes, ...init, when, ...(it.deadline ? { deadline: it.deadline } : {}), ...(it.repeat ? { repeat: it.repeat } : {}),
+      // From a list under a tag filter, the new to-do carries that tag so it stays in view.
+      title, notes, ...init, when, tagIds: route.parts[0] === 'add' ? [] : filterTagIds(ui, route.path), ...(it.deadline ? { deadline: it.deadline } : {}), ...(it.repeat ? { repeat: it.repeat } : {}),
       links: prefill.url ? [{ url: prefill.url, title: prefill.linkTitle ?? '' }] : [],
     };
     const id = block ? createTodoWithBlock(store, fields, block.start, { top: true }) : createTodo(store, fields, { top: true });

@@ -1,6 +1,6 @@
 .app { display: flex; height: 100%; }
 .sidebar { width: 248px; flex: none; background: var(--bg-side); border-right: 1px solid var(--line); display: flex; flex-direction: column;
-  padding: 20px 10px 10px; overflow-y: auto; }
+  padding: 20px 10px 10px; overflow-x: hidden; overflow-y: auto; }
 .side-group { margin-bottom: 18px; }
 .side-item { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: 6px; color: var(--text); font-size: var(--fs-md); }
 .side-item:hover { background: var(--bg-hover); }
@@ -10,8 +10,9 @@
 .side-area { font-weight: var(--fw-semibold); }
 .side-area .icon { color: var(--text-2); }
 .side-group.area .side-item:not(.side-area) { padding-left: 24px; }
-.side-footer { margin-top: auto; display: flex; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
-.side-footer button { white-space: nowrap; height: 30px; padding: 0 10px; border-radius: 6px; color: var(--text-2); font-size: var(--fs-small); display: inline-flex; align-items: center; gap: 6px; }
+.side-footer { margin-top: auto; display: flex; gap: 2px; min-width: 0; padding-top: 8px; border-top: 1px solid var(--line); }
+.side-footer button { white-space: nowrap; height: 30px; padding: 0 8px; border-radius: 6px; color: var(--text-2); font-size: var(--fs-small); display: inline-flex; align-items: center; gap: 4px; }
+.side-footer .side-settings { margin-left: auto; flex: none; gap: 6px; padding: 0 6px; }
 .side-footer button:hover { background: var(--bg-hover); color: var(--text); }
 .icon { width: 18px; height: 18px; flex: none; }
 .main { flex: 1; overflow-y: auto; position: relative; }

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { freshApp } from './helpers';
+import { freshApp, seed } from './helpers';
 
 type S = { todos: { title: string; when: unknown; deadline?: unknown; links: { url: string }[] }[]; events: { title: string; start: string; allDay: boolean }[] };
 const state = (page: Page) => page.evaluate(() => (window as unknown as { __todo: { store: { replica: { state: S } } } }).__todo.store.replica.state);
@@ -120,4 +120,22 @@ test('quick entry on Today defaults When to today; Escape closes without saving'
   await page.keyboard.type('장보기');
   await page.keyboard.press('Enter');
   await expect(page.getByText('장보기')).toBeVisible();
+});
+
+test('"#업무" files the to-do in the 업무 area from any list; Tab completes the name', async ({ page }) => {
+  await freshApp(page, '/today');
+  await seed(page, `a.createArea(store, '업무');`);
+  await open(page);
+  const dlg = page.getByRole('dialog', { name: '빠른 입력' });
+  await page.keyboard.type('주간 보고서 #업');
+  await expect(dlg.getByRole('option', { name: /#업무/ })).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('textbox', { name: '빠른 입력' })).toHaveValue('주간 보고서 #업무 ');
+  await page.keyboard.type('내일');
+  await expect(page.getByRole('textbox', { name: '빠른 입력' })).toHaveValue('주간 보고서 #업무 내일');
+  await expect(dlg.locator('.qe-chips')).toContainText('업무');
+  await page.keyboard.press('Enter');
+  await expect(dlg).toBeHidden();
+  const s = await page.evaluate(() => (window as unknown as { __todo: { store: { replica: { state: { areas: { id: string }[]; todos: { title: string; location: unknown }[] } } } } }).__todo.store.replica.state);
+  expect(s.todos[0]).toMatchObject({ title: '주간 보고서', location: { kind: 'area', areaId: s.areas[0]!.id } });
 });

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { DEFAULT_EVENT_ALERT_MINUTES, toZoned, type Todo } from '@todo/core';
+import { DEFAULT_EVENT_ALERT_MINUTES, isWorkTodo, toZoned, workArea, type Todo } from '@todo/core';
 import { useReplica, useStoreInstance } from '../../store/useStore';
 import { createEvent, createTodo, createTodoWithBlock } from '../../store/actions';
 import { useRoute, navigate, type Route } from '../Router';
@@ -10,6 +10,7 @@ import { homePath } from '../finder/Finder';
 import { useUi } from '../uiState';
 import { interpret, rangeKey, type Kind } from './interpret';
 import { ParsedPreview } from './ParsedPreview';
+import { placeSuggestions, placesOf, type Place } from './place';
 import { getSyncClient } from '../syncStatus';
 import { loadConn } from '../../sync/connection';
 import { marksOutlookBusy, useOutlook } from '../../sync/outlook';
@@ -71,15 +72,22 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
   const [kind, setKind] = useState<Kind | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const mirror = useRef<HTMLDivElement>(null);
-  const it = interpret(text, ignored, kind, ctx);
+  const places = useMemo(() => placesOf(state), [state]);
+  const it = interpret(text, ignored, kind, ctx, places);
+  const suggest = placeSuggestions(text, places);
   const outlook = useOutlook();
+  const init = newTodoInit(target(route) as Route, todayStr(ctx));
+  // `#업무` files it there; otherwise the list on screen decides.
+  const loc = it.place?.location ?? init.location;
+  // An event keeps only the area (from `#업무`, or the area or project on screen).
+  const eventArea = loc?.kind === 'area' ? loc.areaId : loc?.kind === 'project' ? projects.find((p) => p.id === loc.projectId)?.areaId : undefined;
+  // Only 업무 items are mirrored to the work Outlook calendar as busy.
+  const work = it.kind === 'event' ? !!eventArea && eventArea === workArea(state) : !!loc && isWorkTodo(state, { location: loc });
   const writesBusy = (start: string, end: string) =>
-    marksOutlookBusy(outlook, desktopWriterOn(), { id: 'new', title: '', notes: '', alertMinutes: null, outlookBusy: 'auto', allDay: false, start, end }, ctx.zone);
+    marksOutlookBusy(outlook, desktopWriterOn(), { id: 'new', title: '', notes: '', alertMinutes: null, outlookBusy: 'auto', allDay: false, start, end }, ctx.zone, work);
   const busy = it.kind === 'event' && !!it.event && !it.event.allDay && writesBusy(it.event.start, it.event.end);
   // A typed time on a to-do becomes a time block (the app's way of putting work on the clock).
   const block = it.kind === 'todo' && it.eventHint ? { ...it.eventHint, busy: writesBusy(it.eventHint.start, it.eventHint.end) } : null;
-  const init = newTodoInit(target(route) as Route, todayStr(ctx));
-  const loc = init.location;
   const locTitle = loc?.kind === 'project' ? projects.find((p) => p.id === loc.projectId)?.title ?? '프로젝트'
     : loc?.kind === 'area' ? areas.find((x) => x.id === loc.areaId)?.title ?? '영역' : null;
   const when = it.when.kind !== 'none' ? it.when : init.when ?? { kind: 'none' as const };
@@ -109,13 +117,13 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
     if (!title && !notes.trim()) return finish();
     if (it.kind === 'event' && it.event) {
       const { repeat: evRepeat, ...ev } = it.event;
-      createEvent(store, { title: title || '새 일정', ...ev, ...(evRepeat ? { repeat: evRepeat } : {}), notes, alertMinutes: it.event.allDay ? null : DEFAULT_EVENT_ALERT_MINUTES, outlookBusy: 'auto' });
+      createEvent(store, { title: title || '새 일정', ...ev, ...(evRepeat ? { repeat: evRepeat } : {}), ...(eventArea ? { areaId: eventArea } : {}), notes, alertMinutes: it.event.allDay ? null : DEFAULT_EVENT_ALERT_MINUTES, outlookBusy: 'auto' });
       ui.showToast(busy ? '일정을 추가했습니다 · Outlook에 바쁨으로 표시합니다' : '일정을 추가했습니다');
       const day = toZoned(it.event.start).withTimeZone(ctx.zone).toPlainDate().toString();
       return finish(day === todayStr(ctx) ? '/today' : '/upcoming');
     }
     const fields = {
-      title, notes, ...init, when, ...(it.deadline ? { deadline: it.deadline } : {}), ...(it.repeat ? { repeat: it.repeat } : {}),
+      title, notes, ...init, ...(loc ? { location: loc } : {}), when, ...(it.deadline ? { deadline: it.deadline } : {}), ...(it.repeat ? { repeat: it.repeat } : {}),
       links: prefill.url ? [{ url: prefill.url, title: '' }] : [],
     };
     const id = block ? createTodoWithBlock(store, fields, block.start, { top: true }, block.end) : createTodo(store, fields, { top: true });
@@ -124,6 +132,12 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
       ? `${landing}에 추가하고 ${hhmm(toZoned(block.start).withTimeZone(ctx.zone))}에 시간을 잡았습니다${block.busy ? ' · Outlook에 바쁨으로 표시합니다' : ''}`
       : `${landing}에 추가했습니다`);
     finish(home, id);
+  };
+  /** Finishes the `#…` being typed as `#title `. */
+  const complete = (p: Place) => {
+    if (!suggest) return;
+    const next = `${text.slice(0, suggest.from)}#${p.title} `;
+    setText(next); // focus never leaves the input (Tab and clicks are held), and the caret follows the new end
   };
   /** Keep the typed time as plain title text instead of a time block. */
   const dropTime = () => { if (it.timeSpan) setIgnored((s) => new Set(s).add(rangeKey(text, it.timeSpan!))); };
@@ -155,12 +169,26 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
           <input ref={input} className="qe-input" aria-label="빠른 입력" enterKeyHint="done" placeholder="새 할 일 — 예: 금요일 오후 3시까지 보고서, 내일 저녁 장보기"
             value={text} onScroll={syncScroll} onKeyUp={syncScroll}
             onChange={(e) => { setText(e.target.value); setKind(null); }}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); save(); } }} />
+            onKeyDown={(e) => {
+              if (e.key === 'Tab' && !e.shiftKey && suggest && !e.nativeEvent.isComposing) { e.preventDefault(); complete(suggest.places[0]!); return; }
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); save(); }
+            }} />
           <div ref={mirror} className="qe-mirror" aria-hidden={marks.length === 0}>{segs}</div>
         </div>
+        {suggest && (
+          <div className="qe-places" role="listbox" aria-label="영역·프로젝트">
+            {suggest.places.map((p, i) => (
+              <button key={`${p.location.kind}:${p.title}`} type="button" role="option" aria-selected={i === 0} className={`chip suggest${i === 0 ? ' first' : ''}`}
+                onMouseDown={(e) => e.preventDefault()} onClick={() => complete(p)}>
+                #{p.title}<span className="chip-note">{p.location.kind === 'area' ? '영역' : '프로젝트'}</span>
+              </button>
+            ))}
+            <span className="qe-places-hint">Tab</span>
+          </div>
+        )}
         <textarea className="qe-notes" aria-label="메모" placeholder="메모" rows={notes ? 2 : 1} value={notes} onChange={(e) => setNotes(e.target.value)} />
         {prefill.url && <div className="qe-link">{prefill.url}</div>}
-        <ParsedPreview it={it} ctx={ctx} place={locTitle} list={list} busy={busy} block={block} onKind={setKind} onDropTime={dropTime} />
+        <ParsedPreview it={it} ctx={ctx} place={it.kind === 'event' ? (eventArea ? areas.find((a) => a.id === eventArea)?.title ?? null : null) : locTitle} list={list} busy={busy} block={block} onKind={setKind} onDropTime={dropTime} />
         <div className="qe-actions">
           <button type="button" className="qe-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => finish()}>취소</button>
           <button type="button" className="qe-btn primary" onMouseDown={(e) => e.preventDefault()} onClick={save} disabled={!text.trim() && !notes.trim()}>추가</button>

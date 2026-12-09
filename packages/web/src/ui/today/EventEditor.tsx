@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { Temporal } from '@js-temporal/polyfill';
-import { DEFAULT_EVENT_ALERT_MINUTES, externalSourceLabel, itemsOn, toZoned, type CalendarEvent, type Freq, type OutlookBusy, type ZonedStr } from '@todo/core';
+import { DEFAULT_EVENT_ALERT_MINUTES, externalSourceLabel, isWorkEvent, itemsOn, toZoned, type CalendarEvent, type Freq, type OutlookBusy, type ZonedStr } from '@todo/core';
 import { useReplica, useStoreInstance } from '../../store/useStore';
 import { addBlock, createEvent, deleteEvent, localZone, updateBlock, updateEvent } from '../../store/actions';
 import { useUi } from '../uiState';
@@ -35,7 +35,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
 
 const ALERTS: [string, string][] = [['', '없음'], ['0', '정시'], ['5', '5분 전'], ['10', '10분 전'], ['30', '30분 전'], ['60', '1시간 전']];
 const REPEATS: [string, string][] = [['', '반복 안 함'], ['daily', '매일'], ['weekly', '매주'], ['monthly', '매월'], ['yearly', '매년']];
-const BUSY: [OutlookBusy, string][] = [['auto', '업무 시간에만 바쁨으로 표시'], ['on', '항상 바쁨으로 표시'], ['off', '표시하지 않음']];
+const BUSY: [OutlookBusy, string][] = [['auto', '업무 영역이면 업무 시간에 표시'], ['on', '항상 바쁨으로 표시'], ['off', '표시하지 않음']];
 
 function nextQuarter(zone: string) {
   const n = Temporal.Now.zonedDateTimeISO(zone);
@@ -46,7 +46,9 @@ function EventEditor({ id, start, allDay: allDayInit, onClose }: { id?: string; 
   const store = useStoreInstance();
   const ui = useUi();
   const zone = localZone();
-  const existing = useReplica().state.events.find((e) => e.id === id);
+  const state = useReplica().state;
+  const existing = state.events.find((e) => e.id === id);
+  const areas = state.areas.filter((a) => !a.trashedAt);
   const init = (() => {
     if (existing) {
       const s = toZoned(existing.start).withTimeZone(zone), e = toZoned(existing.end).withTimeZone(zone);
@@ -68,8 +70,9 @@ function EventEditor({ id, start, allDay: allDayInit, onClose }: { id?: string; 
   const [repeat, setRepeat] = useState<string>(existing?.repeat?.freq ?? '');
   const [alert, setAlert] = useState<string>(existing ? (existing.alertMinutes === null ? '' : String(existing.alertMinutes)) : String(DEFAULT_EVENT_ALERT_MINUTES));
   const [busy, setBusy] = useState<OutlookBusy>(existing?.outlookBusy ?? 'auto');
+  const [areaId, setAreaId] = useState(existing?.areaId ?? '');
   // Extra fields start folded unless this event already uses one.
-  const [more, setMore] = useState(!!existing && (!!existing.location || !!existing.repeat || !!existing.notes.trim() || existing.outlookBusy !== 'auto' || existing.alertMinutes !== DEFAULT_EVENT_ALERT_MINUTES));
+  const [more, setMore] = useState(!!existing && (!!existing.location || !!existing.repeat || !!existing.notes.trim() || existing.outlookBusy !== 'auto' || !!existing.areaId || existing.alertMinutes !== DEFAULT_EVENT_ALERT_MINUTES));
 
   const outlook = useOutlook();
   const build = (): Omit<CalendarEvent, 'id'> | null => {
@@ -85,16 +88,17 @@ function EventEditor({ id, start, allDay: allDayInit, onClose }: { id?: string; 
       title: title.trim() || '새 일정', start: s, end: e, allDay, notes, outlookBusy: busy,
       alertMinutes: alert === '' ? null : Number(alert),
       ...(location.trim() ? { location: location.trim() } : {}),
+      ...(areaId ? { areaId } : {}),
       ...(repeat ? { repeat: { freq: repeat as Freq, interval: 1 } } : {}),
     };
     return ev;
   };
   const draft = build();
-  const notMirrored = !!draft && !desktopWriterOn() && busyNotMirrored(outlook, { ...draft, id: existing?.id ?? 'new' }, zone);
+  const notMirrored = !!draft && !desktopWriterOn() && busyNotMirrored(outlook, { ...draft, id: existing?.id ?? 'new' }, zone, isWorkEvent(state, draft));
   const save = () => {
     const ev = build();
     if (!ev) return;
-    if (existing) updateEvent(store, existing.id, { ...ev, location: ev.location, repeat: ev.repeat });
+    if (existing) updateEvent(store, existing.id, { ...ev, location: ev.location, repeat: ev.repeat, areaId: ev.areaId ?? null });
     else createEvent(store, ev);
     ui.showToast(existing ? '일정을 고쳤습니다' : '일정을 추가했습니다');
     onClose();
@@ -115,9 +119,14 @@ function EventEditor({ id, start, allDay: allDayInit, onClose }: { id?: string; 
             <label className="wide">장소<input aria-label="장소" value={location} onChange={(e) => setLocation(e.target.value)} /></label>
             <label>반복<select aria-label="반복" value={repeat} onChange={(e) => setRepeat(e.target.value)}>{REPEATS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
             <label>알림<select aria-label="알림" value={alert} onChange={(e) => setAlert(e.target.value)}>{ALERTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            <label>영역<select aria-label="영역" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
+              <option value="">없음</option>
+              {areas.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
+              {areaId && !areas.some((a) => a.id === areaId) && <option value={areaId}>(지운 영역)</option>}
+            </select></label>
             <label className="wide">Outlook에 바쁨 표시<select aria-label="Outlook에 바쁨 표시" value={busy} onChange={(e) => setBusy(e.target.value as OutlookBusy)}>{BUSY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
             <label className="wide">메모<textarea aria-label="메모" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
-          </> : <button type="button" className="ee-more wide" onClick={() => setMore(true)}>더 보기<span>장소 · 반복 · 알림 · Outlook · 메모</span></button>}
+          </> : <button type="button" className="ee-more wide" onClick={() => setMore(true)}>더 보기<span>장소 · 반복 · 알림 · 영역 · Outlook · 메모</span></button>}
           {notMirrored && <p className="ee-warn wide" role="note">Outlook에 반영 안 됨: 지금 연결은 Outlook에 쓰지 못합니다. 회사 달력에서 직접 막아 두세요.</p>}
         </div>
         <div className="sheet-actions">

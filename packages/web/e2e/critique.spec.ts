@@ -201,7 +201,7 @@ test.describe('scheduling sheets', () => {
     await expect(sheet.getByLabel('장소')).toHaveCount(0);
     await sheet.getByRole('button', { name: '더 보기' }).click();
     await expect(sheet.getByLabel('장소')).toBeVisible();
-    await expect(sheet.getByLabel('Outlook에 바쁨 표시')).toContainText('업무 시간에만');
+    await expect(sheet.getByLabel('Outlook에 바쁨 표시')).toContainText('업무 영역이면 업무 시간에');
   });
 
   test('a focused time block moves by 15 minutes with the arrow keys', async ({ page }) => {

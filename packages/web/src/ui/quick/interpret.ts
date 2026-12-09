@@ -1,4 +1,5 @@
 import { Temporal } from '@js-temporal/polyfill';
+import { findPlace, type Place, type PlaceMatch } from './place';
 import { parseQuickEntry, toZoned, type Ctx, type Deadline, type EventRepeat, type TodoRepeat, type When, type ZonedStr } from '@todo/core';
 
 export interface Range { start: number; end: number }
@@ -15,24 +16,30 @@ export interface Interpretation {
   eventHint?: { start: ZonedStr; end: ZonedStr };
   /** The recognized words that carry the time of day (e.g. "오후 3시"), so they can be kept as plain title text. */
   timeSpan?: Range;
+  /** `#업무`: the area or project the item goes into. */
+  place?: PlaceMatch;
 }
 const IGNORED = '\u0002';
 export const rangeKey = (text: string, r: Range) => `${r.start}:${r.end}:${text.slice(r.start, r.end)}`;
 
 /** Parse `text`, treating `ignored` ranges as plain words, then apply a kind override. */
-export function interpret(text: string, ignored: Set<string>, kindOverride: Kind | null, ctx: Ctx): Interpretation {
+export function interpret(text: string, ignored: Set<string>, kindOverride: Kind | null, ctx: Ctx, places: Place[] = []): Interpretation {
   let masked = text;
   for (const key of ignored) {
     const [s, e, ...rest] = key.split(':'); const start = Number(s), end = Number(e);
     if (text.slice(start, end) !== rest.join(':')) continue; // stale after editing
     masked = masked.slice(0, start) + IGNORED.repeat(end - start) + masked.slice(end);
   }
+  // `#이름` first, so a place named like a date ("#내일 준비") is not read as one.
+  const place = findPlace(masked, places) ?? undefined;
+  if (place) masked = masked.slice(0, place.span.start) + IGNORED.repeat(place.span.end - place.span.start) + masked.slice(place.span.end);
   const r = parseQuickEntry(masked, ctx);
+  const spans = place ? [...r.spans, place.span].sort((a, b) => a.start - b.start) : r.spans;
   let title = text;
-  for (const s of r.spans) title = title.slice(0, s.start) + ' '.repeat(s.end - s.start) + title.slice(s.end);
+  for (const s of spans) title = title.slice(0, s.start) + ' '.repeat(s.end - s.start) + title.slice(s.end);
   title = title.replace(/\s+/g, ' ').trim();
   const dated = r.spans.length > 0 && r.when.kind !== 'someday';
-  const base: Interpretation = { title, kind: r.kind, when: r.when, deadline: r.deadline, spans: r.spans.map(({ start, end }) => ({ start, end })), dated, ...(r.repeat ? { repeat: r.repeat } : {}) };
+  const base: Interpretation = { title, kind: r.kind, when: r.when, deadline: r.deadline, spans: spans.map(({ start, end }) => ({ start, end })), dated, ...(r.repeat ? { repeat: r.repeat } : {}), ...(place ? { place } : {}) };
   if (r.kind === 'event') {
     // The span whose removal stops it reading as a timed event is the time of day.
     const t = r.spans.find((sp) => parseQuickEntry(masked.slice(0, sp.start) + IGNORED.repeat(sp.end - sp.start) + masked.slice(sp.end), ctx).kind !== 'event');

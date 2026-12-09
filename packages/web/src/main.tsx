@@ -15,6 +15,7 @@ import { QuickProvider } from './ui/quick/QuickEntry';
 import { CalendarProvider } from './ui/today/EventEditor';
 import { startSync } from './sync/start';
 import { startDesktopOutlook } from './sync/desktopOutlook';
+import { startSolboxPush } from './sync/solboxPush';
 import { registerSW } from 'virtual:pwa-register';
 import { watchForUpdates } from './swUpdate';
 
@@ -24,6 +25,7 @@ window.addEventListener('pagehide', () => void store.flush());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void store.flush(); });
 startSync(store);
 startDesktopOutlook(store);
+startSolboxPush(store);
 if (import.meta.env.PROD && 'serviceWorker' in navigator) registerSW({ immediate: true, onRegisteredSW: (_url, reg) => { if (reg) watchForUpdates(reg); } });
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

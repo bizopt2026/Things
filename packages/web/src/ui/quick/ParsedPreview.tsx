@@ -31,7 +31,7 @@ export function ParsedPreview({ it, ctx, place, list, busy, block, onKind, onDro
         ))}
       </div>
       <div className="qe-chips">
-        {it.kind === 'todo' && place && <span className="chip"><ListIcon />{place}</span>}
+        {place && <span className="chip"><ListIcon />{place}</span>}
         {it.kind === 'todo' && list && <span className="chip">{list === '수신함' ? <InboxIcon /> : <CalendarIcon />}{list}</span>}
         {it.kind === 'todo' && when && when !== list && <span className="chip"><CalendarIcon />{when}</span>}
         {dl && <span className={`chip deadline ${dl.state}`}><FlagIcon />마감 {dl.text}</span>}

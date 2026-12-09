@@ -39,11 +39,12 @@ test('event editor warns 반영 안 됨 at level 3', async ({ page }) => {
   await expect(outlook(page)).toContainText('ICS 구독');
   await page.goto('/today');
   await page.locator('main').waitFor();
-  // A weekday 10:00 event is inside work hours, so it would be mirrored as busy — but level 3 cannot write.
+  // A weekday 10:00 업무 event is inside work hours, so it would be mirrored as busy — but level 3 cannot write.
   await seed(page, `
+    const work = a.createArea(store, '업무');
     const d = new Date(); d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
     const day = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
-    window.__ev = a.createEvent(store, { title: '치과', start: day + 'T10:00:00+09:00[Asia/Seoul]', end: day + 'T11:00:00+09:00[Asia/Seoul]', allDay: false, notes: '', alertMinutes: 10, outlookBusy: 'auto' }); await store.flush();`);
+    window.__ev = a.createEvent(store, { title: '치과', start: day + 'T10:00:00+09:00[Asia/Seoul]', end: day + 'T11:00:00+09:00[Asia/Seoul]', allDay: false, notes: '', alertMinutes: 10, outlookBusy: 'auto', areaId: work }); await store.flush();`);
   await page.goto('/upcoming');
   await page.getByText('치과').first().click();
   await expect(page.getByRole('dialog')).toContainText('Outlook에 반영 안 됨');
@@ -105,7 +106,10 @@ test('in the Windows app, busy time can be written to this PC’s Outlook and ta
   await seed(page, `
     const d = new Date(); d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
     const day = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
-    a.createEvent(store, { title: '치과', start: day + 'T10:00:00+09:00[Asia/Seoul]', end: day + 'T11:00:00+09:00[Asia/Seoul]', allDay: false, notes: '', alertMinutes: null, outlookBusy: 'auto' }); await store.flush();`);
+    const work = a.createArea(store, '업무');
+    a.createEvent(store, { title: '치과', start: day + 'T10:00:00+09:00[Asia/Seoul]', end: day + 'T11:00:00+09:00[Asia/Seoul]', allDay: false, notes: '', alertMinutes: null, outlookBusy: 'auto', areaId: work });
+    // Personal (no area): never written to the work calendar.
+    a.createEvent(store, { title: '헬스', start: day + 'T12:00:00+09:00[Asia/Seoul]', end: day + 'T13:00:00+09:00[Asia/Seoul]', allDay: false, notes: '', alertMinutes: null, outlookBusy: 'auto' }); await store.flush();`);
   const calls = () => page.evaluate(() => (window as unknown as { __calls: { cmd: string; args: { wanted: { start: string }[]; subject: string } }[] }).__calls);
 
   await openSetting(page, 'Outlook');

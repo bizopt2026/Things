@@ -38,3 +38,11 @@
 .qe-chips .chip.block-on { cursor: pointer; color: var(--text); background: color-mix(in srgb, var(--star) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--star) 55%, transparent); }
 .qe-chips .chip.block-on:hover { background: color-mix(in srgb, var(--star) 30%, transparent); }
 .qe-chips .chip-note { color: var(--text-2); }
+
+/* `#영역` suggestions while typing a place */
+.qe-places { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 2px; }
+.qe-places .chip { height: 22px; font-size: var(--fs-xs); }
+.qe-places .chip.suggest { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-2); cursor: pointer; }
+.qe-places .chip.suggest.first, .qe-places .chip.suggest:hover { background: var(--bg-hover); color: var(--text); }
+.qe-places .chip-note { color: var(--text-3); margin-left: 4px; }
+.qe-places-hint { font-size: var(--fs-xs); color: var(--text-3); }

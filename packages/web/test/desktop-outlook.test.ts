@@ -4,8 +4,9 @@ import { desktopWanted } from '../src/sync/desktopOutlook';
 
 const Z = (s: string) => `${s}:00+09:00[Asia/Seoul]`;
 const ev = (id: string, start: string, end: string, extra: Partial<CalendarEvent> = {}): CalendarEvent =>
-  ({ id, title: '치과', start: Z(start), end: Z(end), allDay: false, notes: '사적인 메모', location: '강남', alertMinutes: null, outlookBusy: 'auto', ...extra });
-const state = (p: Partial<State>): State => ({ ...emptyReplica().state, ...p });
+  ({ id, title: '치과', start: Z(start), end: Z(end), allDay: false, notes: '사적인 메모', location: '강남', alertMinutes: null, outlookBusy: 'auto', areaId: 'work', ...extra });
+/** The 업무 area: only its items are mirrored to Outlook. */
+const state = (p: Partial<State>): State => ({ ...emptyReplica().state, areas: [{ id: 'work', title: '업무', order: 'a0', tagIds: [] }], ...p });
 const settings = { workHours: { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' }, busySubject: '바쁨' };
 
 describe('desktop Outlook busy list', () => {

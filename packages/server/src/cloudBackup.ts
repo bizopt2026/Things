@@ -18,7 +18,7 @@ const KEY = /^backups\/todo-\d{4}-\d{2}-\d{2}\.json$/;
 
 /**
  * Once per UTC day, writes `backups/todo-YYYY-MM-DD.json` = `{ version: 1, seq, replica }` and keeps the newest `keep`.
- * Only the synced data: kv (Outlook and Kakao tokens, settings) and devices stay out. Returns null when today's exists.
+ * Only the synced data: kv (Outlook tokens, the Kakao iCal address, settings) and devices stay out. Returns null when today's exists.
  */
 export async function backupToBucket(db: Db, hub: Hub, bucket: Bucket, now: Date, keep = 7): Promise<string | null> {
   const day = now.toISOString().slice(0, 10);

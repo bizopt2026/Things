@@ -1,20 +1,20 @@
 import { ConfirmSheet } from '../manage';
 import { Block, Row } from './Row';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { Conn } from '../../sync/connection';
-import { connectKakao, connectKakaoIcs, disconnectKakao, importKakaoNow, refreshKakao, useKakao, type KakaoStatus } from '../../sync/kakao';
+import { connectKakaoIcs, disconnectKakao, importKakaoNow, useKakao, type KakaoStatus } from '../../sync/kakao';
 
 const when = (ms: number) => new Date(ms).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 function statusLine(k: KakaoStatus): string {
   if (!k.connected) return '연결 안 됨';
-  const via = k.source === 'ics' ? 'iCal 주소로 연결됨' : '카카오 계정으로 연결됨';
+  if (k.status === 'reauth') return 'iCal 주소로 다시 연결 필요';
+  const via = 'iCal 주소로 연결됨';
   if (k.status === 'error') return `${via} · 가져오기 실패`;
-  if (k.status === 'reauth') return `${via} · 다시 연결 필요`;
   return k.lastImport ? `${via} · 마지막 가져오기 ${when(k.lastImport)}` : via;
 }
 
-/** Kakao Talk Calendar: connect the account the server imports events from. */
+/** Kakao Talk Calendar: the private iCal address the server imports events from. */
 export function KakaoSection({ conn }: { conn: Conn }) {
   const k = useKakao();
   const [err, setErr] = useState('');
@@ -27,29 +27,13 @@ export function KakaoSection({ conn }: { conn: Conn }) {
     setErr(''); setBusy(true);
     try { await fn(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
-  // Open the sign-in window inside the click (Safari blocks popups opened after an await), then point it at Kakao.
-  const connect = () => {
-    const w = window.open('', 'kakao-connect', 'width=520,height=680');
-    void run(async () => {
-      try {
-        const url = await connectKakao(conn);
-        if (w) w.location.href = url; else window.location.href = url;
-      } catch (e) { w?.close(); throw e; }
-      const timer = setInterval(() => { if (!w || w.closed) { clearInterval(timer); void refreshKakao(conn).catch(() => {}); } }, 700);
-    });
-  };
-  useEffect(() => {
-    const on = () => { if (document.visibilityState === 'visible') void refreshKakao(conn).catch(() => {}); };
-    window.addEventListener('focus', on); document.addEventListener('visibilitychange', on);
-    return () => { window.removeEventListener('focus', on); document.removeEventListener('visibilitychange', on); };
-  }, [conn]);
-
   if (!k) return <Row title="카카오 톡캘린더" status="불러오는 중…" />;
   const tone = !k.connected ? 'local' as const : k.status === 'error' || k.status === 'reauth' ? 'error' as const : 'idle' as const;
   return (
     <Row title="카카오 톡캘린더" collapsible openWhen={!k.connected || k.status === 'error' || k.status === 'reauth'}
       tone={tone} status={statusLine(k)} statusLabel="카카오 상태">
-      <Block title={k.connected ? '연결 방법 바꾸기' : '연결'}>
+      {k.status === 'reauth' && k.lastError && <p className="set-error" role="alert">{k.lastError}</p>}
+      <Block title={k.connected && k.status !== 'reauth' ? 'iCal 주소 바꾸기' : '연결'}>
         <form className="set-field-row" onSubmit={(e) => {
           e.preventDefault(); setIcsErr(''); setBusy(true);
           void connectKakaoIcs(conn, ics.trim()).then(() => setIcs(''), (x: Error) => setIcsErr(x.message || 'iCal 주소로 연결하지 못했습니다.')).finally(() => setBusy(false));
@@ -60,9 +44,6 @@ export function KakaoSection({ conn }: { conn: Conn }) {
         </form>
         {icsErr && <p className="set-error" id="kakao-ics-err" role="alert">{icsErr}</p>}
         <p className="set-help" id="kakao-ics-help">카카오톡 → 캘린더 → 설정 → 캘린더 관리에서 iCal 주소를 복사해 붙여 넣으세요. 일정 제목까지 15분마다 가져옵니다. 이 주소는 일정을 볼 수 있는 비밀 링크입니다.</p>
-        {k.configured
-          ? <div className="set-actions"><button className="set-btn" disabled={busy} onClick={connect}>카카오 계정 연결</button></div>
-          : <p className="set-help">카카오 계정 연결은 서버에 KAKAO_CLIENT_ID를 설정하면 쓸 수 있습니다.</p>}
       </Block>
       {err && <p className="set-error" role="alert">{err}</p>}
       {k.connected && (

@@ -117,7 +117,7 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
   useEffect(() => { const el = input.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, []);
   const syncScroll = () => { if (mirror.current && input.current) mirror.current.scrollLeft = input.current.scrollLeft; };
 
-  /** Closes; from /add (iPhone Shortcut, extension) it lands on the list that now holds the item. */
+  /** Closes; from /add (iPhone Shortcut, Windows app) it lands on the list that now holds the item. */
   const finish = (dest?: string, select?: string) => {
     onClose();
     if (route.parts[0] === 'add') {

@@ -55,7 +55,7 @@ export function updateTodo(s: Store, id: string, patch: Partial<Todo>, label = '
 }
 
 /** Fields read from a typed title (and its time block), in one undo step: a new row typed as "보고서 내일 14시~17시". */
-export function fillTodo(s: Store, id: string, patch: Partial<Todo>, block?: { start: ZonedStr; end: ZonedStr }, zone = localZone()) {
+export function fillTodo(s: Store, id: string, patch: Partial<Todo>, block?: { start: ZonedStr; end: ZonedStr }, zone = localZone(), label = '할 일 추가') {
   const t = todo(s, id);
   if (!t) return;
   const fields: Record<string, unknown> = {};
@@ -68,7 +68,7 @@ export function fillTodo(s: Store, id: string, patch: Partial<Todo>, block?: { s
     if (moved.when !== (patch.when ?? t.when)) fields.when = moved.when;
     ops.push(put('blocks', bid, { ...b }));
   }
-  s.commit([put('todos', id, fields), ...ops], '할 일 추가');
+  s.commit([put('todos', id, fields), ...ops], label);
 }
 
 export function completeTodo(s: Store, id: string, zone = localZone()) {

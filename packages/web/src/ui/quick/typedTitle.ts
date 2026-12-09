@@ -16,3 +16,12 @@ export function readTypedTitle(text: string, ctx: Ctx): TypedTitle | null {
   if (it.repeat) patch.repeat = it.repeat;
   return { patch, ...(it.eventHint ? { block: it.eventHint } : {}) };
 }
+
+/**
+ * A title saved over `oldTitle` (a new row has none): read when the new words carry a date, time or repeat.
+ * Date words already kept as plain text in the old title stay plain, so editing "3시 회의 준비" never schedules it.
+ */
+export function readRenamedTitle(oldTitle: string, text: string, ctx: Ctx): TypedTitle | null {
+  if (oldTitle && readTypedTitle(oldTitle, ctx)) return null;
+  return readTypedTitle(text, ctx);
+}

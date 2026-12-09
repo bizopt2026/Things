@@ -13,6 +13,7 @@ import { DeadlinePicker } from '../pickers/DeadlinePicker';
 import { RepeatPicker, repeatText } from '../pickers/RepeatPicker';
 import { CalendarIcon, CheckIcon, ChecklistIcon, ClockIcon, FlagIcon, LinkIcon, MoonIcon, RepeatIcon, StarIcon, TagIcon, BoxIcon, NoteIcon } from '../icons';
 import { useCalendar } from '../today/EventEditor';
+import { saveTypedTitle } from './saveTitle';
 import { loadSolbox, solboxLink } from '../../sync/solbox';
 import './card.css';
 
@@ -30,7 +31,15 @@ export function TodoCard({ todo }: { todo: Todo }) {
   const titleRef = useRef<HTMLInputElement>(null);
   const checked = todo.status !== 'open' ? !ui.lingering.has(todo.id) : ui.lingering.has(todo.id);
 
-  const saveTitle = () => { const t = title.trim(); if (t !== todo.title) updateTodo(store, todo.id, { title: t }, '제목 변경'); };
+  // Blur and close can both save one edit: read its date words once, then show the title as saved.
+  const savedRaw = useRef(todo.title);
+  const saveTitle = () => {
+    if (title.trim() === savedRaw.current) return;
+    savedRaw.current = title.trim();
+    const cur = store.replica.state.todos.find((x) => x.id === todo.id) ?? todo;
+    const saved = saveTypedTitle(store, ui.showToast, cur, title, ctx);
+    if (saved !== title.trim()) { savedRaw.current = saved; setTitle(saved); }
+  };
   const notesFlush = useRef<(() => void) | null>(null);
   const close = () => {
     notesFlush.current?.();

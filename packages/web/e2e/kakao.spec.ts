@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { freshApp } from './helpers';
+import { freshApp, seed } from './helpers';
 
 async function pair(page: Page) {
   await freshApp(page, '/settings');
@@ -22,4 +22,36 @@ test('an iCal address that is not https or webcal is refused with a message', as
   await kakao(page).getByRole('button', { name: 'iCal 주소로 연결' }).click();
   await expect(kakao(page).getByRole('alert')).toContainText('iCal 주소');
   await expect(kakao(page)).toContainText('연결 안 됨');
+});
+
+const dayStr = (page: Page) => page.evaluate(() => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+});
+const putExternal = (id: string, fields: object) =>
+  `store.commit([{ kind: 'put', collection: 'external', id: '${id}', fields: ${JSON.stringify({ id, ...fields })} }], 'seed');`;
+const row = (page: Page, id: string) => page.evaluate((i) => (window as any).__todo.store.replica.state.external.find((x: any) => x.id === i), id);
+
+test('kakao sheet sets outlook busy and undo restores it', async ({ page }) => {
+  await freshApp(page, '/today');
+  const d = await dayStr(page);
+  await seed(page, putExternal('k:1', { title: '치과', start: `${d}T10:00:00+09:00[Asia/Seoul]`, end: `${d}T11:00:00+09:00[Asia/Seoul]`, allDay: false }));
+  await page.getByText('치과').click();
+  const sheet = page.getByRole('dialog', { name: '치과' });
+  await expect(sheet).toContainText('제목 없이');
+  await sheet.getByLabel('Outlook 바쁨').selectOption({ label: '표시하지 않음' });
+  await expect.poll(async () => (await row(page, 'k:1')).outlookBusy).toBe('off');
+  await sheet.getByRole('button', { name: '닫기' }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await row(page, 'k:1')).outlookBusy).toBeUndefined();
+});
+
+test('outlook sheet has no busy choice', async ({ page }) => {
+  await freshApp(page, '/today');
+  const d = await dayStr(page);
+  await seed(page, putExternal('o:1', { title: '임원 보고', start: `${d}T10:00:00+09:00[Asia/Seoul]`, end: `${d}T11:00:00+09:00[Asia/Seoul]`, allDay: false }));
+  await page.getByText('임원 보고').click();
+  await expect(page.getByRole('dialog', { name: '임원 보고' })).toBeVisible();
+  await expect(page.getByLabel('Outlook 바쁨')).toHaveCount(0);
 });

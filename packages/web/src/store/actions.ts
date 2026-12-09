@@ -1,7 +1,7 @@
 import { generateKeyBetween } from 'fractional-indexing';
 import {
   applyBlockToTodo, defaultDeadlineReminder, newBlock, nextTodoOccurrence, toZoned,
-  type Area, type CalendarEvent, type Deadline, type Heading, type Location, type Project, type Tag, type Todo, type When, type ZonedStr,
+  type Area, type CalendarEvent, type OutlookBusy, type Deadline, type Heading, type Location, type Project, type Tag, type Todo, type When, type ZonedStr,
 } from '@todo/core';
 import { Temporal } from '@js-temporal/polyfill';
 import type { OpDraft, Store } from './store';
@@ -200,6 +200,9 @@ export const updateEvent = (s: Store, id: string, patch: Partial<CalendarEvent>)
   const f: Record<string, unknown> = {}; for (const [k, v] of Object.entries(patch)) f[k] = v ?? null;
   s.commit([put('events', id, f)], '일정 변경');
 };
+/** Whether a 카카오 event blocks Outlook as 바쁨; 'auto' clears the field. */
+export const setExternalBusy = (s: Store, id: string, v: OutlookBusy) =>
+  s.commit([put('external', id, { outlookBusy: v === 'auto' ? null : v })], 'Outlook 바쁨 표시');
 /** Soft delete (trashedAt), so Ctrl+Z brings it back; emptying Trash removes it for good. */
 export const deleteEvent = (s: Store, id: string, zone = localZone()) => s.commit([put('events', id, { trashedAt: nowZoned(zone) })], '일정 삭제');
 

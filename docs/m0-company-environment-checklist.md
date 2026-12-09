@@ -8,7 +8,7 @@
 
 ## 1. Windows 껍데기 (Tauri 앱)
 
-- [ ] **설치:** GitHub Actions `windows-shell` 실행 결과의 `todo-shell-installer`(NSIS `.exe`)를 받아 실행한다. 관리자 권한 없이 사용자 폴더에 설치된다.
+- [ ] **설치:** GitHub Actions `windows-shell` 실행 결과의 `띵즈-windows-installer`(NSIS `.exe`)를 받아 실행한다. 관리자 권한 없이 사용자 폴더에 설치된다.
   - 확인: 시작 메뉴에 “할 일”이 생긴다. SmartScreen 경고가 뜨면 “추가 정보 → 실행”이 허용되는지 본다.
 - [ ] **실행:** 첫 화면에서 서버 주소를 넣으면 오늘 화면이 뜬다.
   - 확인: 창을 닫아도 알림 영역(트레이)에 아이콘이 남는다.

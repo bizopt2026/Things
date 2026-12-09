@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { Temporal } from '@js-temporal/polyfill';
-import { readTypedTitle } from '../src/ui/quick/typedTitle';
+import { readRenamedTitle, readTypedTitle } from '../src/ui/quick/typedTitle';
 import { Store, memoryPersist } from '../src/store/store';
 import { createTodo, createTodoWithBlock, fillTodo } from '../src/store/actions';
 
@@ -34,3 +34,10 @@ test('quick entry keeps a typed end time on the block', async () => {
   const id = createTodoWithBlock(s, { title: '회의' }, z('2026-12-08T14:00:00'), { top: true }, z('2026-12-08T17:00:00'));
   expect(s.replica.state.blocks.find((b) => b.todoId === id)).toMatchObject({ end: z('2026-12-08T17:00:00') });
 });
+
+test('renaming an existing to-do reads newly typed date words', () => expect(readRenamedTitle('보고서', '보고서 내일 14시~17시', ctx)).toEqual({
+  patch: { title: '보고서', when: { kind: 'date', date: '2026-12-08', evening: false } },
+  block: { start: z('2026-12-08T14:00:00'), end: z('2026-12-08T17:00:00') } }));
+test('date words kept as plain title text stay plain on later edits', () =>
+  expect(readRenamedTitle('3시 회의 준비', '3시 회의 자료 준비', ctx)).toBeNull());
+test('a new row (no old title) is read', () => expect(readRenamedTitle('', '장보기 내일', ctx)).not.toBeNull());

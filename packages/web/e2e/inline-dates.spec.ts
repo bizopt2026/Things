@@ -18,17 +18,34 @@ test('a new row reads its typed day and time range, as quick entry does', async 
   expect(saved).toEqual({ when: 'date', start: '14:00', end: '17:00' });
 });
 
-test('renaming an existing to-do keeps date words as plain title text', async ({ page }) => {
+const todos = (page: import('@playwright/test').Page) => page.evaluate(() => {
+  const st = (window as any).__todo.store.replica.state;
+  return st.todos.map((t: any) => ({ title: t.title, when: t.when.kind, blocks: st.blocks.filter((b: any) => b.todoId === t.id && !b.trashedAt).map((b: any) => `${b.start.slice(11, 16)}-${b.end.slice(11, 16)}`) }));
+});
+
+test('renaming an existing to-do in its card reads the newly typed date and time range', async ({ page }) => {
   await freshApp(page, '/inbox');
   await page.keyboard.press(' ');
   const input = page.getByRole('textbox', { name: '할 일 제목' });
   await input.fill('우유');
   await input.press('Enter');
-  await page.getByText('우유', { exact: true }).click();
   await page.getByText('우유', { exact: true }).dblclick();
   const card = page.locator('input.card-title');
-  await card.fill('우유 내일');
+  await card.fill('우유 내일 14시~17시');
   await card.press('Enter');
-  await expect.poll(() => page.evaluate(() => (window as any).__todo.store.replica.state.todos.map((t: any) => [t.title, t.when.kind])))
-    .toEqual([['우유 내일', 'none']]);
+  await expect(page.getByText('14:00–17:00에 시간을 잡았습니다')).toBeVisible();
+  await expect.poll(() => todos(page)).toEqual([{ title: '우유', when: 'date', blocks: ['14:00-17:00'] }]);
+});
+
+test('renaming without date words only changes the title', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await page.keyboard.press(' ');
+  const input = page.getByRole('textbox', { name: '할 일 제목' });
+  await input.fill('우유');
+  await input.press('Enter');
+  await page.getByText('우유', { exact: true }).dblclick();
+  const card = page.locator('input.card-title');
+  await card.fill('두유');
+  await card.press('Enter');
+  await expect.poll(() => todos(page)).toEqual([{ title: '두유', when: 'none', blocks: [] }]);
 });

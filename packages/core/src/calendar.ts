@@ -9,8 +9,8 @@ export const DEFAULT_EVENT_ALERT_MINUTES = 10;
 export const DEFAULT_DEADLINE_REMINDER_MINUTES = 60;
 export const BUSY_SUBJECT = '바쁨';
 
-export function newBlock(todoId: Id, start: ZonedStr): Omit<TimeBlock, 'id'> {
-  return { todoId, start, end: toZoned(start).add({ minutes: DEFAULT_BLOCK_MINUTES }).toString() };
+export function newBlock(todoId: Id, start: ZonedStr, end?: ZonedStr): Omit<TimeBlock, 'id'> {
+  return { todoId, start, end: end ?? toZoned(start).add({ minutes: DEFAULT_BLOCK_MINUTES }).toString() };
 }
 
 /** A block on a day makes the todo visible that day: pull its When forward, never push it back. */

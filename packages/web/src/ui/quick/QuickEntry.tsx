@@ -118,7 +118,7 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
       title, notes, ...init, when, ...(it.deadline ? { deadline: it.deadline } : {}), ...(it.repeat ? { repeat: it.repeat } : {}),
       links: prefill.url ? [{ url: prefill.url, title: '' }] : [],
     };
-    const id = block ? createTodoWithBlock(store, fields, block.start, { top: true }) : createTodo(store, fields, { top: true });
+    const id = block ? createTodoWithBlock(store, fields, block.start, { top: true }, block.end) : createTodo(store, fields, { top: true });
     ui.select(id);
     ui.showToast(block
       ? `${landing}에 추가하고 ${hhmm(toZoned(block.start).withTimeZone(ctx.zone))}에 시간을 잡았습니다${block.busy ? ' · Outlook에 바쁨으로 표시합니다' : ''}`

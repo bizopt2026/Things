@@ -82,19 +82,21 @@ test('/add?close=1 saves before the window closes', async ({ page, context }) =>
 });
 
 
-test('in the Windows app, /add?close=1 asks the shell to hide the window once saved', async ({ page, context }) => {
+test('in the Windows app, /add?close=1 signals the shell to hide the window once saved, never window.close()', async ({ page, context }) => {
   await freshApp(page, '/inbox');
   const popup = await context.newPage();
   await popup.addInitScript(() => {
     const w = window as unknown as { __calls: string[]; __TAURI_INTERNALS__: unknown };
     w.__calls = [];
-    w.__TAURI_INTERNALS__ = { invoke: async (cmd: string) => { w.__calls.push(cmd); return null; } };
+    // close_quick is refused here, as it may be on the PC: the title must still get the window hidden.
+    w.__TAURI_INTERNALS__ = { invoke: async (cmd: string) => { w.__calls.push(cmd); if (cmd === 'close_quick') throw new Error('not allowed'); return null; } };
   });
   await popup.goto('/add?title=%EC%B0%BD%20%EB%8B%AB%EA%B8%B0&close=1');
   await popup.waitForFunction(() => (window as unknown as { __todo?: unknown }).__todo);
   await popup.evaluate(() => { window.close = () => { (window as unknown as { __closed: boolean }).__closed = true; }; });
   await popup.keyboard.press('Enter');
   await popup.waitForFunction(() => (window as unknown as { __calls: string[] }).__calls.includes('close_quick'));
+  await expect(popup).toHaveTitle('todo:quick-saved'); // the shell hides the window on this title even if the call is refused
   expect(await popup.evaluate(() => (window as unknown as { __closed?: boolean }).__closed)).toBeUndefined();
 });
 

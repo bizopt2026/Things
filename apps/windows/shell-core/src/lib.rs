@@ -46,6 +46,9 @@ pub fn mail_page(entry_id: &str, subject: Option<&str>, window_title: Option<&st
 }
 
 /// The quick-entry page for a server: `/add?close=1`, plus the page the user was looking at when known.
+/// The document title the quick entry page sets once its item is saved; the shell then hides the window.
+pub const QUICK_DONE_TITLE: &str = "todo:quick-saved";
+
 pub fn quick_entry_url(server: &str, url: Option<&str>, title: Option<&str>, link_title: Option<&str>) -> String {
     let mut q = String::from("close=1");
     if let Some(u) = url.map(str::trim).filter(|u| !u.is_empty()) {

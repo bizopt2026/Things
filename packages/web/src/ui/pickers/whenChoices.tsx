@@ -14,9 +14,9 @@ export function whenChoices(todayIso: string): WhenChoice[] {
   return [
     { label: '오늘', icon: <StarIcon style={{ color: 'var(--star)' }} />, when: d(today) },
     { label: '오늘 저녁', icon: <MoonIcon style={{ color: 'var(--evening)' }} />, when: d(today, true) },
-    { label: '내일', icon: <CalendarIcon style={{ color: 'var(--due)' }} />, when: d(today.add({ days: 1 })) },
+    { label: '내일', icon: <CalendarIcon />, when: d(today.add({ days: 1 })) },
     { label: '이번 주말', icon: <CalendarIcon />, when: d(sat) },
     { label: '다음 주', icon: <CalendarIcon />, when: d(mon) },
   ];
 }
-export const SOMEDAY: WhenChoice = { label: '언젠가', icon: <BoxIcon style={{ color: 'var(--someday)' }} />, when: { kind: 'someday' } };
+export const SOMEDAY: WhenChoice = { label: '언젠가', icon: <BoxIcon />, when: { kind: 'someday' } };

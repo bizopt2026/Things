@@ -90,7 +90,7 @@ export function TodoCard({ todo }: { todo: Todo }) {
       <div className="card-foot">
         <div className="chips">
           {when && <button className="chip" onClick={() => togglePanel('when')}>
-            {todo.when.kind === 'someday' ? <BoxIcon style={{ color: 'var(--someday)' }} /> : when === '오늘 저녁' ? <MoonIcon style={{ color: 'var(--evening)' }} /> : when === '오늘' ? <StarIcon style={{ color: 'var(--star)' }} /> : <CalendarIcon />}{when}</button>}
+            {todo.when.kind === 'someday' ? <BoxIcon /> : when === '오늘 저녁' ? <MoonIcon style={{ color: 'var(--evening)' }} /> : when === '오늘' ? <StarIcon style={{ color: 'var(--star)' }} /> : <CalendarIcon />}{when}</button>}
           {dl && <button className={`chip deadline ${dl.state}`} onClick={() => togglePanel('deadline')}><FlagIcon />마감 {dl.text}</button>}
           {todo.repeat && <button className="chip" onClick={() => togglePanel('repeat')}><RepeatIcon />{repeatText(todo.repeat)}</button>}
           {tagNames.map((t) => <button key={t!.id} className="chip" onClick={() => togglePanel('tags')}><TagIcon />{t!.title}</button>)}

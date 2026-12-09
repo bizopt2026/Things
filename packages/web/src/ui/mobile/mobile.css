@@ -3,20 +3,20 @@
 .ws-opt .icon { width: 20px; height: 20px; }
 .ws-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 .ws-row input { flex: 1; font: inherit; font-size: var(--fs-input); min-height: 40px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; background: var(--bg); color: var(--text); }
-.ws-apply { height: 40px; padding: 0 14px; border-radius: 8px; background: var(--accent); color: #fff; font-size: var(--fs-base); }
+.ws-apply { height: 40px; padding: 0 16px; border-radius: 8px; background: var(--accent); color: #fff; font-size: var(--fs-base); }
 .ws-link { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 6px; color: var(--accent-ink); font-size: var(--fs-base); }
 .ws-link .icon { width: 16px; height: 16px; }
 .ws-link.muted { color: var(--text-2); }
 .sel-bar { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 45; display: flex; align-items: center; gap: 2px;
-  background: var(--bg-card); border-radius: 14px; box-shadow: var(--shadow-card); padding: 6px; }
+  background: var(--bg-card); border-radius: 16px; box-shadow: var(--shadow-card); padding: 8px; }
 @media (prefers-color-scheme: dark) { .sel-bar { border: 1px solid var(--line); } }
-.sel-count { flex: 1; padding: 0 8px; font-size: var(--fs-md); font-weight: var(--fw-semibold); white-space: nowrap; }
+.sel-count { flex: 1; padding: 0 8px; font-size: var(--fs-md); font-weight: var(--fw-medium); white-space: nowrap; }
 .sel-bar button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 48px; height: 46px; justify-content: center; font-size: var(--fs-xs); color: var(--accent-ink); border-radius: 8px; }
 .sel-bar button:disabled { color: var(--text-3); }
 .sel-bar button .icon { width: 19px; height: 19px; }
 .sel-bar .sel-cancel { color: var(--text-2); font-size: var(--fs-md); }
 li.swipe-right, li.swipe-left { position: relative; }
-li.swipe-right::before, li.swipe-left::before { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 18px; font-size: var(--fs-small); font-weight: var(--fw-semibold); color: #fff; }
+li.swipe-right::before, li.swipe-left::before { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 20px; font-size: var(--fs-small); font-weight: var(--fw-medium); color: #fff; }
 li.swipe-right::before { content: '선택'; background: var(--accent); }
 li.swipe-left::before { content: '언제'; justify-content: flex-end; background: var(--star); color: #3a2c00; }
 li.swipe-right .row, li.swipe-left .row { position: relative; background: var(--bg); }

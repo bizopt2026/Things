@@ -39,7 +39,7 @@ export function InboxPage() {
   const { bar, keep } = useTagFilter(all); const todos = all.filter(keep);
   return (
     <div className="page">
-      <PageHead icon={<InboxIcon style={{ color: '#4a90e2' }} />} title={NAV[0]!.label} />
+      <PageHead icon={<InboxIcon />} title={NAV[0]!.label} />
       {bar}
       <SectionedList sections={[{ key: 'inbox', todos }]} empty={<Empty icon={<InboxIcon />} text="떠오르는 일을 모두 여기에 담으세요" />} />
     </div>
@@ -93,7 +93,7 @@ export function AnytimePage() {
   const star = (t: Todo) => { const w = effectiveWhen(t, s); return { showStar: w.kind === 'date' && w.date <= today }; };
   return (
     <div className="page">
-      <PageHead icon={<LayersIcon style={{ color: '#3aa99f' }} />} title={NAV[3]!.label} />
+      <PageHead icon={<LayersIcon />} title={NAV[3]!.label} />
       {bar}
       <SectionedList sections={[...groups].map(([key, g]) => ({ key, title: g.title, todos: g.todos, rowOptions: star }))}
         empty={<Empty icon={<LayersIcon />} text="지금 시작할 수 있는 일이 여기에 모입니다" />} />
@@ -107,7 +107,7 @@ export function SomedayPage() {
   const { bar, keep } = useTagFilter(all); const todos = all.filter(keep);
   return (
     <div className="page">
-      <PageHead icon={<BoxIcon style={{ color: 'var(--someday)' }} />} title={NAV[4]!.label} />
+      <PageHead icon={<BoxIcon />} title={NAV[4]!.label} />
       {bar}
       <SectionedList sections={[{ key: 'someday', todos, rowOptions: (t) => ({ context: contextLabel(t, s) }) }]}
         empty={<Empty icon={<BoxIcon />} text="언젠가 하고 싶은 일을 부담 없이 보관하세요" />} />
@@ -121,7 +121,7 @@ export function TrashPage() {
   const [asking, setAsking] = useState(false);
   return (
     <div className="page">
-      <PageHead icon={<TrashIcon style={{ color: 'var(--text-2)' }} />} title="휴지통">
+      <PageHead icon={<TrashIcon />} title="휴지통">
         {todos.length > 0 && <button className="ghost-btn head-action" onClick={() => setAsking(true)}>휴지통 비우기</button>}
       </PageHead>
       {asking && <ConfirmSheet label="휴지통 비우기" action="영구히 지우기" onClose={() => setAsking(false)}
@@ -153,7 +153,7 @@ export function LogbookPage() {
   }, [todos, ctx, s]);
   return (
     <div className="page">
-      <PageHead icon={<LogbookIcon style={{ color: 'var(--done)' }} />} title={NAV[5]!.label} />
+      <PageHead icon={<LogbookIcon />} title={NAV[5]!.label} />
       <SectionedList sections={days}
         empty={<Empty icon={<LogbookIcon />} text="완료한 일이 여기에 기록됩니다" add={false} />} />
     </div>

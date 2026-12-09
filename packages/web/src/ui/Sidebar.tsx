@@ -70,7 +70,7 @@ export function Sidebar() {
         <NewListButtons />
         {/* Keyboard users find the sheet with "?"; everyone else needs to see that it exists. */}
         <button type="button" className="side-keys" onClick={() => window.dispatchEvent(new Event('todo:shortcuts'))} title="단축키 (?)" aria-label="단축키"><kbd>?</kbd></button>
-        <Link to="/settings" className="side-item" style={{ marginLeft: 'auto', padding: '0 8px' }} aria-label="설정">
+        <Link to="/settings" className="side-item side-settings" aria-label="설정">
           {(status === 'idle' || status === 'syncing') && <span className={`sync-dot ${status}`} aria-label={`동기화: ${SYNC_TEXT[status]}`} title={`동기화: ${SYNC_TEXT[status]}`} />}<GearIcon />
         </Link>
       </div>

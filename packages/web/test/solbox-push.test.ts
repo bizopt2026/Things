@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Temporal } from '@js-temporal/polyfill';
 import { emptyReplica, type State, type Todo } from '@todo/core';
 import { outgoing, pushTarget, solboxItem } from '../src/sync/solboxPush';
+import { isMeetingTitle } from '../src/sync/solbox';
 
 const now = Temporal.Instant.from('2026-12-09T01:00:00Z');
 const Z = (d: string) => `${d}T09:00:00+09:00[Asia/Seoul]`;
@@ -58,5 +59,21 @@ describe('SolBox memo push', () => {
     expect(pushTarget(null)).toBeNull();
     expect(pushTarget({ url: 'https://solbox:8443' })).toBeNull();
     expect(pushTarget({ url: 'https://solbox:8443/', key: 'tz_abc' })).toMatchObject({ base: 'https://solbox:8443', key: 'tz_abc' });
+  });
+});
+
+describe('meeting transcripts ([회의])', () => {
+  it('isMeetingTitle reads the [회의] prefix only at the start', () => {
+    expect(isMeetingTitle('[회의] 2026-12-09 14:30')).toBe(true);
+    expect(isMeetingTitle('  [회의]x')).toBe(true);
+    expect(isMeetingTitle('회의')).toBe(false);
+    expect(isMeetingTitle('x [회의]')).toBe(false);
+  });
+  it('a never-sent [회의] to-do finished 30 days ago is still sent; other old finished to-dos stay out', () => {
+    const s = base([
+      todo('m', { title: '[회의] 2026-11-09 14:30', notes: '전사', status: 'done', completedAt: Z('2026-11-09') }),
+      todo('old', { status: 'done', completedAt: Z('2026-11-09') }),
+    ]);
+    expect(ids(outgoing(s, settings, {}, now).items)).toEqual(['m']);
   });
 });

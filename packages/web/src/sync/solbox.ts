@@ -16,6 +16,9 @@ export const DEFAULT_AREA_TITLE = '업무';
 /** SolBox reads at most this many characters of `text` (solbox/app/routers/activities.py PREFILL_TEXT_LIMIT). */
 export const TEXT_LIMIT = 4000;
 
+/** A meeting transcript sent by the iPhone shortcut (server `/api/quick`): SolBox reads the same `[회의]` title prefix. */
+export const isMeetingTitle = (title: string) => /^\s*\[회의\]/.test(title);
+
 export function loadSolbox(): SolboxSettings | null {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as SolboxSettings | null;

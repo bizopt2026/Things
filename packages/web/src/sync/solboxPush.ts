@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { Temporal } from '@js-temporal/polyfill';
 import type { State, Todo } from '@todo/core';
 import type { Store } from '../store/store';
-import { inArea, loadSolbox, normalizeSolboxUrl, workAreaId, type SolboxSettings } from './solbox';
+import { inArea, isMeetingTitle, loadSolbox, normalizeSolboxUrl, workAreaId, type SolboxSettings } from './solbox';
 
 /**
  * 메모함: the work area's to-dos go to SolBox (`POST /api/thingz/memos`, Bearer 연결 열쇠), where they wait in the
@@ -68,7 +68,8 @@ export function outgoing(s: State, settings: SolboxSettings, sent: Record<string
   if (areaId) for (const t of s.todos) {
     if (t.trashedAt || !inArea(t, s, areaId)) continue;
     const old = t.status !== 'open' && (!t.completedAt || Temporal.ZonedDateTime.from(t.completedAt).epochMilliseconds < cutoff);
-    if (old && !(t.id in sent)) continue; // never sent: leave the logbook out
+    // Never sent: leave the logbook out. A meeting transcript is born finished, so it goes however long this PC was off.
+    if (old && !(t.id in sent) && !isMeetingTitle(t.title)) continue;
     keep.add(t.id);
     const item = solboxItem(t, s); const fp = JSON.stringify(item);
     if (sent[t.id] !== fp) { items.push(item); prints[t.id] = fp; }

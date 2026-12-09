@@ -1,6 +1,6 @@
 # @todo/server
 
-Personal sync + push server (one user).
+Personal sync + push server (one user). Production runs on Cloudflare (`worker/index.ts`, see `docs/deploy.md`); this Node entry point is for local development and tests.
 
 ## Run
 ```
@@ -19,10 +19,8 @@ ADMIN_SECRET=<long random string> DATA_DIR=./data WEB_DIR=../web/dist npm start
 | `MS_TENANT` | organizations | tenant id or `organizations` |
 | `MS_CLIENT_SECRET` | — | only if the Azure app is a confidential “Web” client |
 
-Put it behind HTTPS (Caddy, nginx, Cloudflare Tunnel). iPhone web push and service workers require HTTPS.
+iPhone web push and service workers require HTTPS.
 
 ## Devices
 1. First device: open the web app, enter the server URL and `ADMIN_SECRET`.
 2. Other devices: on a registered device choose “Connect a device” to get a 6‑digit code (valid 10 minutes).
-
-Docker: `docker build -f packages/server/Dockerfile -t todo-server .` from the repo root (build the web app first).

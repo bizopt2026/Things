@@ -1,93 +1,94 @@
-# 배포 안내
+# 배포 안내 (Cloudflare 무료)
 
-> 서버를 직접 운영하지 않으려면 [Cloudflare 무료 배포](deploy-cloudflare.md)를 보세요.
+PC를 켜 둘 필요가 없고 도메인도 필요 없습니다. Cloudflare 무료 요금제 안에서 아래가 모두 돌아갑니다.
 
-한 사람이 쓰는 서버 하나에 웹앱·동기화·알림·Outlook·카카오 톡캘린더 연동이 모두 들어 있습니다. 서버는 HTTPS 주소로 열어야 합니다(iPhone 알림과 오프라인 동작이 HTTPS에서만 됩니다).
+| 기능 | Cloudflare에서 쓰는 것 |
+|---|---|
+| 웹앱(PWA) | Workers Static Assets |
+| 동기화 서버와 데이터 저장 | Durable Object 1개 (SQLite 저장소) |
+| 실시간 동기화 | WebSocket (Hibernation API) |
+| 마감·리마인더 알림 | 1분마다 도는 Cron Trigger와 Web Push |
+| Outlook 가져오기 | 같은 Cron에서 15분마다 실행 |
+| 카카오 톡캘린더 가져오기 | 같은 Cron에서 15분마다 실행 |
+| 일일 백업 | 같은 Cron에서 하루 한 번 R2 버킷에 저장 (선택, 아래 “백업”) |
 
-## 1. 서버 띄우기
+주소는 `https://things.<계정이름>.workers.dev`입니다. 서버를 띄우는 방법은 이것 하나입니다. 로컬 개발용 Node 서버(`npm start -w packages/server`)는 같은 코드를 쓰고, Cloudflare 진입점은 `packages/server/worker/index.ts`, 설정은 저장소 루트의 `wrangler.jsonc`에 있습니다.
 
-### Docker
+## 방법 A: GitHub 연결 (PC에 아무것도 설치하지 않음, 권장)
+
+Cloudflare가 GitHub에서 코드를 받아 직접 빌드하고 배포합니다. `main`에 푸시할 때마다 자동으로 다시 배포됩니다.
+
+1. https://dash.cloudflare.com 에 가입하고 로그인합니다. 카드 등록은 필요 없습니다.
+2. **Workers & Pages → Create application → Import a repository**에서 GitHub를 연결하고 `Things` 저장소를 고릅니다.
+3. 설정 화면에 아래 값을 넣습니다.
+   - **Project name:** `things`. `wrangler.jsonc`의 `name`과 같아야 합니다.
+   - **Build command:** `npm run build:web`
+   - **Deploy command:** `npx wrangler deploy` (기본값)
+   - **Root directory:** 비워 둡니다(저장소 루트).
+   - **Build variables:** `NODE_VERSION` = `22`
+4. **Deploy**를 누르고 빌드가 끝날 때까지 기다립니다(몇 분).
+5. 관리자 비밀번호를 넣습니다.
+   - 만든 Worker → **Settings → Variables and Secrets → Add**로 들어갑니다.
+   - **Type:** `Secret`, **Name:** `ADMIN_SECRET`, **Value:** 16자 이상의 임의 문자열
+   - 이 값은 기기를 처음 연결할 때 쓰므로 따로 적어 두세요.
+6. 확인: `https://things.<계정이름>.workers.dev/api/health`가 `{"ok":true}`면 완료입니다.
+
+비밀번호를 넣기 전에는 `/api/...` 요청이 `503`을 돌려줍니다. 정상입니다.
+
+## 방법 B: 명령어로 배포
+
+Node 22와 이 저장소가 있는 PC에서 실행합니다.
 
 ```bash
 npm ci
 npm run build:web
-docker build -f packages/server/Dockerfile -t todo-server .
-docker run -d --name todo --restart unless-stopped \
-  -p 8787:8787 -v todo-data:/data \
-  -e ADMIN_SECRET="$(openssl rand -hex 24)" \
-  -e PUBLIC_URL=https://todo.example.com \
-  -e TIME_ZONE=Asia/Seoul \
-  todo-server
+npx wrangler login          # 브라우저에서 Cloudflare 로그인
+npx wrangler deploy
+npx wrangler secret put ADMIN_SECRET   # 16자 이상 입력
 ```
 
-`ADMIN_SECRET`은 처음 기기를 연결할 때 쓰므로 따로 적어 두세요(`docker inspect todo`로도 볼 수 있습니다).
+## 기기 연결
 
-### Node (Docker 없이)
+1. **PC (Chrome):** 주소를 열고 설정 → 동기화에서 서버 주소를 그대로 두고 `ADMIN_SECRET`으로 연결합니다. 주소창의 "앱 설치"로 설치합니다.
+2. **iPhone (Safari):** 주소를 열고 공유 → **홈 화면에 추가**를 누릅니다. 홈 화면 앱에서 PC가 만든 6자리 연결 코드로 연결합니다. 알림은 홈 화면 앱에서만 켤 수 있습니다.
 
-Node 22 이상.
+### iPhone 빠른 입력 단축어
 
-```bash
-npm ci
-npm run build:web
-cd packages/server
-ADMIN_SECRET=<16자 이상 임의 문자열> DATA_DIR=./data WEB_DIR=../web/dist \
-PUBLIC_URL=https://todo.example.com npm start
-```
+단축어 앱에서 “URL 열기: `https://things.<계정이름>.workers.dev/add?title=…`”로 빠른 입력 단축어를 만들 수 있습니다. 단축어는 Safari로 열리므로 Safari 쪽도 동기화를 연결해 두세요(연결 안 된 Safari에서 열면 화면에 안내가 뜹니다).
 
-계속 돌리려면 systemd 서비스나 `pm2`로 감쌉니다.
+### Windows
 
-### 환경 변수
+Windows 앱(Tauri 껍데기) 설치 파일은 `https://<주소>/download/ddingz-windows-setup.exe`나 GitHub Actions `windows-shell` 산출물입니다. 설치가 막히면 Chrome 웹앱만 씁니다. 자세한 확인 순서는 [M0 점검표](m0-company-environment-checklist.md).
 
-| 변수 | 기본값 | 설명 |
-|---|---|---|
-| `ADMIN_SECRET` | 없음(필수, 16자 이상) | 첫 기기 연결용 비밀번호. Outlook·카카오 토큰 암호화 키도 여기서 만든다. 바꾸면 Outlook과 카카오를 다시 연결해야 한다. |
-| `PORT` | 8787 | |
-| `DATA_DIR` | `./data` | SQLite DB와 `backups/`(하루 1개, 7일치) |
-| `WEB_DIR` | 없음 | 빌드한 웹앱 폴더(`packages/web/dist`) |
-| `PUBLIC_URL` | `http://localhost:$PORT` | 바깥에서 쓰는 HTTPS 주소. Outlook 로그인 후 돌아올 주소이자 카카오 리디렉션 URI(`/api/kakao/callback`)의 기준이 된다. |
-| `TIME_ZONE` | `Asia/Seoul` | 회사 일정·업무 시간의 시간대 |
-| `VAPID_SUBJECT` | `PUBLIC_URL`(https일 때), 아니면 `mailto:admin@localhost` | 웹 푸시 연락처. 아이폰(Apple)은 `localhost` 주소를 거부하니 https 주소나 실제 메일을 쓰세요 |
-| `MS_CLIENT_ID` | 없음 | Azure 앱(클라이언트) ID. 있으면 설정에 “회사 계정 연결”이 켜진다. |
-| `MS_TENANT` | `organizations` | 회사 테넌트 ID 또는 `organizations` |
-| `MS_CLIENT_SECRET` | 없음 | Azure 앱을 “웹” 플랫폼(기밀 클라이언트)으로 등록했을 때만 |
-| `KAKAO_CLIENT_ID` | 없음 | 카카오 앱의 REST API 키. 있으면 설정에 카카오 연결이 켜진다. |
-| `KAKAO_CLIENT_SECRET` | 없음 | 카카오 앱에서 클라이언트 시크릿을 사용 설정했을 때만 |
+## 환경 변수 (선택)
 
-## 2. HTTPS로 열기
+`TIME_ZONE`(`Asia/Seoul`)은 `wrangler.jsonc`의 `vars`에 들어 있습니다. 나머지는 대시보드 **Variables and Secrets**에서 **Secret**으로 넣으세요. 일반 변수로 넣으면 다음 배포 때 지워집니다.
 
-집 PC·NAS·작은 VPS 어디든 됩니다. 회사 네트워크에서 열리는지는 [M0 점검표](m0-company-environment-checklist.md) 3번으로 확인하세요.
+| 이름 | 설명 |
+|---|---|
+| `ADMIN_SECRET` | 필수. 16자 이상 |
+| `VAPID_SUBJECT` | 알림 발신자 연락처. 비워 두면 앱의 https 주소를 씁니다 (아이폰은 `mailto:admin@localhost`를 거부합니다) |
+| `PUBLIC_URL` | 비워 두면 첫 요청의 주소를 씁니다 |
+| `MS_CLIENT_ID`, `MS_TENANT`, `MS_CLIENT_SECRET` | Outlook 1·2단계 연결(Graph)용. 아래 “Outlook 연결” |
 
-### Cloudflare Tunnel (도메인이 Cloudflare에 있을 때)
+## 카카오 톡캘린더 연결
 
-```bash
-cloudflared tunnel login
-cloudflared tunnel create todo
-cloudflared tunnel route dns todo todo.example.com
-cloudflared tunnel run --url http://localhost:8787 todo
-```
+카카오톡 → 캘린더 → 설정 → 캘린더 관리에서 iCal 주소를 만들어 복사하고, 앱 설정 → 카카오 톡캘린더의 “iCal 주소”에 붙여 넣으세요. 카카오 앱 등록 없이 일정 제목까지 15분마다 가져옵니다. 주소는 서버에 암호화해 저장합니다. 연결 방법은 이것 하나입니다(예전의 카카오 계정 연결은 없앴습니다. 그 방식으로 연결돼 있던 서버는 설정에 “iCal 주소로 다시 연결 필요”가 뜹니다).
 
-공개 주소가 생기므로 `ADMIN_SECRET`을 길게 두세요. 비밀번호·코드를 5번 틀리면 기기 연결이 15분 동안 잠깁니다.
+## Outlook 연결
 
-### Tailscale Funnel (도메인 없이)
-
-```bash
-tailscale funnel --bg 8787
-```
-
-`https://<기기이름>.<tailnet>.ts.net` 주소가 생깁니다. 이 주소를 `PUBLIC_URL`에 넣으세요. 회사 PC에 Tailscale을 깔 수 없어도 Funnel 주소는 일반 인터넷에서 열립니다.
-
-## 3. Azure 앱 등록 (Outlook “회사 계정 연결”용)
+### Azure 앱 등록 (Outlook “회사 계정 연결”용)
 
 회사가 사용자 동의를 허용할 때만 됩니다. 안 되면 ICS 게시(설정의 “ICS 구독 · 일정 읽기만”)를 쓰세요.
 
 1. [Microsoft Entra 관리 센터](https://entra.microsoft.com) → 앱 등록 → **새 등록**.
    - 이름: 아무거나(예: “띵즈”).
    - 지원되는 계정 유형: “이 조직 디렉터리의 계정만” 또는 “모든 조직 디렉터리”.
-   - 리디렉션 URI: 플랫폼 **모바일 및 데스크톱 애플리케이션**(공용 클라이언트), 값 `https://todo.example.com/api/outlook/callback` (`PUBLIC_URL` + `/api/outlook/callback`). 서버가 PKCE로 코드를 바꾸므로 비밀이 필요 없습니다.
+   - 리디렉션 URI: 플랫폼 **모바일 및 데스크톱 애플리케이션**(공용 클라이언트), 값 `https://things.<계정이름>.workers.dev/api/outlook/callback` (`PUBLIC_URL` + `/api/outlook/callback`). 서버가 PKCE로 코드를 바꾸므로 비밀이 필요 없습니다.
    - **단일 페이지 애플리케이션(SPA)**은 고르지 마세요. SPA용 코드는 브라우저에서만 바꿀 수 있어 서버에서 실패합니다.
    - 회사 정책상 공용 클라이언트가 막혀 있으면 플랫폼 **웹**으로 등록하고 “인증서 및 비밀”에서 클라이언트 비밀을 만들어 `MS_CLIENT_SECRET`에 넣습니다.
 2. **API 권한** → Microsoft Graph → **위임된 권한**: `Calendars.ReadWrite`, `offline_access` (읽기만 쓸 거면 `Calendars.Read`).
-3. 개요의 **애플리케이션(클라이언트) ID**를 `MS_CLIENT_ID`에, 테넌트 ID를 `MS_TENANT`에 넣고 서버를 다시 시작합니다.
+3. 개요의 **애플리케이션(클라이언트) ID**를 `MS_CLIENT_ID`에, 테넌트 ID를 `MS_TENANT`에 넣습니다(대시보드 **Variables and Secrets**의 Secret).
 4. 앱 설정 → Outlook → “회사 계정 연결(읽기·쓰기)”.
 
 토큰은 서버 DB에만 AES-256-GCM으로 암호화해 저장합니다. Outlook에는 설정한 문구(기본 “바쁨”)만 비공개·바쁨 상태로 쓰고, 개인 일정의 제목·장소·메모는 보내지 않습니다.
@@ -108,39 +109,63 @@ tailscale funnel --bg 8787
 
 **회사 일정 빨리 가져오기:** 같은 칸의 **“이 PC의 Outlook에서 회사 일정 읽기”**를 켜면, 앱이 2분마다 클래식 Outlook의 기본 일정(일주일 전~60일 뒤, 반복 일정 펼침)을 읽어 서버로 보냅니다. Teams 회의가 몇 시간 늦는 ICS를 기다리지 않고 바로 보입니다. 켜 두는 동안 서버는 ICS를 가져오지 않습니다. 게시된 ICS에서는 이 앱이 쓴 비공개 바쁨이 “비공개 약속”으로 보여 회사 일정과 구별할 수 없어서, PC가 잠시 꺼져 있어도 중복이 생기지 않게 하려는 것입니다. 읽기를 끄면 바로 ICS로 돌아가고, PC 앱이 3일 넘게 아무것도 보내지 않으면(앱 삭제, PC 교체 등) 일정이 낡지 않도록 ICS로 돌아갑니다. 이 앱이 쓴 바쁨(`ThingsKey` 속성이 붙은 일정, 또는 이 PC가 기록한 일정)은 읽지 않습니다. 서버가 회사 계정(Graph)으로 연결돼 있으면 쓰이지 않습니다.
 
-## 3-1. 카카오 앱 등록 (톡캘린더 가져오기용)
+## 무료 한도
 
-1. [Kakao Developers](https://developers.kakao.com)에서 **애플리케이션 추가하기**로 앱을 만듭니다.
-2. **제품 설정 → 카카오 로그인**을 활성화합니다.
-3. 같은 화면의 **Redirect URI**에 `<PUBLIC_URL>/api/kakao/callback`(예: `https://todo.example.com/api/kakao/callback`)을 등록합니다(로컬 시험용은 `http://localhost:8799/api/kakao/callback`).
-4. **동의항목**에서 `talk_calendar`(톡캘린더 읽기)를 설정합니다.
-5. **앱 키**의 **REST API 키**를 `KAKAO_CLIENT_ID`에 넣습니다. 보안 메뉴에서 **클라이언트 시크릿**을 사용 설정했다면 그 값을 `KAKAO_CLIENT_SECRET`에 넣습니다.
-6. 앱 설정 → 카카오에서 연결합니다.
+한 사람이 쓰는 정도면 한도에 한참 못 미칩니다.
 
-톡캘린더 사용 권한(앱 → 추가 기능 신청)이 없는 앱은 로그인한 앱 멤버라도 일정의 시간만 받고 제목은 받지 못합니다. 이때 일정은 "카카오 일정"으로 보입니다. 제목까지 보려면 사용 권한을 신청하세요.
+- **요청:** 기기 하나가 1분마다 동기화해도 하루 1,440건입니다. Cron도 하루 1,440건입니다. Workers와 Durable Objects는 각각 하루 10만 건까지 무료입니다.
+- **저장:** 할 일 기록은 수 MB 수준이고, 무료 한도는 5GB입니다.
+- **차가운 시작:** 서버가 잠들었다 깨면 저장해 둔 스냅샷에서 바로 복원합니다. 기록 전체를 다시 읽지 않습니다.
 
-**더 간단한 방법(권장): iCal 주소.** 카카오톡 → 캘린더 → 설정 → 캘린더 관리에서 iCal 주소를 만들어 복사하고, 앱 설정 → 카카오 톡캘린더의 “iCal 주소”에 붙여 넣으세요. 카카오 앱 등록이나 `KAKAO_CLIENT_*` 없이 일정 제목까지 15분마다 가져옵니다. 주소는 서버에 암호화해 저장합니다.
+## 백업
 
-리디렉션 URI는 `PUBLIC_URL` + `/api/kakao/callback`입니다. 서버는 15분마다 톡캘린더 일정을 가져옵니다.
+Durable Object 저장소는 Cloudflare가 지난 30일 안의 시점으로 되돌릴 수 있습니다(Point-in-time recovery). 기기에도 전체 사본이 있으므로, 서버 데이터가 사라져도 기기를 다시 연결하면 다시 올라갑니다.
 
-## 4. 기기 연결
+여기에 더해 서버는 하루 한 번(UTC 날짜 기준, 첫 Cron에서) 할 일 전체를 R2 버킷 `things-backups`에 `backups/todo-YYYY-MM-DD.json`으로 저장하고 최근 7개만 남깁니다. 동기화되는 데이터만 들어갑니다. Outlook 토큰·카카오 iCal 주소, 설정, 기기 목록은 넣지 않습니다. 무료 범위(10GB) 안입니다. 백업이 실패하면 로그에 남기고 알림·동기화는 그대로 돕니다.
 
-- **첫 기기:** 앱 → 설정 → 동기화 → 서버 주소와 `ADMIN_SECRET`.
-- **다른 기기:** 연결된 기기의 설정에서 “기기 연결 코드 만들기” → 새 기기에서 “코드로 연결”에 6자리(10분, 한 번만).
+### 버킷 만들기 (배포 전에 한 번)
 
-### iPhone
+`wrangler.jsonc`에 `BACKUPS` 버킷 연결이 들어 있습니다. **계정에서 R2를 켜지 않은 채 배포하면 배포가 실패합니다**(버킷 자체는 없으면 배포할 때 자동으로 만들어집니다). 배포가 실패해도 이전 버전은 그대로 돌아갑니다. 아래 순서를 지키세요.
 
-1. Safari로 서버 주소를 열고 공유 → **홈 화면에 추가**.
-2. 홈 화면 아이콘으로 연 앱에서 동기화를 연결합니다(Safari와 홈 화면 앱은 저장 공간이 따로입니다).
-3. 설정 → 알림 → 켜기. iOS 16.4 이상, 홈 화면 앱에서만 됩니다.
-4. 단축어 앱에서 “URL 열기: `https://todo.example.com/add?title=…`”로 빠른 입력 단축어를 만들 수 있습니다. 단축어는 Safari로 열리므로 Safari 쪽도 동기화를 연결해 두세요(연결 안 된 Safari에서 열면 화면에 안내가 뜹니다).
+1. 대시보드 **R2 Object Storage**에서 R2를 켭니다. 무료 범위만 써도 결제 수단 등록을 요구할 수 있습니다.
+2. (선택) 버킷을 미리 만듭니다. 대시보드 **Create bucket**에서 이름 `things-backups`로 만들거나, 터미널에서:
+   ```bash
+   npx wrangler login
+   npx wrangler r2 bucket create things-backups
+   ```
+3. 다시 배포합니다(방법 A는 `main`에 푸시하거나 대시보드에서 **Retry deployment**, 방법 B는 `npx wrangler deploy`).
+4. 확인: `npx wrangler r2 bucket list`에 `things-backups`가 보이고, 배포 뒤 첫 Cron(1분 안)이 지나면 대시보드 버킷 화면이나 아래 목록 API에 `backups/todo-<오늘 UTC 날짜>.json`이 보이면 됩니다.
 
-### Windows
+R2를 쓰지 않으려면 `wrangler.jsonc`에서 `r2_buckets` 줄을 지우고 배포하세요. 백업만 꺼지고 나머지는 그대로입니다. 브랜치 미리보기(`previews`)에는 버킷이 연결되지 않아 백업하지 않습니다.
 
-[M0 점검표](m0-company-environment-checklist.md) 1–2번: Tauri 껍데기(설치 파일은 GitHub Actions `windows-shell` 산출물), 또는 Chrome 웹앱 + 확장(`apps/chrome-extension`).
+### 백업 목록과 복원
 
-## 5. 백업과 복구
+두 요청 모두 기기 토큰 대신 `x-admin-secret` 헤더에 `ADMIN_SECRET`을 넣습니다. 틀린 값이 계속되면 기기 연결과 같은 잠금이 걸립니다. 버킷이 연결되지 않았으면 `501`을 돌려줍니다.
 
-- 서버가 매일 `DATA_DIR/backups/`에 DB 사본을 만들고 7개를 남깁니다. 이 폴더를 다른 곳(클라우드 드라이브 등)에 주기적으로 복사하세요.
-- 복구: 서버를 멈추고 `DATA_DIR/todo.sqlite`를 백업 파일로 바꾼 뒤 다시 시작합니다.
-- 각 기기에도 전체 데이터가 남아 있습니다. 다만 기기는 “어디까지 받았는지”(순번)를 기억하므로, 예전 백업으로 되돌렸거나 새 서버로 옮긴 뒤에는 각 기기의 앱 데이터를 지우고(Chrome: 주소창 자물쇠 → 사이트 설정 → 데이터 삭제, iPhone: 홈 화면 앱 삭제 후 다시 추가) 다시 연결해 서버 상태를 처음부터 받게 하세요. 지우기 전에 설정 → 데이터 → “전체 내보내기”로 사본을 받아 두면 안전합니다. 이 순번을 서버가 바뀌면 자동으로 다시 맞추는 기능은 아직 없습니다.
+```bash
+URL=https://things.<계정이름>.workers.dev
+# 목록
+curl -H "x-admin-secret: <ADMIN_SECRET>" "$URL/api/backup/list"
+# {"keys":["backups/todo-2026-12-08.json","backups/todo-2026-12-09.json"]}
+
+# 복원
+curl -X POST -H "x-admin-secret: <ADMIN_SECRET>" -H "content-type: application/json" \
+  -d '{"key":"backups/todo-2026-12-08.json"}' "$URL/api/backup/restore"
+# {"ok":true,"key":"backups/todo-2026-12-08.json","seq":1234}
+```
+
+복원하면 서버 상태를 그 백업으로 바꾸고, 기록(op log)을 비우고, 동기화 세대(epoch)를 새로 만든 뒤 서버를 다시 시작합니다. 이때 열린 실시간 연결이 끊기고, 각 기기는 다음 동기화(1분 안, 앱으로 돌아올 때, 또는 다음 편집)에서 서버 상태를 다시 받습니다.
+
+**잃는 것과 남는 것**
+
+- 잃습니다: 그 백업 이후 서버에 동기화된 모든 편집(다른 기기에서 한 것 포함).
+- 남습니다: 복원 시점에 기기에서 아직 보내지 않은 편집. 기기가 서버 상태를 다시 받은 뒤 다시 보냅니다.
+- 그대로: Outlook·카카오 연결, 설정, 연결된 기기 목록(백업에 들어 있지 않으므로 바뀌지 않습니다).
+
+## 로컬에서 Cloudflare 런타임으로 실행
+
+```bash
+npm run build:web
+npx wrangler dev --test-scheduled --var ADMIN_SECRET:local-secret-123456
+# 1분 Cron을 바로 실행: curl "http://localhost:8787/cdn-cgi/handler/scheduled?cron=*+*+*+*+*"
+```

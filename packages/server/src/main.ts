@@ -29,7 +29,6 @@ const outlook: OutlookDeps = {
 const outlookSync = createOutlookSync(outlook);
 const kakao: KakaoDeps = {
   db, hub, adminSecret: env.ADMIN_SECRET, fetchImpl: fetch, now: Date.now, zone,
-  cfg: env.KAKAO_CLIENT_ID ? { clientId: env.KAKAO_CLIENT_ID, clientSecret: env.KAKAO_CLIENT_SECRET, redirectUri: `${publicUrl}/api/kakao/callback` } : undefined,
 };
 const kakaoSync = createKakaoSync(kakao);
 const extras: ((app: Hono<Env>, hub: ReturnType<typeof createHub>) => void)[] = [pushRoutes(db), outlookRoutes(outlook), kakaoRoutes(kakao)];

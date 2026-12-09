@@ -24,8 +24,6 @@ export interface Env {
   MS_CLIENT_ID?: string;
   MS_TENANT?: string;
   MS_CLIENT_SECRET?: string;
-  KAKAO_CLIENT_ID?: string;
-  KAKAO_CLIENT_SECRET?: string;
   /** Optional R2 bucket for the daily backup (`things-backups`). Without it, no backups and the backup endpoints answer 501. */
   BACKUPS?: R2Bucket;
 }
@@ -94,11 +92,6 @@ export class TodoServer extends DurableObject<Env> {
     this.outlook = createOutlookSync(outlookDeps);
     const kakaoDeps: KakaoDeps = {
       db, hub: this.hub, adminSecret: env.ADMIN_SECRET ?? '', fetchImpl: (...a) => fetch(...a), now: Date.now, zone,
-      get cfg() {
-        if (!env.KAKAO_CLIENT_ID) return undefined;
-        const publicUrl = (env.PUBLIC_URL ?? db.kvGet('public_url') ?? '').replace(/\/+$/, '');
-        return { clientId: env.KAKAO_CLIENT_ID, clientSecret: env.KAKAO_CLIENT_SECRET, redirectUri: `${publicUrl}/api/kakao/callback` };
-      },
     };
     this.kakao = createKakaoSync(kakaoDeps);
     this.app = createApp({
@@ -170,7 +163,7 @@ export class TodoServer extends DurableObject<Env> {
       return Response.json({ error: 'unauthorized' }, { status: 401 });
     }
     clearFailedAttempts(this.db);
-    if (!this.env.BACKUPS) return Response.json({ error: 'no BACKUPS bucket is bound (see docs/deploy-cloudflare.md)' }, { status: 501 });
+    if (!this.env.BACKUPS) return Response.json({ error: 'no BACKUPS bucket is bound (see docs/deploy.md)' }, { status: 501 });
     const bucket = r2Bucket(this.env.BACKUPS);
     if (path === '/api/backup/list') {
       if (req.method !== 'GET') return Response.json({ error: 'method not allowed' }, { status: 405 });

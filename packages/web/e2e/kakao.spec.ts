@@ -9,11 +9,12 @@ async function pair(page: Page) {
 }
 const kakao = (page: Page) => page.getByRole('region', { name: '카카오 톡캘린더' });
 
-test('settings shows kakao as not connected and not configured', async ({ page }) => {
+test('settings offers only the iCal address for kakao', async ({ page }) => {
   await pair(page);
   await expect(kakao(page)).toContainText('연결 안 됨');
+  await expect(kakao(page).getByLabel('iCal 주소')).toBeVisible();
   await expect(kakao(page).getByRole('button', { name: '카카오 계정 연결' })).toHaveCount(0);
-  await expect(kakao(page)).toContainText('서버에 KAKAO_CLIENT_ID를 설정하면 쓸 수 있습니다');
+  await expect(kakao(page)).not.toContainText('KAKAO_CLIENT_ID');
 });
 
 test('an iCal address that is not https or webcal is refused with a message', async ({ page }) => {

@@ -22,26 +22,26 @@
 .tl-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tl-time { color: var(--text-2); font-variant-numeric: tabular-nums; flex: none; }
 .tl-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-medium); }
-.tl-tag { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-semibold); letter-spacing: 0.02em; color: var(--text-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; line-height: 14px; }
+.tl-tag { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; line-height: 14px; }
 .tl-x { flex: none; width: 16px; height: 16px; border-radius: 4px; color: var(--text-3); opacity: 0; line-height: 14px; }
 .tl-item.block:hover .tl-x, .tl-item.block:focus-within .tl-x { opacity: 1; }
 .tl-resize { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; cursor: ns-resize; }
 .sheet-backdrop { position: fixed; inset: 0; z-index: 70; background: rgb(0 0 0 / 0.18); display: flex; align-items: flex-start; justify-content: center; padding: 12vh 12px 12px; overflow: auto; }
 .sheet:focus { outline: none; }
-.sheet { width: min(460px, 100%); background: var(--bg-card); border-radius: 12px; box-shadow: var(--shadow-card); padding: 14px 16px 12px; }
+.sheet { width: min(460px, 100%); background: var(--bg-card); border-radius: 16px; box-shadow: var(--shadow-card); padding: 16px 16px 12px; }
 @media (prefers-color-scheme: dark) { .sheet { border: 1px solid var(--line); } }
-@media (max-width: 899px) { .sheet-backdrop { align-items: flex-end; padding: 0; } .sheet { width: 100%; border-radius: 14px 14px 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); } }
-.sheet-title { margin: 0 0 10px; font-weight: var(--fw-semibold); }
+@media (max-width: 899px) { .sheet-backdrop { align-items: flex-end; padding: 0; } .sheet { width: 100%; border-radius: 16px 16px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); } }
+.sheet-title { margin: 0 0 12px; font-weight: var(--fw-semibold); }
 .ee-title { width: 100%; border: 0; outline: 0; background: transparent; font-size: var(--fs-lg); font-weight: var(--fw-semibold); padding: 6px 8px; margin: 0 -8px 8px; width: calc(100% + 16px); border-radius: 8px; }
 .ee-title:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
-.ee-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.ee-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .ee-grid label { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-xs); color: var(--text-2); }
 .ee-grid label.wide { grid-column: 1 / -1; }
 .ee-grid label.ee-check { flex-direction: row; align-items: center; gap: 6px; font-size: var(--fs-md); color: var(--text); align-self: end; padding-bottom: 6px; }
-.ee-grid input:not([type=checkbox]), .ee-grid select, .ee-grid textarea { font: inherit; font-size: var(--fs-md); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; min-height: 32px; }
+.ee-grid input:not([type=checkbox]), .ee-grid select, .ee-grid textarea { font: inherit; font-size: var(--fs-md); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-height: 32px; }
 .ee-grid textarea { resize: vertical; }
-.sheet-actions { display: flex; gap: 8px; margin-top: 14px; }
-.sheet-actions button { height: 32px; padding: 0 14px; border-radius: 7px; font-size: var(--fs-md); color: var(--text-2); }
+.sheet-actions { display: flex; gap: 8px; margin-top: 16px; }
+.sheet-actions button { height: 32px; padding: 0 16px; border-radius: 8px; font-size: var(--fs-md); color: var(--text-2); }
 .sheet-actions button:hover { background: var(--bg-hover); }
 .sheet-actions .primary { background: var(--accent); color: #fff; }
 .sheet-actions .primary:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
@@ -59,12 +59,12 @@
 /* Shortcut list */
 .shortcuts { width: min(520px, 100%); max-height: 86dvh; overflow-y: auto; }
 .shortcuts .ee-title-static { font-size: var(--fs-lg); margin: 2px 0 10px; }
-.sc-group { margin: 0 0 14px; }
+.sc-group { margin: 0 0 16px; }
 .sc-group h3 { font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--text-2); margin: 0 0 4px; }
 .sc-group dl { margin: 0; display: grid; gap: 2px; }
 .sc-group dl > div { display: grid; grid-template-columns: 170px 1fr; align-items: baseline; gap: 12px; padding: 3px 0; }
 .sc-group dt, .sc-group dd { margin: 0; font-size: var(--fs-md); }
-kbd { font: 12px/1.6 var(--font); font-variant-numeric: tabular-nums; padding: 1px 6px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; background: var(--bg); color: var(--text); white-space: nowrap; }
+kbd { font: 12px/1.6 var(--font); font-variant-numeric: tabular-nums; padding: 1px 6px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; background: var(--bg); color: var(--text); white-space: nowrap; }
 
 /* Week columns are narrow: the title comes first, the time under it, and the grey fill alone marks Outlook. */
 .timeline.compact .tl-item { flex-direction: column; gap: 0; padding: 2px 5px; }
@@ -73,7 +73,7 @@ kbd { font: 12px/1.6 var(--font); font-variant-numeric: tabular-nums; padding: 1
 .timeline.compact .tl-item.short { justify-content: center; padding-top: 0; padding-bottom: 0; }
 
 /* Event editor: the rarely used fields fold under one row. */
-.ee-more { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; padding: 8px 0; text-align: left; font-size: var(--fs-md); color: var(--accent-ink); font-weight: var(--fw-semibold); }
+.ee-more { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; padding: 8px 0; text-align: left; font-size: var(--fs-md); color: var(--accent-ink); font-weight: var(--fw-medium); }
 .ee-more span { font-weight: 400; font-size: var(--fs-small); color: var(--text-2); }
 /* 시간 잡기: the chosen day's schedule, so a free slot can be picked without leaving the sheet. */
 .ts-day { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 10px 0 2px; }
@@ -105,7 +105,7 @@ kbd { font: 12px/1.6 var(--font); font-variant-numeric: tabular-nums; padding: 1
 .tl-more:hover { background: var(--bg-hover); }
 @media (pointer: coarse) { .tl-more { min-height: 44px; } }
 /* A quiet day keeps a slot for the timeline; a dragged to-do opens 07–22 over it instead of pushing the list down. */
-.tl-band { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; width: 100%; min-height: 40px; padding: 8px 12px; font-size: var(--fs-small); color: var(--text-2); border: 1px dashed var(--line); border-radius: 8px; }
+.tl-band { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; width: 100%; min-height: 40px; padding: 8px 12px; font-size: var(--fs-small); color: var(--text-3); border: 1px dashed var(--line-strong); border-radius: 8px; }
 button.tl-band:hover { background: var(--bg-hover); }
 .timeline.capped.tl-empty { border: 0; padding: 0; position: relative; }
 .tl-band-hint.coarse { display: none; }
@@ -121,8 +121,7 @@ button.tl-band:hover { background: var(--bg-hover); }
 .tl-item.block.laned { padding-right: 22px; }
 .tl-item.laned .tl-x { position: absolute; top: 2px; right: 2px; margin: 0; }
 /* A lifted block reads as held: lifted off the grid, outlined, its time riding beside it. */
-.tl-item.block.lifted { transform: scale(1.02); outline: 2px solid var(--accent); outline-offset: 1px; transition: transform 120ms ease-out; }
-@media (prefers-reduced-motion: reduce) { .tl-item.block.lifted { transform: none; transition: none; } }
+.tl-item.block.lifted { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* Fingers: a 15-minute block is 10px tall; give it a 44px target without changing what it shows. */
 @media (pointer: coarse) {
   .tl-item.short { overflow: visible; }
@@ -143,13 +142,13 @@ button.tl-band:hover { background: var(--bg-hover); }
 /* Minimal pass: back to the first design's quiet calendar — a colour bar on the left instead of a full outline,
    light hour labels, start time only, plain gaps. */
 .timeline { border-top: 0; border-bottom: 1px solid var(--line); padding: 2px 0 8px; }
-.tl-hour span { font-size: 11px; color: var(--text-3); }
+.tl-hour span { font-size: var(--fs-xs); color: var(--text-3); }
 .tl-hour { border-top-color: color-mix(in srgb, var(--line) 55%, transparent); }
 .tl-hour:first-child { border-top-color: transparent; }
-.tl-item { border: 0; border-left: 3px solid var(--personal); border-radius: 4px 6px 6px 4px;
-  background: color-mix(in srgb, var(--personal) 9%, var(--bg)); }
+.tl-item { border: 0; border-left: 3px solid var(--personal); border-radius: 4px 8px 8px 4px;
+  background: color-mix(in srgb, var(--personal) 8%, var(--bg)); }
 .tl-item.external { border: 0; border-left: 3px solid var(--text-3); background: var(--bg-hover); color: var(--text-2); }
-.tl-item.block { border: 0; border-left: 3px solid var(--star); background: color-mix(in srgb, var(--star) 14%, var(--bg)); }
+.tl-item.block { border: 0; border-left: 3px solid var(--star); background: color-mix(in srgb, var(--star) 12%, var(--bg)); }
 .tl-time { color: var(--text-3); }
 .tl-title { font-weight: var(--fw-medium); }
 .tl-gap { height: 12px; border-top: 1px dashed var(--line); }

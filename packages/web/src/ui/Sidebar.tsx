@@ -29,7 +29,7 @@ export function NavGroups({ large = false }: { large?: boolean }) {
       </nav>
       <nav className="side-group" aria-label="일정">
         {SIDEBAR_NAV.slice(2).map((n) => <Link key={n.key} to={n.path} className="side-item">{n.icon}<span>{n.label}</span></Link>)}
-        <Link to="/trash" className="side-item"><TrashIcon style={{ color: 'var(--text-3)' }} /><span>휴지통</span></Link>
+        <Link to="/trash" className="side-item"><TrashIcon /><span>휴지통</span></Link>
       </nav>
       {projects.filter((p) => !p.areaId).length > 0 && (
         <nav className="side-group" aria-label="프로젝트">{projects.filter((p) => !p.areaId).map(projectLink)}</nav>

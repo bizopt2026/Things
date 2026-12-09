@@ -1,4 +1,4 @@
-.row { position: relative; display: flex; align-items: center; gap: 10px; min-height: var(--row-h); padding: 0 10px; margin: 0 -10px; border-radius: 6px;
+.row { position: relative; display: flex; align-items: center; gap: 10px; min-height: var(--row-h); padding: 0 10px; margin: 0 -10px; border-radius: 8px;
   user-select: none; touch-action: pan-y pinch-zoom; }
 .row:hover { background: var(--bg-hover); }
 .row.selected { background: var(--bg-selected); }
@@ -18,15 +18,14 @@
 .row-meta .icon { width: 13px; height: 13px; }
 .row-star { width: 13px; height: 13px; color: var(--star); flex: none; }
 .row-moon { width: 13px; height: 13px; color: var(--evening); flex: none; }
-.tag-pill { border: 1px solid var(--line-strong); color: var(--text-2); border-radius: 999px; padding: 0 7px; font-size: var(--fs-xs); line-height: 18px; max-width: 110px;
+.tag-pill { border: 1px solid var(--line-strong); color: var(--text-2); border-radius: 4px; padding: 0 6px; font-size: var(--fs-xs); line-height: 18px; max-width: 110px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.deadline { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
-.deadline.soon, .deadline.overdue { color: var(--due); font-weight: var(--fw-semibold); }
+.deadline { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.deadline.soon, .deadline.overdue { color: var(--due); font-weight: var(--fw-medium); }
 .row-input { flex: 1; border: 0; outline: 0; background: transparent; padding: 0; min-width: 0; }
 .row-context { color: var(--text-3); font-size: var(--fs-small); flex: none; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row-action { font-size: var(--fs-xs); color: var(--accent-ink); padding: 2px 8px; border-radius: 5px; }
+.row-action { font-size: var(--fs-xs); color: var(--accent-ink); padding: 2px 8px; border-radius: 6px; }
 .row-action:hover { background: var(--bg-hover); }
-.deadline.overdue { background: color-mix(in srgb, var(--due) 12%, transparent); border-radius: 5px; padding: 0 5px; }
 .deadline.block-time .icon { color: color-mix(in srgb, var(--star) 80%, var(--text)); }
 .list > li[role="option"]:focus { outline: none; }
 .list > li[role="option"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
@@ -49,6 +48,3 @@
 /* Dark: the selection tint is darker than the page, so the context line steps up a shade to keep its contrast. */
 @media (prefers-color-scheme: dark) { .row.selected .row-context { color: color-mix(in srgb, var(--text) 82%, var(--text-2)); } }
 
-/* Minimal pass: deadlines are red text, not a red pill. */
-.deadline.overdue { background: none; padding: 0; }
-.deadline.soon, .deadline.overdue { font-weight: var(--fw-medium); }

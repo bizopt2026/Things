@@ -6,13 +6,13 @@
      --fs is the body size and grows on touch layouts; the fixed steps do not. */
   --fs-xs: 12px; --fs-small: 13px; --fs-md: 14px; --fs-base: 15px; --fs-input: 16px; --fs-lg: 17px; --fs-xl: 20px;
   --fs: 15px; --fs-title: 28px; --lh: 1.5;
-  /* Weights: Pretendard Hangul reads heavy, so section headings use semibold and only page titles go bold. */
-  --fw-medium: 500; --fw-semibold: 600; --fw-bold: 700;
+  /* Weights: Pretendard Hangul reads heavy, so 600 is the ceiling; size and colour carry the hierarchy. */
+  --fw-medium: 500; --fw-semibold: 600; --fw-bold: 600;
   --bg: #ffffff; --bg-side: #f5f5f7; --bg-hover: rgba(0, 0, 0, 0.035); --bg-selected: #e7effd; --bg-card: #ffffff;
   --text: #1d1d1f; --text-2: #58585d; --text-3: #6e6e73; --line: #e5e5ea; --line-strong: #d1d1d6; --check: #8e8e93;
   --star: #f2b705; --due: #d93036; --evening: #7c8cf8; --accent: #1f6feb; --accent-ink: #1f6feb; --outlook: #8a8f98; --personal: #1f6feb;
   --block: rgba(242, 183, 5, 0.3); --someday: #c9a56a; --done: #34a853;
-  --radius: 8px; --row-h: 34px; --shadow-card: 0 1px 2px rgba(0,0,0,.04), 0 6px 24px rgba(0,0,0,.08);
+  --radius: 8px; --row-h: 36px; --shadow-card: 0 1px 2px rgba(0,0,0,.04), 0 6px 24px rgba(0,0,0,.08);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   color-scheme: light dark;
 }
@@ -29,7 +29,7 @@
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body { font-family: var(--font); font-size: var(--fs); line-height: var(--lh); color: var(--text); background: var(--bg);
-  letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: break-word;
+  letter-spacing: 0; word-break: keep-all; overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }

@@ -27,7 +27,7 @@ export function SettingsPage() {
   const [conn, setConn] = useState<Conn | null>(loadConn);
   return (
     <div className="page settings">
-      <PageHead icon={<GearIcon style={{ color: 'var(--text-2)' }} />} title="설정" />
+      <PageHead icon={<GearIcon />} title="설정" />
       <Group title="기기">
         <SyncSection conn={conn} setConn={setConn} />
         {conn ? <NotifySection conn={conn} /> : <NeedsSync title="알림" what="마감·일정 알림은 서버가 보냅니다." />}

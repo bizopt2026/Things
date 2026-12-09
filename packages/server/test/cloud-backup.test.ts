@@ -99,7 +99,13 @@ test('restore replaces state, keeps seq increasing and changes the epoch', async
   // The up-to-date device and a fresh device both reset and get the restored state.
   expect(await call('/api/sync', { since: seqBefore, ops: [], epoch: epochBefore }, a.token)).toEqual({ reset: true });
   expect(await call('/api/sync', { since: 0, ops: [] }, a.token)).toEqual({ reset: true });
-  const st = await call('/api/state', undefined, a.token, 'GET') as { seq: number; replica: { state: { todos: { title: string }[] } }; epoch: string };
+  // Devices without an epoch (never synced since epochs shipped) are reset too, at any pre-restore since,
+  // including exactly the last seq handed out before the restore.
+  for (const since of [1, seqBefore - 1, seqBefore]) {
+    expect(await call('/api/sync', { since, ops: [put('p', 'pending')] }, a.token)).toEqual({ reset: true });
+  }
+  expect(titles(hub)).toEqual(['backed up']);
+  const st =await call('/api/state', undefined, a.token, 'GET') as { seq: number; replica: { state: { todos: { title: string }[] } }; epoch: string };
   expect(st.replica.state.todos.map((t) => t.title)).toEqual(['backed up']);
   expect(st.seq).toBe(db.lastSeq());
   expect(st.epoch).toBe(syncEpoch(db));

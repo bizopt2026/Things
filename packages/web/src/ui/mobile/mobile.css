@@ -3,7 +3,7 @@
 .ws-opt .icon { width: 20px; height: 20px; color: var(--text-3); }
 .ws-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 .ws-row input { flex: 1; font: inherit; font-size: var(--fs-input); min-height: 40px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; background: var(--bg); color: var(--text); }
-.ws-apply { height: 40px; padding: 0 16px; border-radius: 8px; background: var(--accent); color: #fff; font-size: var(--fs-base); }
+.ws-apply { height: 40px; padding: 0 16px; border-radius: 8px; background: var(--primary); color: var(--on-primary); font-size: var(--fs-base); }
 .ws-link { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 6px; color: var(--accent-ink); font-size: var(--fs-base); }
 .ws-link .icon { width: 16px; height: 16px; }
 .ws-link.muted { color: var(--text-2); }

@@ -9,7 +9,7 @@
 .popover-item .icon { width: 16px; height: 16px; color: var(--text-3); }
 .popover-foot { display: flex; justify-content: space-between; margin-top: 8px; }
 .popover-foot button { font-size: var(--fs-small); padding: 4px 8px; border-radius: 6px; color: var(--text-2); }
-.popover-foot button.primary { color: #fff; background: var(--accent); }
+.popover-foot button.primary { color: var(--on-primary); background: var(--primary); }
 .cal { position: relative; }
 .cal-nav { position: absolute; right: 0; top: -2px; display: flex; gap: 2px; }
 .cal-nav button { width: 24px; height: 24px; border-radius: 6px; color: var(--text-2); }

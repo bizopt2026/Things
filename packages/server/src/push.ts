@@ -8,6 +8,8 @@ import type { Env } from './app';
 
 export interface PushSub { endpoint?: string; keys?: Record<string, string> }
 export type Sender = (sub: PushSub, payload: string) => Promise<{ statusCode: number }>;
+/** While the Windows app has synced within this long, it shows alerts itself, so Windows web-push subscriptions are skipped. */
+export const DESKTOP_QUIET_MS = 3 * 60_000;
 export const MISSED_ALERT_WINDOW_MS = 15 * 60_000;
 
 export async function ensureVapid(db: Db): Promise<VapidKeys> {
@@ -20,10 +22,13 @@ export async function ensureVapid(db: Db): Promise<VapidKeys> {
   return keys;
 }
 
-export function saveSubscription(db: Db, device: string, sub: PushSub) {
+export type Platform = 'windows' | 'ios' | 'other';
+const asPlatform = (v: unknown): Platform => (v === 'windows' || v === 'ios' ? v : 'other');
+
+export function saveSubscription(db: Db, device: string, sub: PushSub, platform?: unknown) {
   if (!sub?.endpoint) throw new Error('subscription.endpoint required');
-  db.raw.prepare('insert into push_subs (endpoint, device, sub) values (?, ?, ?) on conflict(endpoint) do update set device = excluded.device, sub = excluded.sub')
-    .run(sub.endpoint, device, JSON.stringify(sub));
+  db.raw.prepare('insert into push_subs (endpoint, device, sub, platform) values (?, ?, ?, ?) on conflict(endpoint) do update set device = excluded.device, sub = excluded.sub, platform = excluded.platform')
+    .run(sub.endpoint, device, JSON.stringify(sub), asPlatform(platform));
 }
 
 /**
@@ -49,9 +54,15 @@ export function pushRoutes(db: Db) {
   return (app: Hono<Env>) => {
     app.get('/api/push/key', async (c) => c.json({ publicKey: (await ensureVapid(db)).publicKey }));
     app.post('/api/push/subscribe', async (c) => {
-      const body = (await c.req.json().catch(() => null)) as { subscription?: PushSub } | null;
+      const body = (await c.req.json().catch(() => null)) as { subscription?: PushSub; platform?: unknown } | null;
       if (!body?.subscription?.endpoint) return c.json({ error: 'bad request' }, 400);
-      saveSubscription(db, c.get('device'), body.subscription);
+      saveSubscription(db, c.get('device'), body.subscription, body.platform);
+      return c.json({ ok: true });
+    });
+    app.put('/api/notify/desktop', async (c) => {
+      const body = (await c.req.json().catch(() => null)) as { on?: unknown } | null;
+      if (typeof body?.on !== 'boolean') return c.json({ error: 'bad request' }, 400);
+      db.kvSet('notify.desktop_device', body.on ? c.get('device') : '');
       return c.json({ ok: true });
     });
     app.delete('/api/push/subscribe', async (c) => {
@@ -71,13 +82,16 @@ export function createScheduler(deps: { db: Db; hub: Hub; send: Sender; now: () 
       // Always look back the full window: reminders that sync in late still go out; sent_alerts prevents repeats.
       const from = to - MISSED_ALERT_WINDOW_MS;
       const alerts = dueAlerts(hub.replica().state, Temporal.Instant.fromEpochMilliseconds(from), Temporal.Instant.fromEpochMilliseconds(to), zone);
-      const subs = (db.raw.prepare('select endpoint, sub from push_subs').all() as { endpoint: string; sub: string }[]);
+      const subs = (db.raw.prepare('select endpoint, sub, platform from push_subs').all() as { endpoint: string; sub: string; platform: string }[]);
+      const seen = Number(db.kvGet('notify.desktop_seen') ?? 0);
+      const desktopAlive = !!db.kvGet('notify.desktop_device') && to - seen < DESKTOP_QUIET_MS;
       let sent = 0;
       for (const a of alerts) {
         const claimed = db.raw.prepare('insert or ignore into sent_alerts (key, sent_at) values (?, ?)').run(a.key, to).changes > 0;
         if (!claimed) continue;
         const payload = JSON.stringify({ title: a.title, body: a.body, url: a.url, tag: a.key });
         for (const s of subs) {
+          if (desktopAlive && s.platform === 'windows') continue;
           const { statusCode } = await send(JSON.parse(s.sub), payload);
           if (statusCode === 404 || statusCode === 410) db.raw.prepare('delete from push_subs where endpoint = ?').run(s.endpoint);
         }

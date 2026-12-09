@@ -32,6 +32,8 @@ const SCHEMA = [
 /** Builds the store on any `Sql`; `transaction` runs its callback atomically. */
 export function createDb<R extends Sql>(raw: R, transaction: (fn: () => void) => void): Db & { raw: R } {
   for (const s of SCHEMA) raw.exec(s);
+  // Older databases lack the column; SQLite (and Durable Object SQLite) throws on a duplicate column, so ignore that.
+  try { raw.exec("alter table push_subs add column platform text not null default 'other'"); } catch { /* already there */ }
   return {
     raw,
     appendOps(device, ops) {

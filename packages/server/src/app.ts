@@ -56,6 +56,7 @@ export function createApp(deps: Deps): Hono<Env> {
     const ops = body?.ops ?? [];
     if (!Number.isInteger(since) || since < 0 || !Array.isArray(ops) || !ops.every(isOp)) return c.json({ error: 'bad request' }, 400);
     hub.append(c.get('device'), ops);
+    if (c.get('device') === db.kvGet('notify.desktop_device')) db.kvSet('notify.desktop_seen', String(now()));
     const rows = db.opsSince(since, SYNC_PAGE + 1);
     const page = rows.slice(0, SYNC_PAGE);
     return c.json({ seq: page.length ? page[page.length - 1]!.seq : Math.max(since, db.lastSeq()), ops: page.map((r) => r.op), more: rows.length > SYNC_PAGE });

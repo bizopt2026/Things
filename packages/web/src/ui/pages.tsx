@@ -3,9 +3,8 @@ import { NAV } from './nav';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { buildToday, deadlineState, effectiveWhen, logbook, trash, type Todo, type When } from '@todo/core';
 import { useReplica, useStoreInstance } from '../store/useStore';
-import { createHeading, createTodo, deleteArea, deleteHeading, deleteProject, emptyTrash, restoreTodo, trashArea, trashHeading, trashProject, updateArea, updateHeading, updateProject } from '../store/actions';
+import { archiveHeading, unarchiveHeading, createHeading, createTodo, deleteArea, deleteHeading, deleteProject, emptyTrash, restoreTodo, trashArea, trashHeading, trashProject, updateArea, updateHeading, updateProject } from '../store/actions';
 import { ConfirmSheet, NameInput, PageMenu } from './manage';
-import { XIcon } from './icons';
 import type { Heading } from '@todo/core';
 import { SectionedList } from './list/ListView';
 import { anytimeTodos, byOrder, contextLabel, inboxTodos, projectProgress, somedayTodos } from './lists';
@@ -161,21 +160,28 @@ export function LogbookPage() {
   );
 }
 
-/** A heading in a project: its name is edited in place; × deletes it (undoable). */
+/** A heading in a project: its name is edited in place; its menu archives (completing what is left) or deletes it (undoable). */
 function HeadingTitle({ h }: { h: Heading }) {
-  const store = useStoreInstance(); const ui = useUi();
+  const store = useStoreInstance(); const ui = useUi(); const s = useReplica().state;
+  const [asking, setAsking] = useState(false);
+  const left = s.todos.filter((t) => t.location.kind === 'project' && t.location.headingId === h.id && t.status === 'open' && !t.trashedAt).length;
+  const archive = () => { archiveHeading(store, h.id); ui.showToast('머리글을 보관했습니다'); };
   return (
     <>
       <NameInput label="머리글 이름" placeholder="새 머리글" value={h.title} autoFocus={!h.title}
         onSave={(v) => { if (v) updateHeading(store, h.id, { title: v }); else if (!h.title) deleteHeading(store, h.id); }} />
-      {h.title && <button className="icon-btn" aria-label="머리글 삭제" title="머리글 삭제" onClick={() => { trashHeading(store, h.id); ui.showToast('머리글을 지웠습니다'); }}><XIcon /></button>}
+      {h.title && <PageMenu label="머리글 메뉴" items={[
+        { label: '보관', run: () => (left ? setAsking(true) : archive()) },
+        { label: '삭제', danger: true, run: () => { trashHeading(store, h.id); ui.showToast('머리글을 지웠습니다'); } },
+      ]} />}
+      {asking && <ConfirmSheet label="머리글 보관" action="보관" onClose={() => setAsking(false)} onConfirm={archive}>남은 할 일 {left}개를 완료로 처리하고 보관할까요?</ConfirmSheet>}
     </>
   );
 }
 
 export function ProjectPage({ id }: { id: string }) {
   const store = useStoreInstance(); const ui = useUi();
-  const s = useReplica().state; const ctx = useCtx(); const [picking, setPicking] = useState(false);
+  const s = useReplica().state; const ctx = useCtx(); const [picking, setPicking] = useState(false); const [showArchived, setShowArchived] = useState(false);
   const p = s.projects.find((x) => x.id === id);
   const allMine = s.todos.filter((t) => t.location.kind === 'project' && t.location.projectId === id && t.status === 'open' && !t.trashedAt).sort(byOrder);
   const { bar, keep } = useTagFilter(allMine);
@@ -191,6 +197,7 @@ export function ProjectPage({ id }: { id: string }) {
   if (!p) return <div className="page"><PageHead title="프로젝트를 찾을 수 없습니다" /></div>;
   const mine = allMine.filter(keep);
   const headings = s.headings.filter((h) => h.projectId === id && !h.archived).sort(byOrder);
+  const archived = s.headings.filter((h) => h.projectId === id && h.archived).sort(byOrder);
   const inHeading = (hid?: string) => mine.filter((t) => t.location.kind === 'project' && t.location.headingId === hid);
   const dl = p.deadline ? deadlineLabel(p.deadline, ctx) : null;
   return (
@@ -214,6 +221,14 @@ export function ProjectPage({ id }: { id: string }) {
         { key: 'loose', todos: inHeading(undefined) },
         ...headings.map((h) => ({ key: h.id, title: <HeadingTitle h={h} />, className: 'heading-title', todos: inHeading(h.id), footer: <span /> })),
       ]} empty={<Empty icon={<PieIcon value={0} />} text="이 프로젝트의 할 일이 여기에 모입니다" />} />
+      {archived.length > 0 && (
+        <div className="archived-headings">
+          <button className="ghost-btn" aria-expanded={showArchived} onClick={() => setShowArchived((o) => !o)}>보관된 머리글 {archived.length}개</button>
+          {showArchived && <ul>{archived.map((h) => (
+            <li key={h.id}><span>{h.title}</span><button className="ghost-btn" onClick={() => unarchiveHeading(store, h.id)}>되돌리기</button></li>
+          ))}</ul>}
+        </div>
+      )}
       <div className="page-foot">
         <button className="ghost-btn with-icon" aria-label="머리글 추가" onClick={() => createHeading(store, id, '')}><PlusIcon />머리글</button>
         <button className="ghost-btn" onClick={() => { updateProject(store, id, { status: 'done' }); navigate('/logbook'); }}>프로젝트 완료</button>

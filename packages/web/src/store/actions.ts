@@ -146,6 +146,14 @@ export const deleteArea = (s: Store, id: string) => s.commit([{ kind: 'del', col
 /** Only for a heading never named and holding nothing. */
 export const deleteHeading = (s: Store, id: string) => s.commit([{ kind: 'del', collection: 'headings', id }], '머리글 삭제');
 
+/** Archives a heading: its open to-dos are completed (no next repeat) and it leaves the project. One undo step. */
+export function archiveHeading(s: Store, id: string, zone = localZone()) {
+  const at = nowZoned(zone);
+  const open = s.replica.state.todos.filter((t) => t.location.kind === 'project' && t.location.headingId === id && t.status === 'open' && !t.trashedAt);
+  s.commit([...open.map((t) => put('todos', t.id, { status: 'done', completedAt: at, ...(t.repeat ? { repeat: null } : {}) })), put('headings', id, { archived: true })], '머리글 보관');
+}
+export const unarchiveHeading = (s: Store, id: string) => s.commit([put('headings', id, { archived: false })], '머리글 되돌리기');
+
 /** Deletes a project and moves its open to-dos to the Trash, as one undoable step. */
 export function trashProject(s: Store, id: string, zone = localZone()) {
   const at = nowZoned(zone);

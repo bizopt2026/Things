@@ -1,7 +1,8 @@
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import type { Todo } from '@todo/core';
 import { useStoreInstance, useReplica } from '../../store/useStore';
-import { deleteTodo, reopenTodo, updateTodo } from '../../store/actions';
+import { deleteTodo, fillTodo, reopenTodo, updateTodo } from '../../store/actions';
+import { readTypedTitle } from '../quick/typedTitle';
 import { useUi } from '../uiState';
 import { TODO_MIME, setDragTodo } from '../dragState';
 import { deadlineLabel, hhmm, todayStr, useCtx } from '../time';
@@ -101,13 +102,19 @@ export const TodoRow = forwardRef<HTMLDivElement, { todo: Todo } & RowOptions>(f
 function TitleInput({ todo }: { todo: Todo }) {
   const store = useStoreInstance();
   const ui = useUi();
+  const ctx = useCtx();
   const [value, setValue] = useState(todo.title);
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => { ref.current?.focus(); }, []);
   const finish = () => {
     const title = value.trim();
+    // A new row reads dates and times as quick entry does ("보고서 내일 14시~17시"); renaming an existing to-do never does.
+    const typed = !todo.title && title ? readTypedTitle(title, ctx) : null;
     if (!title && !todo.title) deleteTodo(store, todo.id);
-    else if (title !== todo.title) updateTodo(store, todo.id, { title }, '제목 변경');
+    else if (typed) {
+      fillTodo(store, todo.id, typed.patch, typed.block, ctx.zone);
+      ui.showToast(typed.block ? `${hhmm(toZoned(typed.block.start).withTimeZone(ctx.zone))}–${hhmm(toZoned(typed.block.end).withTimeZone(ctx.zone))}에 시간을 잡았습니다` : '날짜를 읽어 넣었습니다');
+    } else if (title !== todo.title) updateTodo(store, todo.id, { title }, '제목 변경');
     ui.setEditingTitle(null);
   };
   return (

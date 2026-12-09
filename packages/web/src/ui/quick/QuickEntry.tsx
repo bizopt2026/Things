@@ -17,7 +17,7 @@ import { desktopWriterOn } from '../../sync/desktopOutlook';
 import './quick.css';
 import { useBackdropClose } from '../backdrop';
 
-export interface QuickPrefill { title?: string; notes?: string; url?: string; when?: string; closeAfter?: boolean }
+export interface QuickPrefill { title?: string; notes?: string; url?: string; linkTitle?: string; when?: string; closeAfter?: boolean }
 interface QuickCtx { prefill: QuickPrefill | null; openQuick(p?: QuickPrefill): void; closeQuick(): void }
 const Ctx = createContext<QuickCtx | null>(null);
 export const useQuick = () => { const c = useContext(Ctx); if (!c) throw new Error('QuickProvider missing'); return c; };
@@ -116,7 +116,7 @@ function QuickDialog({ prefill, onClose }: { prefill: QuickPrefill; onClose(): v
     }
     const fields = {
       title, notes, ...init, when, ...(it.deadline ? { deadline: it.deadline } : {}), ...(it.repeat ? { repeat: it.repeat } : {}),
-      links: prefill.url ? [{ url: prefill.url, title: '' }] : [],
+      links: prefill.url ? [{ url: prefill.url, title: prefill.linkTitle ?? '' }] : [],
     };
     const id = block ? createTodoWithBlock(store, fields, block.start, { top: true }) : createTodo(store, fields, { top: true });
     ui.select(id);

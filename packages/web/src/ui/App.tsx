@@ -40,7 +40,7 @@ export function App() {
   useEffect(() => {
     if (route.parts[0] !== 'add') return;
     const q = route.query;
-    quick.openQuick({ title: q.get('title') ?? '', notes: q.get('notes') ?? '', url: q.get('url') ?? undefined, when: q.get('when') ?? undefined, closeAfter: q.get('close') === '1' });
+    quick.openQuick({ title: q.get('title') ?? '', notes: q.get('notes') ?? '', url: q.get('url') ?? undefined, linkTitle: q.get('linkTitle') ?? undefined, when: q.get('when') ?? undefined, closeAfter: q.get('close') === '1' });
   }, [route.path]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (route.path === '/' && isWide) navigate('/today', true); }, [route.path, isWide]);
   // Blank to-dos left open when the app last closed.

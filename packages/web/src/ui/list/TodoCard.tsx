@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { desktopInvoke } from '../../sync/desktopOutlook';
 import { motion } from 'motion/react';
 import type { Todo } from '@todo/core';
 import { useReplica, useStoreInstance } from '../../store/useStore';
@@ -67,7 +68,12 @@ export function TodoCard({ todo }: { todo: Todo }) {
       </div>
       <div className="card-body">
         <Notes flushRef={notesFlush} value={todo.notes} onChange={(notes) => updateTodo(store, todo.id, { notes }, '메모 변경')} />
-        {todo.links.map((l) => <a key={l.url} className="card-link" href={l.url} target="_blank" rel="noopener noreferrer"><LinkIcon />{l.title || l.url}</a>)}
+        {todo.links.map((l) => l.url.startsWith('outlook-mail:')
+          // The Windows shell intercepts in-page navigation to outlook-mail: links, so no target=_blank; elsewhere it can't open.
+          ? (desktopInvoke()
+            ? <a key={l.url} className="card-link" href={l.url}><LinkIcon />{l.title || l.url}</a>
+            : <span key={l.url} className="card-link" title="Windows 앱에서만 열립니다"><LinkIcon />{l.title || l.url}</span>)
+          : <a key={l.url} className="card-link" href={l.url} target="_blank" rel="noopener noreferrer"><LinkIcon />{l.title || l.url}</a>)}
         {(todo.checklist.length > 0 || checklistKick > 0) &&
           <Checklist items={todo.checklist} focusNew={checklistKick} onChange={(checklist) => updateTodo(store, todo.id, { checklist }, '체크리스트 변경')} />}
         {solbox && <a className="card-solbox" href={solbox} target="_blank" rel="noopener noreferrer"><NoteIcon />솔박스에 기록</a>}

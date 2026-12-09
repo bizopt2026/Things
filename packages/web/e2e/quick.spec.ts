@@ -121,3 +121,29 @@ test('quick entry on Today defaults When to today; Escape closes without saving'
   await page.keyboard.press('Enter');
   await expect(page.getByText('장보기')).toBeVisible();
 });
+
+const MAIL = 'outlook-mail:00000000ABCD';
+const addMail = async (page: Page) => {
+  await freshApp(page, '/inbox');
+  await page.goto('/add?title=' + encodeURIComponent('안건 정리') + '&url=' + encodeURIComponent(MAIL) + '&linkTitle=' + encodeURIComponent('메일: 회의 안건'));
+  await page.getByRole('textbox', { name: '빠른 입력' }).press('Enter');
+  await expect(page).not.toHaveURL(/\/add/);
+};
+
+test('/add with an outlook-mail url and linkTitle saves a link titled 메일: …', async ({ page }) => {
+  await page.addInitScript(() => { (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = { invoke: async () => null }; });
+  await addMail(page);
+  expect((await state(page)).todos[0]).toMatchObject({ links: [{ url: MAIL, title: '메일: 회의 안건' }] });
+  await page.getByText('안건 정리').dblclick();
+  const link = page.getByRole('link', { name: '메일: 회의 안건' });
+  await expect(link).toHaveAttribute('href', MAIL);
+  await expect(link).not.toHaveAttribute('target', /.+/);
+});
+
+test('outside the Windows app a mail link is plain text with a hint', async ({ page }) => {
+  await addMail(page);
+  await page.getByText('안건 정리').dblclick();
+  const mail = page.getByText('메일: 회의 안건');
+  await expect(mail).toHaveAttribute('title', 'Windows 앱에서만 열립니다');
+  await expect(page.getByRole('link', { name: '메일: 회의 안건' })).toHaveCount(0);
+});

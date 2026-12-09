@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { COLLECTIONS, isHlc, type Op } from '@todo/core';
 import type { Db } from './db';
 import { createHub, type Hub } from './hub';
+import { needsReset, syncEpoch } from './compact';
 import { clearFailedAttempts, consumePairCode, createPairCode, deviceForToken, recordFailedAttempt, registerDevice, registrationLocked, revokeDevice, safeEqual } from './auth';
 
 export interface Deps { db: Db; adminSecret: string; now: () => number; hub?: Hub; extend?: (app: Hono<Env>, hub: Hub) => void }
@@ -51,18 +52,21 @@ export function createApp(deps: Deps): Hono<Env> {
   app.delete('/api/devices/:id', (c) => (revokeDevice(db, c.req.param('id')) ? c.json({ ok: true }) : c.json({ error: 'not found' }, 404)));
 
   app.post('/api/sync', async (c) => {
-    const body = (await c.req.json().catch(() => null)) as { since?: unknown; ops?: unknown } | null;
+    const body = (await c.req.json().catch(() => null)) as { since?: unknown; ops?: unknown; epoch?: unknown } | null;
     const since = Number(body?.since ?? 0);
     const ops = body?.ops ?? [];
-    if (!Number.isInteger(since) || since < 0 || !Array.isArray(ops) || !ops.every(isOp)) return c.json({ error: 'bad request' }, 400);
+    const epoch = body?.epoch ?? undefined;
+    if (!Number.isInteger(since) || since < 0 || !Array.isArray(ops) || !ops.every(isOp) || (epoch !== undefined && typeof epoch !== 'string')) return c.json({ error: 'bad request' }, 400);
+    // The log no longer covers this device (compacted past `since`, or restored): it reloads /api/state and resends its ops.
+    if (needsReset(db, since, epoch)) return c.json({ reset: true });
     hub.append(c.get('device'), ops);
     if (c.get('device') === db.kvGet('notify.desktop_device')) db.kvSet('notify.desktop_seen', String(now()));
     const rows = db.opsSince(since, SYNC_PAGE + 1);
     const page = rows.slice(0, SYNC_PAGE);
-    return c.json({ seq: page.length ? page[page.length - 1]!.seq : Math.max(since, db.lastSeq()), ops: page.map((r) => r.op), more: rows.length > SYNC_PAGE });
+    return c.json({ seq: page.length ? page[page.length - 1]!.seq : Math.max(since, db.lastSeq()), ops: page.map((r) => r.op), more: rows.length > SYNC_PAGE, epoch: syncEpoch(db) });
   });
 
-  app.get('/api/state', (c) => c.json({ seq: db.lastSeq(), replica: hub.replica() }));
+  app.get('/api/state', (c) => c.json({ seq: db.lastSeq(), replica: hub.replica(), epoch: syncEpoch(db) }));
 
   deps.extend?.(app, hub);
   return app;

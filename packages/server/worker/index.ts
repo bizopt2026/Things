@@ -7,6 +7,7 @@ import type { Replica } from '@todo/core';
 import { createDb, type Db, type Sql } from '../src/db';
 import { createHub, type Hub } from '../src/hub';
 import { createApp } from '../src/app';
+import { compactLog } from '../src/compact';
 import { createScheduler, pushRoutes, vapidSubject, webPushSender } from '../src/push';
 import { createOutlookSync, outlookRoutes, type OutlookDeps } from '../src/outlook/routes';
 import { createKakaoSync, kakaoRoutes, type KakaoDeps } from '../src/kakao/routes';
@@ -103,9 +104,10 @@ export class TodoServer extends DurableObject<Env> {
     } catch { return undefined; } // unreadable: rebuild from the log
   }
 
-  private saveSnapshot() {
+  /** `force`: the replica changed without the log growing (compaction), so the old snapshot is stale at the same seq. */
+  private saveSnapshot(force = false) {
     const seq = this.db.lastSeq();
-    if (seq === this.snapshotSeq) return;
+    if (seq === this.snapshotSeq && !force) return;
     const json = JSON.stringify(this.hub.replica());
     this.ctx.storage.transactionSync(() => {
       this.db.raw.prepare('delete from snapshot').run();
@@ -132,7 +134,7 @@ export class TodoServer extends DurableObject<Env> {
   webSocketMessage() { /* clients only listen */ }
   webSocketClose(ws: WebSocket, code: number) { try { ws.close(code === 1005 ? 1000 : code); } catch { /* already closed */ } }
 
-  /** Called every minute by the cron trigger: reminders, Outlook and Kakao (every 15 minutes; Outlook also after changes), snapshot. */
+  /** Called every minute by the cron trigger: reminders, Outlook and Kakao (every 15 minutes; Outlook also after changes), daily log compaction, snapshot. */
   async tick(nowMs = Date.now()): Promise<{ alerts: number }> {
     let alerts = 0;
     try { alerts = await this.scheduler.runOnce(); } catch (e) { console.error('alerts', e); }
@@ -143,6 +145,15 @@ export class TodoServer extends DurableObject<Env> {
     try {
       if (new Date(nowMs).getUTCMinutes() % 15 === 0) await this.kakao.importNow();
     } catch (e) { console.error('kakao', e); }
+    try {
+      const day = new Date(nowMs).toISOString().slice(0, 10);
+      if (this.db.kvGet('compact.last') !== day) {
+        this.db.kvSet('compact.last', day);
+        const { prunedTombstones } = compactLog(this.db, this.hub, nowMs);
+        // The snapshot is at the same seq but still holds the pruned tombstones: rewrite it, or a cold start brings them back.
+        if (prunedTombstones) this.saveSnapshot(true);
+      }
+    } catch (e) { console.error('compact', e); }
     this.saveSnapshot();
     return { alerts };
   }

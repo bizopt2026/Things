@@ -18,6 +18,8 @@ export interface Db {
   lastSeq(): number;
   kvGet(key: string): string | undefined;
   kvSet(key: string, value: string): void;
+  /** Runs `fn` atomically. */
+  transaction(fn: () => void): void;
 }
 
 const SCHEMA = [
@@ -45,8 +47,12 @@ export function createDb<R extends Sql>(raw: R, transaction: (fn: () => void) =>
       return (raw.prepare('select seq, op from ops where seq > ? order by seq limit ?').all(since, limit) as { seq: number; op: string }[])
         .map((r) => ({ seq: r.seq, op: JSON.parse(r.op) as Op }));
     },
-    lastSeq() { return (raw.prepare('select coalesce(max(seq), 0) s from ops').get() as { s: number }).s; },
+    // AUTOINCREMENT's counter, not max(seq): it never goes back when compaction or a restore deletes the newest ops.
+    lastSeq() {
+      return (raw.prepare("select max(coalesce((select seq from sqlite_sequence where name = 'ops'), 0), coalesce((select max(seq) from ops), 0)) s").get() as { s: number }).s;
+    },
     kvGet(key) { return (raw.prepare('select value from kv where key = ?').get(key) as { value: string } | undefined)?.value; },
+    transaction,
     kvSet(key, value) { raw.prepare('insert into kv (key, value) values (?, ?) on conflict(key) do update set value = excluded.value').run(key, value); },
   };
 }

@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { Store, memoryPersist } from '../src/store/store';
 import { createTodo, updateTodo, completeTodo, setDeadline, createEvent, deleteEvent, deleteTodo } from '../src/store/actions';
 import type { Persist, Saved } from '../src/store/store';
+import { applyOps, emptyReplica, newClock } from '@todo/core';
 
 const persist = () => memoryPersist();
 
@@ -142,4 +143,74 @@ test('two tabs flushing at the same moment both land on disk', async () => {
   createTodo(b, { title: 'b' });
   await Promise.all([a.flush(), b.flush()]);
   expect((await p.load())!.replica.state.todos.map((t) => t.title).sort()).toEqual(['a', 'b']);
+});
+
+describe('tombstone pruning and rebase', () => {
+  const DAY = 86_400_000;
+  const hAt = (ms: number) => `${String(ms).padStart(15, '0')}-00000-S`;
+  const todo = (id: string, title: string, ms: number) => ({ kind: 'put' as const, collection: 'todos' as const, id,
+    fields: { title, notes: '', location: { kind: 'inbox' }, when: { kind: 'none' }, tagIds: [], checklist: [], reminders: [], status: 'open', order: 'a0', links: [] }, hlc: hAt(ms) });
+  const del = (id: string, ms: number) => ({ kind: 'del' as const, collection: 'todos' as const, id, hlc: hAt(ms) });
+
+  test('open prunes tombstones older than 30 days', async () => {
+    const now = 100 * DAY;
+    const p = persist();
+    const replica = applyOps(emptyReplica(), [todo('old', 'o', DAY), del('old', now - 31 * DAY), todo('recent', 'r', DAY), del('recent', now - 29 * DAY), todo('live', 'l', DAY)]);
+    await p.save({ replica, pending: [], clock: newClock('d'), seq: 5, deviceId: 'd' });
+    const s = await Store.open(p, () => now);
+    expect(s.replica.meta['todos:old']).toBeUndefined();
+    expect(s.replica.meta['todos:recent']?.deleted).toBe(hAt(now - 29 * DAY));
+    expect(s.replica.meta['todos:live']).toBeDefined();
+    // The pruned tombstone does not come back from disk on the next save.
+    createTodo(s, { title: 'x' });
+    await s.flush();
+    expect((await p.load())!.replica.meta['todos:old']).toBeUndefined();
+  });
+
+  test('rebase keeps pending edits on top of the server state', async () => {
+    const p = persist();
+    const s = await Store.open(p, () => 10 * DAY);
+    s.receive([todo('zombie', '서버에선 지워짐', DAY)], 3);
+    const mine = createTodo(s, { title: '보내지 않은 편집' });
+    await s.flush();
+    expect(s.canUndo).toBe(true);
+    let emitted = 0;
+    s.subscribe(() => { emitted++; });
+    const server = applyOps(emptyReplica(), [todo('r1', '서버 할 일', 2 * DAY)]);
+    s.rebase(server, 50, 'e2');
+    expect(emitted).toBeGreaterThan(0);
+    expect(s.seq).toBe(50);
+    expect(s.epoch).toBe('e2');
+    expect(s.pending).toHaveLength(1);
+    expect(s.replica.state.todos.map((t) => t.id).sort()).toEqual([mine, 'r1'].sort());
+    expect(s.canUndo).toBe(false);
+    // The old replica on disk is not merged back in.
+    await s.flush();
+    const reopened = await Store.open(p, () => 10 * DAY);
+    expect(reopened.replica.state.todos.map((t) => t.id).sort()).toEqual([mine, 'r1'].sort());
+    expect(reopened.pending).toHaveLength(1);
+    expect(reopened.seq).toBe(50);
+    expect(reopened.epoch).toBe('e2');
+  });
+
+  test('another tab adopts a rebase instead of merging its old replica back', async () => {
+    const p = persist();
+    const a = await Store.open(p, () => 10 * DAY);
+    a.receive([todo('zombie', 'z', DAY)], 3);
+    await a.flush();
+    const b = await Store.open(p, () => 10 * DAY);
+    const fromB = createTodo(b, { title: 'b 탭' });
+    await b.flush();
+    await a.reloadFromDisk();
+    a.rebase(applyOps(emptyReplica(), [todo('r1', 'r', 2 * DAY)]), 50);
+    await a.flush();
+    await b.reloadFromDisk();
+    expect(b.replica.state.todos.map((t) => t.id).sort()).toEqual([fromB, 'r1'].sort());
+    expect(b.seq).toBe(50);
+    const fromB2 = createTodo(b, { title: 'b 탭 2' });
+    await b.flush();
+    await a.reloadFromDisk();
+    expect(a.replica.state.todos.map((t) => t.id).sort()).toEqual([fromB, fromB2, 'r1'].sort());
+    expect(a.pending).toHaveLength(2);
+  });
 });

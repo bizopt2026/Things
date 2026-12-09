@@ -1,4 +1,4 @@
-import type { Op } from '@todo/core';
+import type { Op, Replica } from '@todo/core';
 import type { Store } from '../store/store';
 import type { Conn } from './connection';
 
@@ -24,18 +24,36 @@ export function createSyncClient(store: Store, conn: Conn, fetchImpl: typeof fet
   const listeners = new Set<(s: SyncStatus) => void>();
   const setStatus = (s: SyncStatus) => { status = s; listeners.forEach((fn) => fn(s)); };
 
-  async function once(): Promise<void> {
+  const headers = () => ({ 'content-type': 'application/json', authorization: `Bearer ${conn.token}` });
+  const check = (res: Response) => {
+    if (res.status === 401) throw Object.assign(new Error('unauthorized'), { unauthorized: true });
+    if (!res.ok) throw new Error(`sync ${res.status}`);
+  };
+
+  /** `resets` counts how often this run already reloaded the server state (a second reset in one run is an error). */
+  async function once(resets: { n: number }): Promise<void> {
     for (let more = true; more;) {
       const ops: Op[] = store.pending.slice();
       const res = await fetchImpl(`${conn.server}/api/sync`, {
-        method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${conn.token}` },
-        body: JSON.stringify({ since: store.seq, ops }),
+        method: 'POST', headers: headers(),
+        body: JSON.stringify({ since: store.seq, ops, ...(store.epoch ? { epoch: store.epoch } : {}) }),
       });
-      if (res.status === 401) throw Object.assign(new Error('unauthorized'), { unauthorized: true });
-      if (!res.ok) throw new Error(`sync ${res.status}`);
-      const body = (await res.json()) as { seq: number; ops: Op[]; more?: boolean };
+      check(res);
+      const body = (await res.json()) as { reset: true } | { seq: number; ops: Op[]; more?: boolean; epoch?: string };
+      if ('reset' in body) {
+        // The server's log no longer reaches this device (compacted or restored). Nothing in this request was stored:
+        // take the server's state, keep the unsent ops on top, and send them on the next round.
+        if (resets.n++ >= 1) throw new Error('sync reset again');
+        const st = await fetchImpl(`${conn.server}/api/state`, { headers: headers() });
+        check(st);
+        const state = (await st.json()) as { seq: number; replica: Replica; epoch?: string };
+        store.rebase(state.replica, state.seq, state.epoch);
+        more = true;
+        continue;
+      }
       store.acked(ops);
       store.receive(body.ops, body.seq);
+      store.setEpoch(body.epoch);
       more = !!body.more;
     }
   }
@@ -43,7 +61,9 @@ export function createSyncClient(store: Store, conn: Conn, fetchImpl: typeof fet
   async function run(): Promise<void> {
     setStatus('syncing');
     try {
-      do { again = false; await once(); } while (again);
+      const resets = { n: 0 };
+      do { again = false; await once(resets); } while (again);
+      store.pruneTombstones();
       backoff = 0; lastSynced = Date.now();
       setStatus('idle');
     } catch (e) {

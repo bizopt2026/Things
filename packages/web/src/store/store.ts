@@ -1,8 +1,12 @@
 import { get, set } from 'idb-keyval';
 import { Temporal } from '@js-temporal/polyfill';
-import { applyOp, emptyReplica, mergeReplicas, newClock, receive as clockReceive, tick, type Clock, type Collection, type Op, type Replica } from '@todo/core';
+import { applyOp, applyOps, CLIENT_TOMBSTONE_DAYS, emptyReplica, hlcFloor, mergeReplicas, newClock, pruneTombstones, receive as clockReceive, tick, type Clock, type Collection, type Op, type Replica } from '@todo/core';
 
-export interface Saved { replica: Replica; pending: Op[]; clock: Clock; seq: number; deviceId: string }
+/**
+ * `epoch` is the server's sync epoch last seen. `base` counts rebases: a save with a higher `base` replaced the replica
+ * with the server's, so tabs adopt it instead of merging an older replica (which may hold rows the server forgot) back in.
+ */
+export interface Saved { replica: Replica; pending: Op[]; clock: Clock; seq: number; deviceId: string; epoch?: string; base?: number }
 /**
  * `channel` names a BroadcastChannel other tabs on the same storage listen on; `lock` runs a load-then-save
  * exclusively across every tab on the same storage.
@@ -33,6 +37,7 @@ interface Entry { label: string; forward: OpDraft[]; inverse: OpDraft[]; redoabl
 const UNDO_LIMIT = 100;
 /** Rows that soft-delete via trashedAt: undoing their creation trashes them, so redo can revive them. */
 const SOFT: Collection[] = ['todos', 'events', 'blocks'];
+const DAY_MS = 86_400_000;
 const nowZoned = () => Temporal.Now.zonedDateTimeISO().toString({ smallestUnit: 'second' });
 
 /** Inverse of a put against the current replica: restores previous field values, or removes a new row. */
@@ -71,13 +76,15 @@ export class Store {
     })();
     // Each open store (tab, window) stamps with its own clock node, so two tabs never mint the same HLC.
     const node = `${loaded.deviceId}-${crypto.randomUUID().slice(0, 4)}`;
-    return new Store(persist, now, { ...loaded, clock: { ...loaded.clock, device: node } });
+    const replica = pruneTombstones(loaded.replica, hlcFloor(now() - CLIENT_TOMBSTONE_DAYS * DAY_MS));
+    return new Store(persist, now, { ...loaded, replica, clock: { ...loaded.clock, device: node } });
   }
 
   get replica() { return this.saved.replica; }
   get pending() { return this.saved.pending; }
   get seq() { return this.saved.seq; }
   get deviceId() { return this.saved.deviceId; }
+  get epoch() { return this.saved.epoch; }
   get canUndo() { return this.undoStack.length > 0; }
   /** The entry Ctrl+Z would undo now, and when it was recorded (a toast offers undo only for the action that just ran). */
   get undoTop(): object | undefined { return this.undoStack[this.undoStack.length - 1]; }
@@ -154,9 +161,35 @@ export class Store {
     this.scheduleSave();
   }
 
+  /** Remembers the server's sync epoch (sent back on every sync). */
+  setEpoch(epoch: string | undefined): void {
+    if (epoch === undefined || epoch === this.saved.epoch) return;
+    this.saved = { ...this.saved, epoch };
+    this.scheduleSave();
+  }
+
+  /**
+   * The server can no longer catch this device up from its log: take its replica, re-apply the ops not sent yet on top
+   * (they stay pending), and forget undo history (its inverses were computed against the old replica).
+   */
+  rebase(replica: Replica, seq: number, epoch?: string): void {
+    let clock = this.saved.clock;
+    let newest = '';
+    for (const m of Object.values(replica.meta)) {
+      for (const h of Object.values(m.fields)) if (h > newest) newest = h;
+      if (m.deleted && m.deleted > newest) newest = m.deleted;
+    }
+    if (newest) clock = clockReceive(clock, newest, this.now());
+    this.saved = { ...this.saved, replica: this.pruned(applyOps(replica, this.saved.pending)), seq, clock,
+      epoch: epoch ?? this.saved.epoch, base: (this.saved.base ?? 0) + 1 };
+    this.undoStack = []; this.redoStack = [];
+    this.scheduleSave();
+    this.emit();
+  }
+
   /** Replace everything (first sync of a new device from /api/state). */
   reset(replica: Replica, seq: number): void {
-    this.saved = { ...this.saved, replica, seq, pending: [] };
+    this.saved = { ...this.saved, replica, seq, pending: [], base: (this.saved.base ?? 0) + 1 };
     this.undoStack = []; this.redoStack = [];
     this.scheduleSave();
     this.emit();
@@ -174,15 +207,49 @@ export class Store {
     if (disk.deviceId !== this.saved.deviceId) this.saved = { ...this.saved, deviceId: disk.deviceId };
     const mine = new Set(this.saved.pending.map((o) => o.hlc));
     const extra = disk.pending.filter((o) => !mine.has(o.hlc) && !this.acks.has(o.hlc));
+    const myBase = this.saved.base ?? 0, diskBase = disk.base ?? 0;
+    if (diskBase > myBase) {
+      // Another tab rebased onto the server's replica: adopt it, keeping this tab's unsent ops on top.
+      let clock = this.saved.clock;
+      for (const o of disk.pending) clock = clockReceive(clock, o.hlc, this.now());
+      if (disk.clock.ms > clock.ms) clock = { ...clock, ms: disk.clock.ms, counter: disk.clock.counter + 1 };
+      const diskHlcs = new Set(disk.pending.map((o) => o.hlc));
+      const own = this.saved.pending.filter((o) => !diskHlcs.has(o.hlc));
+      this.saved = { ...this.saved, clock, replica: this.pruned(applyOps(disk.replica, own)), pending: [...disk.pending.filter((o) => !this.acks.has(o.hlc)), ...own],
+        seq: disk.seq, epoch: disk.epoch, base: diskBase };
+      this.undoStack = []; this.redoStack = [];
+      return true;
+    }
+    if (diskBase < myBase) {
+      // This tab rebased after that save: the disk replica is older than the rebase, so only its unsent ops are taken.
+      let clock = this.saved.clock;
+      for (const o of extra) clock = clockReceive(clock, o.hlc, this.now());
+      this.saved = { ...this.saved, clock, replica: applyOps(this.saved.replica, extra), pending: [...this.saved.pending, ...extra] };
+      return extra.length > 0;
+    }
     if (!extra.length && disk.seq <= this.saved.seq && disk.clock.ms <= this.saved.clock.ms) return false;
     const advanced = extra.length > 0 || disk.seq > this.saved.seq;
     let clock = this.saved.clock;
     for (const o of extra) clock = clockReceive(clock, o.hlc, this.now());
     if (disk.clock.ms > clock.ms) clock = { ...clock, ms: disk.clock.ms, counter: disk.clock.counter + 1 };
-    this.saved = { ...this.saved, clock, replica: mergeReplicas(this.saved.replica, disk.replica),
-      pending: [...this.saved.pending, ...extra], seq: Math.max(this.saved.seq, disk.seq) };
+    this.saved = { ...this.saved, clock, replica: this.pruned(mergeReplicas(this.saved.replica, disk.replica)),
+      pending: [...this.saved.pending, ...extra], seq: Math.max(this.saved.seq, disk.seq), epoch: this.saved.epoch ?? disk.epoch };
     return advanced;
   }
+
+  /**
+   * Forgets tombstones past the device's retention. Called after each sync, since a long-running tab may never reopen
+   * the store; otherwise it would ignore a row the server re-creates under an id it pruned. Saves only when something went.
+   */
+  pruneTombstones(): void {
+    const replica = this.pruned(this.saved.replica);
+    if (replica === this.saved.replica) return;
+    this.saved = { ...this.saved, replica };
+    this.scheduleSave();
+  }
+
+  /** Drops tombstones older than the device keeps them (merging another tab's save would bring them back). */
+  private pruned(r: Replica): Replica { return pruneTombstones(r, hlcFloor(this.now() - CLIENT_TOMBSTONE_DAYS * DAY_MS)); }
 
   /** Another tab saved: merge its work in. */
   reloadFromDisk(): Promise<void> {

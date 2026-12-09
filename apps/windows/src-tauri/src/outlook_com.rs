@@ -15,6 +15,33 @@ pub fn read(_filter: &str, _own: &BTreeSet<String>) -> Result<Vec<DesktopEvent>,
     Err("Outlook 읽기는 Windows에서만 됩니다".into())
 }
 
+#[cfg(not(windows))]
+pub fn selected_mail() -> Option<(String, String)> {
+    None
+}
+
+#[cfg(not(windows))]
+pub fn open_mail(_entry_id: &str) -> Result<(), String> {
+    Err("Outlook 메일은 Windows에서만 열 수 있습니다".into())
+}
+
+/// The mail in front in desktop Outlook as (EntryID, subject): the open mail window's item, or the first selected
+/// item in the main window. None if it is not a mail or anything fails. Blocks on COM; call it on a helper thread.
+#[cfg(windows)]
+pub fn selected_mail() -> Option<(String, String)> {
+    imp::selected_mail()
+}
+
+/// Opens the mail with this EntryID in desktop Outlook. Only strict hex ids (see `shell_core::parse_mail_link`)
+/// are accepted. Blocks on COM; call it off the UI thread.
+#[cfg(windows)]
+pub fn open_mail(entry_id: &str) -> Result<(), String> {
+    if shell_core::mail_link(entry_id).is_none() {
+        return Err("메일 링크가 올바르지 않습니다".into());
+    }
+    imp::open_mail(entry_id)
+}
+
 /// Company events in the default calendar matching `filter` (an Items.Restrict filter), recurrences expanded.
 #[cfg(windows)]
 pub fn read(filter: &str, own: &BTreeSet<String>) -> Result<Vec<DesktopEvent>, String> {
@@ -54,6 +81,8 @@ mod imp {
     const OL_APPOINTMENT_CLASS: i32 = 26;
     const OL_MEETING_CANCELED: i32 = 5;
     const OL_MEETING_RECEIVED_AND_CANCELED: i32 = 7;
+    const OL_MAIL_CLASS: i32 = 43;
+    const OL_INSPECTOR_CLASS: i32 = 35;
     /// Enough for two months of a busy calendar; stops a runaway recurrence.
     const READ_LIMIT: usize = 5000;
 
@@ -205,6 +234,35 @@ mod imp {
         })
     }
 
+    pub fn selected_mail() -> Option<(String, String)> {
+        in_apartment(|| {
+            let win = application()?.get_obj("ActiveWindow")?;
+            // A mail open in its own window (Inspector) or the selection in the main window (Explorer).
+            let item = if win.get("Class")?.int() == Some(OL_INSPECTOR_CLASS) {
+                win.get_obj("CurrentItem")?
+            } else {
+                let sel = win.get_obj("Selection")?;
+                if sel.get("Count")?.int().unwrap_or(0) < 1 {
+                    return Err("선택한 항목이 없습니다".into());
+                }
+                sel.call_obj("Item", vec![Var::i4(1)])?
+            };
+            if item.get("Class")?.int() != Some(OL_MAIL_CLASS) {
+                return Err("메일이 아닙니다".into());
+            }
+            let subject = item.get("Subject").ok().and_then(|v| v.string()).map(|s| s.trim().to_string()).unwrap_or_default();
+            Ok((item.entry_id()?, subject))
+        })
+        .ok()
+    }
+
+    pub fn open_mail(entry_id: &str) -> Result<(), String> {
+        in_apartment(|| {
+            let session = application()?.get_obj("Session")?;
+            session.call_obj("GetItemFromID", vec![Var::bstr(entry_id)])?.call("Display", vec![]).map(drop)
+        })
+    }
+
     /// The item's `THINGS_PROP` user property, if it has one.
     fn things_prop(it: &Obj) -> Result<Option<Obj>, String> {
         Ok(it.get_obj("UserProperties")?.call("Find", vec![Var::bstr(THINGS_PROP)])?.object())
@@ -238,11 +296,16 @@ mod imp {
 
     /// Outlook's MAPI namespace, and the application object that owns it.
     fn open() -> Result<(Obj, Obj), String> {
-        let clsid = unsafe { CLSIDFromProgID(w!("Outlook.Application")) }.map_err(|_| "클래식 Outlook을 찾지 못했습니다(새 Outlook에서는 쓸 수 없습니다)".to_string())?;
-        let app: IDispatch = unsafe { CoCreateInstance(&clsid, None, CLSCTX_LOCAL_SERVER) }.map_err(|e| format!("Outlook을 열지 못했습니다: {}", e.message()))?;
-        let app = Obj(app);
+        let app = application()?;
         let ns = app.call_obj("GetNamespace", vec![Var::bstr("MAPI")])?;
         Ok((ns, app))
+    }
+
+    /// Outlook's application object (the running Outlook, or a new one if none is running).
+    fn application() -> Result<Obj, String> {
+        let clsid = unsafe { CLSIDFromProgID(w!("Outlook.Application")) }.map_err(|_| "클래식 Outlook을 찾지 못했습니다(새 Outlook에서는 쓸 수 없습니다)".to_string())?;
+        let app: IDispatch = unsafe { CoCreateInstance(&clsid, None, CLSCTX_LOCAL_SERVER) }.map_err(|e| format!("Outlook을 열지 못했습니다: {}", e.message()))?;
+        Ok(Obj(app))
     }
 
     struct Outlook {

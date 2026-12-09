@@ -74,17 +74,34 @@ fn open_main(app: &AppHandle, visible: bool) {
         .inner_size(1180.0, 800.0)
         .min_inner_size(420.0, 520.0)
         .visible(visible)
+        .on_navigation(mail_navigation)
         .build();
 }
 
-/// Opens quick entry for whatever page is in front (Chrome/Edge address and window title, best effort).
+/// Navigation guard for the app's windows: an `outlook-mail:` link opens that mail in desktop Outlook (on another
+/// thread, since COM can be slow) and the navigation is cancelled. Anything else navigates as usual.
+fn mail_navigation(url: &Url) -> bool {
+    let Some(id) = shell_core::parse_mail_link(url.as_str()) else {
+        return true;
+    };
+    let id = id.to_string();
+    std::thread::spawn(move || {
+        if let Err(e) = outlook_com::open_mail(&id) {
+            eprintln!("could not open the Outlook mail: {e}");
+        }
+    });
+    false
+}
+
+/// Opens quick entry for whatever page is in front (Chrome/Edge address, Outlook's selected mail and window title,
+/// best effort).
 fn show_quick(app: &AppHandle) {
     let Some(server) = server(app) else {
         show_main(app);
         return;
     };
     let page = active_url::active_page(Duration::from_millis(400));
-    let Ok(url) = Url::parse(&shell_core::quick_entry_url(&server, page.url.as_deref(), page.title.as_deref(), None)) else {
+    let Ok(url) = Url::parse(&shell_core::quick_entry_url(&server, page.url.as_deref(), page.title.as_deref(), page.link_title.as_deref())) else {
         return;
     };
     if let Some(w) = app.get_webview_window("quick") {
@@ -103,6 +120,7 @@ fn show_quick(app: &AppHandle) {
         .skip_taskbar(true)
         .center()
         .focused(true)
+        .on_navigation(mail_navigation)
         .build();
 }
 

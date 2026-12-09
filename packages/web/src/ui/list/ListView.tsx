@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useStoreInstance } from '../../store/useStore';
 import { TODO_MIME, getDragTodo, setDragTodo } from '../dragState';
 import { dropRow, rowTarget, useRowGestures } from '../gestures';
-import type { Todo } from '@todo/core';
+import { isWorkTodo, type Todo } from '@todo/core';
 import { TodoRow, type RowOptions } from './TodoRow';
 import { useUi } from '../uiState';
 import { TodoCard } from './TodoCard';
@@ -63,7 +63,7 @@ function ListRow({ todo: t, options, tabStop }: { todo: Todo; options?: RowOptio
     timeBlock: (date, min) => {
       const zone = localZone();
       addBlock(store, t.id, atMinutes(date, min, zone), zone);
-      ui.showToast(`${fmtMin(min)}에 시간을 잡았습니다${blockBusyNote(outlook, date, min, min + 60, zone)}`);
+      ui.showToast(`${fmtMin(min)}에 시간을 잡았습니다${blockBusyNote(outlook, date, min, min + 60, zone, isWorkTodo(store.replica.state, t))}`);
     },
   });
   const open = ui.openCard === t.id;

@@ -11,9 +11,10 @@ import { sealToken } from '../src/outlook/crypto';
 const Z = (s: string) => `${s}:00+09:00[Asia/Seoul]`;
 const wh: WorkHours = { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00', zone: 'Asia/Seoul' };
 const ev = (id: string, start: string, end: string, extra: Partial<CalendarEvent> = {}): CalendarEvent =>
-  ({ id, title: '치과 비밀', start: Z(start), end: Z(end), allDay: false, notes: '사적인 메모', location: '강남', alertMinutes: 10, outlookBusy: 'auto', ...extra });
-const state = (p: Partial<State>): State => ({ ...emptyReplica().state, ...p });
-const todo = (id: string, extra: Partial<Todo> = {}): Todo => ({ id, title: '보고서', notes: '', location: { kind: 'inbox' }, when: { kind: 'none' }, tagIds: [], checklist: [], reminders: [], status: 'open', order: 'a0', links: [], ...extra });
+  ({ id, title: '치과 비밀', start: Z(start), end: Z(end), allDay: false, notes: '사적인 메모', location: '강남', alertMinutes: 10, outlookBusy: 'auto', areaId: 'work', ...extra });
+/** The 업무 area: only its items are mirrored to Outlook. */
+const state = (p: Partial<State>): State => ({ ...emptyReplica().state, areas: [{ id: 'work', title: '업무', order: 'a0', tagIds: [] }], ...p });
+const todo = (id: string, extra: Partial<Todo> = {}): Todo => ({ id, title: '보고서', notes: '', location: { kind: 'area', areaId: 'work' }, when: { kind: 'none' }, tagIds: [], checklist: [], reminders: [], status: 'open', order: 'a0', links: [], ...extra });
 
 /** A fake Graph that keeps events in memory and records every write. */
 function fakeGraph() {
@@ -52,6 +53,22 @@ describe('busy mirroring', () => {
     const b2: TimeBlock = { id: 'b2', todoId: 't2', start: Z('2026-12-07T14:00'), end: Z('2026-12-07T15:00') };
     const s = state({ todos: [todo('t1'), todo('t2', { trashedAt: Z('2026-12-06T10:00') })], blocks: [b1, b2] });
     expect(wantedBusy(s, wh, ...window).map((w) => w.key)).toEqual(['block:b1']);
+  });
+
+  test('only 업무 items are wanted: personal events and to-dos stay off Outlook unless set to always', () => {
+    const blk = (id: string, todoId: string): TimeBlock => ({ id, todoId, start: Z('2026-12-07T14:00'), end: Z('2026-12-07T15:00') });
+    const s = state({
+      projects: [{ id: 'p', title: '보고', notes: '', areaId: 'work', when: { kind: 'none' }, tagIds: [], status: 'open', order: 'a0' }],
+      events: [ev('work', '2026-12-07T10:00', '2026-12-07T11:00'), ev('personal', '2026-12-07T10:00', '2026-12-07T11:00', { areaId: undefined }),
+        ev('home', '2026-12-07T10:00', '2026-12-07T11:00', { areaId: 'home' }), ev('forced', '2026-12-07T10:00', '2026-12-07T11:00', { areaId: undefined, outlookBusy: 'on' })],
+      todos: [todo('inArea'), todo('inProject', { location: { kind: 'project', projectId: 'p' } }), todo('inbox', { location: { kind: 'inbox' } }),
+        todo('home', { location: { kind: 'area', areaId: 'home' } })],
+      blocks: [blk('b1', 'inArea'), blk('b2', 'inProject'), blk('b3', 'inbox'), blk('b4', 'home')],
+    });
+    s.areas.push({ id: 'home', title: '개인', order: 'a1', tagIds: [] });
+    expect(wantedBusy(s, wh, ...window).map((w) => w.key).sort()).toEqual(['block:b1', 'block:b2', 'event:forced', 'event:work']);
+    // Without an area titled 업무 nothing is "auto" busy.
+    expect(wantedBusy({ ...s, areas: [] }, wh, ...window).map((w) => w.key)).toEqual(['event:forced']);
   });
 
   test('reconcile creates, moves and deletes Outlook events to match', async () => {

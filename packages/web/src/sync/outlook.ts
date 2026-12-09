@@ -46,15 +46,17 @@ export function useOutlook(): OutlookStatus | null {
 }
 
 /** True when saving this event puts a 바쁨 block on the work Outlook calendar (Outlook is linked here and the event falls in work hours). */
-export function marksOutlookBusy(o: OutlookStatus | null, desktopWriter: boolean, ev: CalendarEvent, zone: string): boolean {
+export function marksOutlookBusy(o: OutlookStatus | null, desktopWriter: boolean, ev: CalendarEvent, zone: string, work: boolean): boolean {
   if (!desktopWriter && (!o || o.level === null)) return false;
+  if (ev.outlookBusy === 'auto' && !work) return false; // only 업무 items go to the work calendar
   const wh: WorkHours = { ...(o?.settings?.workHours ?? DEFAULT_WORK_HOURS), zone };
   try { return shouldMarkBusy(ev, wh); } catch { return false; }
 }
 
 /** True when this event would be mirrored as busy but the connection cannot write to Outlook. */
-export function busyNotMirrored(o: OutlookStatus | null, ev: CalendarEvent, zone: string): boolean {
+export function busyNotMirrored(o: OutlookStatus | null, ev: CalendarEvent, zone: string, work: boolean): boolean {
   if (!o || o.level === null || o.canWrite) return false;
+  if (ev.outlookBusy === 'auto' && !work) return false;
   const wh: WorkHours = { ...(o.settings?.workHours ?? DEFAULT_WORK_HOURS), zone };
   try { return shouldMarkBusy(ev, wh); } catch { return false; }
 }

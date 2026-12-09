@@ -13,8 +13,9 @@ const SECRET = 'admin-secret-0123456789';
 const Z = (s: string) => `${s}:00+09:00[Asia/Seoul]`;
 const wh: WorkHours = { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00', zone: 'Asia/Seoul' };
 const ev = (id: string, start: string, end: string, extra: Partial<CalendarEvent> = {}): CalendarEvent =>
-  ({ id, title: '치과', start: Z(start), end: Z(end), allDay: false, notes: '', alertMinutes: null, outlookBusy: 'auto', ...extra });
-const state = (p: Partial<State>): State => ({ ...emptyReplica().state, ...p });
+  ({ id, title: '치과', start: Z(start), end: Z(end), allDay: false, notes: '', alertMinutes: null, outlookBusy: 'auto', areaId: 'work', ...extra });
+/** The 업무 area: only its items are mirrored to Outlook. */
+const state = (p: Partial<State>): State => ({ ...emptyReplica().state, areas: [{ id: 'work', title: '업무', order: 'a0', tagIds: [] }], ...p });
 const window = ['2026-12-01', '2026-12-31'] as const;
 const db = () => { const d = openDb(':memory:'); ensureOutlookTables(d); return d; };
 
@@ -55,6 +56,7 @@ function setup(ms: ReturnType<typeof fakeMs>, tokens = { access: 'a', refresh: '
   const deps: OutlookDeps = { db: d, hub, adminSecret: SECRET, cfg: { clientId: 'c', tenant: 'organizations', redirectUri: 'https://x/cb' }, fetchImpl: ms.fetchImpl, now: () => now, zone: 'Asia/Seoul' };
   ensureOutlookTables(d);
   saveConn(d, { level: 1, status: 'ok', sealed: sealToken(SECRET, tokens) });
+  hub.append('pc', [{ kind: 'put', collection: 'areas', id: 'work', hlc: '000000000000001-00000-pc', fields: { id: 'work', title: '업무', order: 'a0', tagIds: [] } }]);
   const app = createApp({ db: d, hub, adminSecret: SECRET, now: () => now, extend: (a) => outlookRoutes(deps)(a) });
   const call = (method: string, path: string, body?: unknown, token?: string) =>
     app.request(path, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });

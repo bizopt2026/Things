@@ -34,6 +34,8 @@ export type OutlookBusy = 'auto' | 'on' | 'off';
 export interface CalendarEvent {
   id: Id; title: string; start: ZonedStr; end: ZonedStr; allDay: boolean; location?: string;
   notes: string; repeat?: EventRepeat; alertMinutes: number | null; outlookBusy: OutlookBusy;
+  /** The area the event belongs to (e.g. 업무): with outlookBusy 'auto', only work-area events are mirrored as busy. Null once cleared. */
+  areaId?: Id | null;
   /** Soft delete, so deleting is undoable and syncs. */
   trashedAt?: ZonedStr;
 }

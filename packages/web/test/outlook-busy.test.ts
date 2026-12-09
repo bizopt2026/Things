@@ -9,12 +9,16 @@ const linked: OutlookStatus = { graphConfigured: true, level: 2, status: 'ok', l
 const tue15 = ev('2026-12-08T15:00:00', '2026-12-08T16:00:00');
 
 describe('marksOutlookBusy (quick entry disclosure)', () => {
-  it('is true for a work-hours event when Outlook is linked', () => expect(marksOutlookBusy(linked, false, tue15, zone)).toBe(true));
-  it('is false outside work hours', () => expect(marksOutlookBusy(linked, false, ev('2026-12-08T19:00:00', '2026-12-08T20:00:00'), zone)).toBe(false));
-  it('is false on a weekend', () => expect(marksOutlookBusy(linked, false, ev('2026-12-12T14:00:00', '2026-12-12T15:00:00'), zone)).toBe(false));
+  it('is true for a work-hours event when Outlook is linked', () => expect(marksOutlookBusy(linked, false, tue15, zone, true)).toBe(true));
+  it('is false outside work hours', () => expect(marksOutlookBusy(linked, false, ev('2026-12-08T19:00:00', '2026-12-08T20:00:00'), zone, true)).toBe(false));
+  it('is false on a weekend', () => expect(marksOutlookBusy(linked, false, ev('2026-12-12T14:00:00', '2026-12-12T15:00:00'), zone, true)).toBe(false));
   it('is false when Outlook is not linked here', () => {
-    expect(marksOutlookBusy(null, false, tue15, zone)).toBe(false);
-    expect(marksOutlookBusy({ ...linked, level: null }, false, tue15, zone)).toBe(false);
+    expect(marksOutlookBusy(null, false, tue15, zone, true)).toBe(false);
+    expect(marksOutlookBusy({ ...linked, level: null }, false, tue15, zone, true)).toBe(false);
   });
-  it('is true when the Windows app writes busy from desktop Outlook', () => expect(marksOutlookBusy(null, true, tue15, zone)).toBe(true));
+  it('is false for a non-업무 item unless set to always', () => {
+    expect(marksOutlookBusy(linked, false, tue15, zone, false)).toBe(false);
+    expect(marksOutlookBusy(linked, false, { ...tue15, outlookBusy: 'on' }, zone, false)).toBe(true);
+  });
+  it('is true when the Windows app writes busy from desktop Outlook', () => expect(marksOutlookBusy(null, true, tue15, zone, true)).toBe(true));
 });

@@ -149,3 +149,27 @@ test('a long-running device prunes old tombstones after a sync', async () => {
   await c.syncNow();
   expect(a.replica.meta['external:o:1']).toBeUndefined();
 });
+
+test('a reset does not revive a row the server forgot, and keeps a brand-new to-do', async () => {
+  const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } });
+  const row = { kind: 'put' as const, collection: 'todos' as const, id: 'gone', hlc: '000000000000005-00000-S',
+    fields: { title: '지워짐', notes: '', location: { kind: 'inbox' }, when: { kind: 'none' }, tagIds: [], checklist: [], reminders: [], status: 'open', order: 'a0', links: [] } };
+  const a = await Store.open(memoryPersist());
+  a.receive([row], 3);
+  updateTodo(a, 'gone', { title: '고침' });
+  const fresh = createTodo(a, { title: '새 할 일' });
+  const sent: Op[][] = [];
+  let syncs = 0;
+  const fetchImpl = (async (url: string, init?: RequestInit) => {
+    if (new URL(url).pathname === '/api/state') return json({ seq: 40, replica: emptyReplica(), epoch: 'e' });
+    if (syncs++ === 0) return json({ reset: true });
+    sent.push(JSON.parse(String(init!.body)).ops);
+    return json({ seq: 41, ops: [], more: false, epoch: 'e' });
+  }) as typeof fetch;
+  const c = createSyncClient(a, { server: 'http://x', token: 't', deviceId: 'd' }, fetchImpl);
+  await c.syncNow();
+  expect(sent[0]!.map((o) => o.id)).toEqual([fresh]);
+  expect(a.replica.state.todos.map((t) => t.id)).toEqual([fresh]);
+  expect(a.replica.meta['todos:gone']).toBeUndefined();
+  expect(a.pending).toEqual([]);
+});

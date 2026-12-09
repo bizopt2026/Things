@@ -52,6 +52,24 @@ function invert(r: Replica, op: OpDraft & { kind: 'put' }): OpDraft {
   return { kind: 'put', collection: op.collection, id: op.id, fields };
 }
 
+/**
+ * Unsent ops still worth re-applying on top of `next` (a server replica, or one rebased onto it). An op is dropped when its
+ * row is unknown to `next` but `prev` knew it from the server (some stamp there is not one of the pending ops'): the
+ * server deleted that row and forgot it, and re-applying the edit would revive a partial row. Rows that only pending ops
+ * created (new to-dos) are kept.
+ */
+function survivingPending(prev: Replica, next: Replica, pending: Op[]): Op[] {
+  const mine = new Set(pending.map((o) => o.hlc));
+  return pending.filter((o) => {
+    const key = `${o.collection}:${o.id}`;
+    if (next.meta[key]) return true;
+    const old = prev.meta[key];
+    if (!old) return true;
+    const stamps = [...Object.values(old.fields), ...(old.deleted ? [old.deleted] : [])];
+    return stamps.every((h) => mine.has(h));
+  });
+}
+
 export class Store {
   private listeners = new Set<() => void>();
   private undoStack: Entry[] = [];
@@ -180,8 +198,9 @@ export class Store {
       if (m.deleted && m.deleted > newest) newest = m.deleted;
     }
     if (newest) clock = clockReceive(clock, newest, this.now());
-    this.saved = { ...this.saved, replica: this.pruned(applyOps(replica, this.saved.pending)), seq, clock,
-      epoch: epoch ?? this.saved.epoch, base: (this.saved.base ?? 0) + 1 };
+    const pending = survivingPending(this.saved.replica, replica, this.saved.pending);
+    this.saved = { ...this.saved, replica: this.pruned(applyOps(replica, pending)), pending, seq, clock,
+      epoch: epoch ?? this.saved.epoch, base: this.nextBase() };
     this.undoStack = []; this.redoStack = [];
     this.scheduleSave();
     this.emit();
@@ -189,7 +208,7 @@ export class Store {
 
   /** Replace everything (first sync of a new device from /api/state). */
   reset(replica: Replica, seq: number): void {
-    this.saved = { ...this.saved, replica, seq, pending: [], base: (this.saved.base ?? 0) + 1 };
+    this.saved = { ...this.saved, replica, seq, pending: [], base: this.nextBase() };
     this.undoStack = []; this.redoStack = [];
     this.scheduleSave();
     this.emit();
@@ -214,7 +233,7 @@ export class Store {
       for (const o of disk.pending) clock = clockReceive(clock, o.hlc, this.now());
       if (disk.clock.ms > clock.ms) clock = { ...clock, ms: disk.clock.ms, counter: disk.clock.counter + 1 };
       const diskHlcs = new Set(disk.pending.map((o) => o.hlc));
-      const own = this.saved.pending.filter((o) => !diskHlcs.has(o.hlc));
+      const own = survivingPending(this.saved.replica, disk.replica, this.saved.pending.filter((o) => !diskHlcs.has(o.hlc)));
       this.saved = { ...this.saved, clock, replica: this.pruned(applyOps(disk.replica, own)), pending: [...disk.pending.filter((o) => !this.acks.has(o.hlc)), ...own],
         seq: disk.seq, epoch: disk.epoch, base: diskBase };
       this.undoStack = []; this.redoStack = [];
@@ -222,10 +241,11 @@ export class Store {
     }
     if (diskBase < myBase) {
       // This tab rebased after that save: the disk replica is older than the rebase, so only its unsent ops are taken.
+      const extraKept = survivingPending(disk.replica, this.saved.replica, extra);
       let clock = this.saved.clock;
       for (const o of extra) clock = clockReceive(clock, o.hlc, this.now());
-      this.saved = { ...this.saved, clock, replica: applyOps(this.saved.replica, extra), pending: [...this.saved.pending, ...extra] };
-      return extra.length > 0;
+      this.saved = { ...this.saved, clock, replica: applyOps(this.saved.replica, extraKept), pending: [...this.saved.pending, ...extraKept] };
+      return extraKept.length > 0;
     }
     if (!extra.length && disk.seq <= this.saved.seq && disk.clock.ms <= this.saved.clock.ms) return false;
     const advanced = extra.length > 0 || disk.seq > this.saved.seq;
@@ -247,6 +267,9 @@ export class Store {
     this.saved = { ...this.saved, replica };
     this.scheduleSave();
   }
+
+  /** A rebase generation above any earlier one, even one another tab minted from the same old value. */
+  private nextBase(): number { return Math.max((this.saved.base ?? 0) + 1, this.now()); }
 
   /** Drops tombstones older than the device keeps them (merging another tab's save would bring them back). */
   private pruned(r: Replica): Replica { return pruneTombstones(r, hlcFloor(this.now() - CLIENT_TOMBSTONE_DAYS * DAY_MS)); }

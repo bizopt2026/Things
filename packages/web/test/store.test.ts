@@ -213,4 +213,19 @@ describe('tombstone pruning and rebase', () => {
     expect(a.replica.state.todos.map((t) => t.id).sort()).toEqual([fromB, fromB2, 'r1'].sort());
     expect(a.pending).toHaveLength(2);
   });
+
+  test('the later of two tabs\' rebases wins in both tabs', async () => {
+    const p = persist();
+    let now = 10 * DAY;
+    const a = await Store.open(p, () => now);
+    const b = await Store.open(p, () => now);
+    a.rebase(applyOps(emptyReplica(), [todo('fromA', 'a', 2 * DAY)]), 50);
+    await a.flush();
+    now += 5;
+    b.rebase(applyOps(emptyReplica(), [todo('fromB', 'b', 2 * DAY)]), 60);
+    await b.flush();
+    await a.reloadFromDisk();
+    expect(a.replica.state.todos.map((t) => t.id)).toEqual(['fromB']);
+    expect(a.seq).toBe(60);
+  });
 });

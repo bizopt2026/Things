@@ -106,3 +106,11 @@ test('card footer uses one chip style for tags too', async ({ page }) => {
   await expect(page.locator('.card .chips .chip', { hasText: '집' })).toBeVisible();
   await expect(page.locator('.card .tag-pill')).toHaveCount(0);
 });
+
+test('settings has no ＋ button; leaving settings brings it back', async ({ page }) => {
+  await freshApp(page, '/settings');
+  await expect(page.getByRole('heading', { name: '설정' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '새 할 일 추가' })).toHaveCount(0);
+  await page.goto('/inbox');
+  await expect(page.getByRole('button', { name: '새 할 일 추가' })).toBeVisible();
+});

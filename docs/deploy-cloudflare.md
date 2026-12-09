@@ -9,8 +9,8 @@ PC를 켜 둘 필요가 없고 도메인도 필요 없습니다. Cloudflare 무�
 | 실시간 동기화 | WebSocket (Hibernation API) |
 | 마감·리마인더 알림 | 1분마다 도는 Cron Trigger와 Web Push |
 | Outlook 가져오기 | 같은 Cron에서 15분마다 실행 |
-| 일일 백업 | 같은 Cron에서 하루 한 번 R2 버킷에 저장 (선택, 아래 “백업”) |
 | 카카오 톡캘린더 가져오기 | 같은 Cron에서 15분마다 실행 |
+| 일일 백업 | 같은 Cron에서 하루 한 번 R2 버킷에 저장 (선택, 아래 “백업”) |
 
 주소는 `https://things.<계정이름>.workers.dev`입니다. 서버 코드는 Node 서버와 같고, Cloudflare 진입점은 `packages/server/worker/index.ts`, 설정은 저장소 루트의 `wrangler.jsonc`에 있습니다.
 
@@ -102,10 +102,10 @@ Durable Object 저장소는 Cloudflare가 지난 30일 안의 시점으로 되�
 
 ### 버킷 만들기 (배포 전에 한 번)
 
-`wrangler.jsonc`에 `BACKUPS` 버킷 연결이 들어 있습니다. **버킷이 없으면 배포가 실패하므로** 아래 순서를 지키세요.
+`wrangler.jsonc`에 `BACKUPS` 버킷 연결이 들어 있습니다. **계정에서 R2를 켜지 않은 채 배포하면 배포가 실패합니다**(버킷 자체는 없으면 배포할 때 자동으로 만들어집니다). 배포가 실패해도 이전 버전은 그대로 돌아갑니다. 아래 순서를 지키세요.
 
 1. 대시보드 **R2 Object Storage**에서 R2를 켭니다. 무료 범위만 써도 결제 수단 등록을 요구할 수 있습니다.
-2. 버킷을 만듭니다. 대시보드 **Create bucket**에서 이름 `things-backups`로 만들거나, 터미널에서:
+2. (선택) 버킷을 미리 만듭니다. 대시보드 **Create bucket**에서 이름 `things-backups`로 만들거나, 터미널에서:
    ```bash
    npx wrangler login
    npx wrangler r2 bucket create things-backups

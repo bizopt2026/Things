@@ -188,6 +188,7 @@ export class TodoServer extends DurableObject<Env> {
     catch (e) { this.snapshotSeq = before; return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 400 }); }
     // Restart once this response is out: drops the WebSockets and starts clean from the new snapshot.
     // Devices reset on their next sync (new epoch); their unsent edits are kept and resent.
+    // Restart after the response is out. abort() throws inside the timer, so one error line per restore is expected.
     setTimeout(() => this.ctx.abort('restored from backup'), 0);
     return Response.json({ ok: true, key: body.key, seq });
   }

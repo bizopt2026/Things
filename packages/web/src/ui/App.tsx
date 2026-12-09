@@ -91,7 +91,8 @@ export function App() {
     <div className="app">
       {isWide && <Sidebar />}
       <main className="main" onClick={(e) => { if (e.target === e.currentTarget) { ui.select(null); ui.setOpenCard(null); } }}><ErrorBoundary key={route.path} label="이 화면">{page}</ErrorBoundary></main>
-      {!isWide && !ui.selecting && !ui.openCard && !ui.whenSheet && <MagicPlus />}
+      {/* No ＋ on 설정: nothing to add there, and it covered the last rows. */}
+      {!isWide && a !== 'settings' && !ui.selecting && !ui.openCard && !ui.whenSheet && <MagicPlus />}
       <SelectionBar />
       {ui.whenSheet && <WhenSheet ids={ui.whenSheet} onClose={() => ui.setWhenSheet(null)} />}
       <QuickEntry />

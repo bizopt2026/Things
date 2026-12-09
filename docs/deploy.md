@@ -56,6 +56,8 @@ npx wrangler secret put ADMIN_SECRET   # 16자 이상 입력
 
 단축어 앱에서 “URL 열기: `https://things.<계정이름>.workers.dev/add?title=…`”로 빠른 입력 단축어를 만들 수 있습니다. 단축어는 Safari로 열리므로 Safari 쪽도 동기화를 연결해 두세요(연결 안 된 Safari에서 열면 화면에 안내가 뜹니다).
 
+Safari를 열지 않고 보내려면 설정 → 단축어 입력에서 열쇠를 만들어 `POST /api/quick`으로 보냅니다. 회의 녹음 전사본을 솔박스 메모함까지 보내는 단축어는 [meeting-shortcut.md](meeting-shortcut.md)에 있습니다.
+
 ### Windows
 
 Windows 앱(Tauri 껍데기) 설치 파일은 `https://<주소>/download/ddingz-windows-setup.exe`나 GitHub Actions `windows-shell` 산출물입니다. 설치가 막히면 Chrome 웹앱만 씁니다. 자세한 확인 순서는 [M0 점검표](m0-company-environment-checklist.md).

@@ -113,3 +113,37 @@ test('a put arriving in a sync for a tombstoned row still answers normally', asy
   const r = await call('/api/sync', { since: 2, ops: [put('x', 'again', NOW)] }, a.token);
   expect(r).toMatchObject({ seq: 2, ops: [], more: false });
 });
+
+test('compaction matches ids that contain a colon', () => {
+  const { db, hub } = setup();
+  const ext = (id: string, ms: number, kind: 'put' | 'del') => (kind === 'put'
+    ? { kind, collection: 'external' as const, id, fields: { title: 'e' }, hlc: hlc(ms) }
+    : { kind, collection: 'external' as const, id, hlc: hlc(ms) });
+  hub.append('d', [ext('o:abc', NOW - 90 * DAY, 'put'), ext('o:abc', NOW - 61 * DAY, 'del'), ext('o:abcd', NOW - 90 * DAY, 'put')]);
+  expect(compactLog(db, hub, NOW)).toEqual({ removedOps: 2, prunedTombstones: 1 });
+  expect(opIds(db)).toEqual(['put:o:abcd']);
+  expect(db.kvGet('compacted_through')).toBe('2');
+});
+
+test('compaction of many rows runs in one pass', () => {
+  const { db, hub } = setup();
+  const ops = [];
+  for (let i = 0; i < 3000; i++) {
+    for (let j = 0; j < 9; j++) ops.push(put(`r${i}`, `v${j}`, NOW - 90 * DAY + j));
+    ops.push(del(`r${i}`, NOW - 61 * DAY));
+  }
+  hub.append('d', ops);
+  const t = performance.now();
+  expect(compactLog(db, hub, NOW)).toEqual({ removedOps: 30_000, prunedTombstones: 3000 });
+  expect(performance.now() - t).toBeLessThan(2000);
+  expect(db.opsSince(0, 10)).toEqual([]);
+  expect(db.kvGet('compacted_through')).toBe('30000');
+});
+
+test('a device ahead of the server (wiped database) answers reset', async () => {
+  const { hub, call, register } = setup();
+  const a = await register();
+  hub.append('d', [put('k', 'k', NOW)]);
+  expect(await call('/api/sync', { since: 5, ops: [] }, a.token)).toEqual({ reset: true });
+  expect((await call('/api/sync', { since: 1, ops: [] }, a.token)).reset).toBeUndefined();
+});

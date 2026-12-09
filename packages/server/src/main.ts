@@ -70,7 +70,6 @@ setInterval(() => { if (++minute % 15 === 0) { void runOutlook(); void runKakao(
 setTimeout(() => { void runAlerts(); setInterval(runAlerts, 60_000); }, 60_000 - (Date.now() % 60_000));
 const backup = () => backupDb(db, join(dataDir, 'backups'), new Date()).catch((e) => console.error('backup', e));
 const compact = () => { try { compactLog(db, hub, Date.now()); } catch (e) { console.error('compact', e); } };
-backup();
-compact();
+void backup().then(compact);
 setInterval(() => { void backup().then(compact); }, 24 * 3600_000);
 console.log(`todo server on :${port}${webDir ? ` serving ${webDir}` : ''}`);

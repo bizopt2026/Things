@@ -82,6 +82,23 @@ test('/add?close=1 saves before the window closes', async ({ page, context }) =>
 });
 
 
+test('in the Windows app, /add?close=1 asks the shell to hide the window once saved', async ({ page, context }) => {
+  await freshApp(page, '/inbox');
+  const popup = await context.newPage();
+  await popup.addInitScript(() => {
+    const w = window as unknown as { __calls: string[]; __TAURI_INTERNALS__: unknown };
+    w.__calls = [];
+    w.__TAURI_INTERNALS__ = { invoke: async (cmd: string) => { w.__calls.push(cmd); return null; } };
+  });
+  await popup.goto('/add?title=%EC%B0%BD%20%EB%8B%AB%EA%B8%B0&close=1');
+  await popup.waitForFunction(() => (window as unknown as { __todo?: unknown }).__todo);
+  await popup.evaluate(() => { window.close = () => { (window as unknown as { __closed: boolean }).__closed = true; }; });
+  await popup.keyboard.press('Enter');
+  await popup.waitForFunction(() => (window as unknown as { __calls: string[] }).__calls.includes('close_quick'));
+  expect(await popup.evaluate(() => (window as unknown as { __closed?: boolean }).__closed)).toBeUndefined();
+});
+
+
 test('rows are draggable with a mouse', async ({ page }) => {
   await freshApp(page, '/inbox');
   await seed(page, `a.createTodo(store, { title: '끌기' });`);

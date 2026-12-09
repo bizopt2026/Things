@@ -163,6 +163,15 @@ fn notify(app: AppHandle, webview: tauri::Webview, title: String, body: String, 
     app.notification().builder().title(title).body(body).show().map_err(|e| e.to_string())
 }
 
+/// Hides the quick entry window once its item is saved. WebView2 ignores `window.close()` in a window the page did
+/// not open, which left an empty white window on screen.
+#[tauri::command]
+fn close_quick(webview: tauri::Webview) {
+    if webview.label() == "quick" {
+        let _ = webview.window().hide();
+    }
+}
+
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "열기", true, None::<&str>)?;
     let quick = MenuItem::with_id(app, "quick", "빠른 입력", true, None::<&str>)?;
@@ -222,7 +231,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![set_server, outlook::outlook_busy_sync, outlook::outlook_read_events, notify])
+        .invoke_handler(tauri::generate_handler![set_server, outlook::outlook_busy_sync, outlook::outlook_read_events, notify, close_quick])
         .setup(|app| {
             let handle = app.handle().clone();
             let cfg = load_config(&handle);

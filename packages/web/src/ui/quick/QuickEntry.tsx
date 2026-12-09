@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { motion } from 'motion/react';
 import { DEFAULT_EVENT_ALERT_MINUTES, isWorkTodo, toZoned, workArea, type Todo } from '@todo/core';
 import { useReplica, useStoreInstance } from '../../store/useStore';
+import { desktopInvoke } from '../../sync/desktopOutlook';
 import { createEvent, createTodo, createTodoWithBlock } from '../../store/actions';
 import { useRoute, navigate, type Route } from '../Router';
 import { newTodoInit } from '../pages';
@@ -42,6 +43,11 @@ function target(route: Route) {
 async function closeWhenSaved(store: ReturnType<typeof useStoreInstance>) {
   try { await store.flush(); } catch { return; } // keep the window open: the item is not saved yet
   const sync = getSyncClient();
+  // The Windows app hides its quick window (WebView2 ignores window.close() there); the hidden page keeps syncing.
+  const invoke = desktopInvoke();
+  if (invoke) {
+    try { await invoke('close_quick'); void sync?.syncNow(); return; } catch { /* older Windows app: fall through */ }
+  }
   if (sync) await Promise.race([sync.syncNow(), new Promise((r) => setTimeout(r, 3000))]);
   window.close();
 }

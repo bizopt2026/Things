@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "quick",
+  "description": "The server's quick entry page may hide its own window once the item is saved.",
+  "windows": ["quick"],
+  "remote": { "urls": ["https://*", "http://*"] },
+  "permissions": ["allow-close-quick"]
+}

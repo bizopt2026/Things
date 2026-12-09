@@ -56,10 +56,14 @@ export function parseBackup(text: string): BackupFile {
  * `log_start` is set past every seq handed out so far: any device whose `since` is below it, a fresh one at 0
  * included, is told to reset and reloads /api/state (the cleared log can no longer bring it up to date).
  * Edits synced after the backup are lost; ops a device has not sent yet are kept and resent after its reset.
- * The log no longer holds the state, so the caller must persist the replica (the Worker's snapshot) before a restart.
+ * The log no longer holds the state, so a caller that restarts from a snapshot passes `persist`: it runs inside the
+ * same transaction with the restored replica and the new seq, so the cleared log, the new epoch and the saved replica
+ * commit together (if `persist` throws, nothing changes). Without it the restored state lives only in memory.
  * Connected clients are not notified; they reset on their next sync.
  */
-export async function restoreFromBucket(db: Db, hub: Hub, bucket: Bucket, key: string): Promise<{ seq: number }> {
+export async function restoreFromBucket(
+  db: Db, hub: Hub, bucket: Bucket, key: string, persist?: (replica: Replica, seq: number) => void,
+): Promise<{ seq: number }> {
   if (!KEY.test(key)) throw new Error('not a backup key');
   const text = await bucket.get(key);
   if (text === null) throw new Error('backup not found');
@@ -72,6 +76,7 @@ export async function restoreFromBucket(db: Db, hub: Hub, bucket: Bucket, key: s
     db.kvSet('log_start', String(start));
     db.kvSet('compacted_through', String(start));
     db.kvSet('sync_epoch', randomBytes(9).toString('base64url'));
+    persist?.(replica, start);
   });
   hub.replace(replica);
   return { seq: db.lastSeq() };

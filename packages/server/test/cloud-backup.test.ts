@@ -156,3 +156,30 @@ test('restore rejects a file that is not a backup', async () => {
   expect(db.opsSince(0, 10).length).toBe(1);
   expect(syncEpoch(db)).toBe(epoch);
 });
+
+test('restore persists the replica in the same transaction, and a failing persist changes nothing', async () => {
+  const { db, hub } = setup();
+  const { bucket } = memBucket();
+  hub.append('d', [put('a', 'backed up')]);
+  const key = (await backupToBucket(db, hub, bucket, new Date(NOW)))!;
+  hub.append('d', [put('b', 'after backup')]);
+  const epochBefore = syncEpoch(db);
+  const seqBefore = db.lastSeq();
+
+  // A persist that fails rolls the whole restore back: log, epoch and state are as before.
+  await expect(restoreFromBucket(db, hub, bucket, key, () => { db.kvSet('snap', 'half'); throw new Error('disk full'); })).rejects.toThrow('disk full');
+  expect(db.kvGet('snap')).toBeUndefined();
+  expect(syncEpoch(db)).toBe(epochBefore);
+  expect(db.lastSeq()).toBe(seqBefore);
+  expect(db.opsSince(0, 100)).toHaveLength(2);
+  expect(titles(hub)).toEqual(['after backup', 'backed up']);
+
+  // A persist that succeeds sees the restored replica and the new seq, with the log already cleared.
+  let seen: { titles: string[]; seq: number; ops: number } | undefined;
+  const { seq } = await restoreFromBucket(db, hub, bucket, key, (replica, s) => {
+    db.kvSet('snap', JSON.stringify(replica));
+    seen = { titles: replica.state.todos.map((t) => t.title as string), seq: s, ops: db.opsSince(0, 100).length };
+  });
+  expect(seen).toEqual({ titles: ['backed up'], seq, ops: 0 });
+  expect(JSON.parse(db.kvGet('snap')!)).toEqual(hub.replica());
+});

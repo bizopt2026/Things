@@ -15,6 +15,9 @@
   "durable_objects": { "bindings": [{ "name": "TODO", "class_name": "TodoServer" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TodoServer"] }],
   "triggers": { "crons": ["* * * * *"] },
+  // Daily backup (optional). Create the bucket before deploying, or the deploy fails: `npx wrangler r2 bucket create things-backups`.
+  // Not inherited by `previews`, so branch previews run without backups.
+  "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "things-backups" }],
   // KAKAO_CLIENT_ID is Kakao's REST API key: public (it appears in the sign-in URL), so it lives here, not as a secret.
   "vars": { "TIME_ZONE": "Asia/Seoul", "KAKAO_CLIENT_ID": "f06ba2453cb7b4fc0a6601878408bf98" },
   // Branch builds run `wrangler preview`, which needs this block. Preview-safe: a time zone, no production resources.

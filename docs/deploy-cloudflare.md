@@ -9,6 +9,7 @@ PC를 켜 둘 필요가 없고 도메인도 필요 없습니다. Cloudflare 무�
 | 실시간 동기화 | WebSocket (Hibernation API) |
 | 마감·리마인더 알림 | 1분마다 도는 Cron Trigger와 Web Push |
 | Outlook 가져오기 | 같은 Cron에서 15분마다 실행 |
+| 일일 백업 | 같은 Cron에서 하루 한 번 R2 버킷에 저장 (선택, 아래 “백업”) |
 | 카카오 톡캘린더 가져오기 | 같은 Cron에서 15분마다 실행 |
 
 주소는 `https://things.<계정이름>.workers.dev`입니다. 서버 코드는 Node 서버와 같고, Cloudflare 진입점은 `packages/server/worker/index.ts`, 설정은 저장소 루트의 `wrangler.jsonc`에 있습니다.
@@ -96,6 +97,47 @@ npx wrangler secret put KAKAO_CLIENT_SECRET --name things
 ## 백업
 
 Durable Object 저장소는 Cloudflare가 지난 30일 안의 시점으로 되돌릴 수 있습니다(Point-in-time recovery). 기기에도 전체 사본이 있으므로, 서버 데이터가 사라져도 기기를 다시 연결하면 다시 올라갑니다.
+
+여기에 더해 서버는 하루 한 번(UTC 날짜 기준, 첫 Cron에서) 할 일 전체를 R2 버킷 `things-backups`에 `backups/todo-YYYY-MM-DD.json`으로 저장하고 최근 7개만 남깁니다. 동기화되는 데이터만 들어갑니다. Outlook·카카오 토큰, 설정, 기기 목록은 넣지 않습니다. 무료 범위(10GB) 안입니다. 백업이 실패하면 로그에 남기고 알림·동기화는 그대로 돕니다.
+
+### 버킷 만들기 (배포 전에 한 번)
+
+`wrangler.jsonc`에 `BACKUPS` 버킷 연결이 들어 있습니다. **버킷이 없으면 배포가 실패하므로** 아래 순서를 지키세요.
+
+1. 대시보드 **R2 Object Storage**에서 R2를 켭니다. 무료 범위만 써도 결제 수단 등록을 요구할 수 있습니다.
+2. 버킷을 만듭니다. 대시보드 **Create bucket**에서 이름 `things-backups`로 만들거나, 터미널에서:
+   ```bash
+   npx wrangler login
+   npx wrangler r2 bucket create things-backups
+   ```
+3. 다시 배포합니다(방법 A는 `main`에 푸시하거나 대시보드에서 **Retry deployment**, 방법 B는 `npx wrangler deploy`).
+4. 확인: `npx wrangler r2 bucket list`에 `things-backups`가 보이고, 배포 뒤 첫 Cron(1분 안)이 지나면 대시보드 버킷 화면이나 아래 목록 API에 `backups/todo-<오늘 UTC 날짜>.json`이 보이면 됩니다.
+
+R2를 쓰지 않으려면 `wrangler.jsonc`에서 `r2_buckets` 줄을 지우고 배포하세요. 백업만 꺼지고 나머지는 그대로입니다. 브랜치 미리보기(`previews`)에는 버킷이 연결되지 않아 백업하지 않습니다.
+
+### 백업 목록과 복원
+
+두 요청 모두 기기 토큰 대신 `x-admin-secret` 헤더에 `ADMIN_SECRET`을 넣습니다. 틀린 값이 계속되면 기기 연결과 같은 잠금이 걸립니다. 버킷이 연결되지 않았으면 `501`을 돌려줍니다.
+
+```bash
+URL=https://things.<계정이름>.workers.dev
+# 목록
+curl -H "x-admin-secret: <ADMIN_SECRET>" "$URL/api/backup/list"
+# {"keys":["backups/todo-2026-12-08.json","backups/todo-2026-12-09.json"]}
+
+# 복원
+curl -X POST -H "x-admin-secret: <ADMIN_SECRET>" -H "content-type: application/json" \
+  -d '{"key":"backups/todo-2026-12-08.json"}' "$URL/api/backup/restore"
+# {"ok":true,"key":"backups/todo-2026-12-08.json","seq":1234}
+```
+
+복원하면 서버 상태를 그 백업으로 바꾸고, 기록(op log)을 비우고, 동기화 세대(epoch)를 새로 만든 뒤 서버를 다시 시작합니다. 이때 열린 실시간 연결이 끊기고, 각 기기는 다음 동기화(1분 안, 앱으로 돌아올 때, 또는 다음 편집)에서 서버 상태를 다시 받습니다.
+
+**잃는 것과 남는 것**
+
+- 잃습니다: 그 백업 이후 서버에 동기화된 모든 편집(다른 기기에서 한 것 포함).
+- 남습니다: 복원 시점에 기기에서 아직 보내지 않은 편집. 기기가 서버 상태를 다시 받은 뒤 다시 보냅니다.
+- 그대로: Outlook·카카오 연결, 설정, 연결된 기기 목록(백업에 들어 있지 않으므로 바뀌지 않습니다).
 
 ## 로컬에서 Cloudflare 런타임으로 실행
 

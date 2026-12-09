@@ -187,6 +187,21 @@ describe('kakao import', () => {
     expect(rows.map((r) => r.start).sort()).toEqual(['2026-12-08T10:00:00+09:00[Asia/Seoul]', '2026-12-15T10:00:00+09:00[Asia/Seoul]']);
   });
 
+  test("re-import keeps the user's outlookBusy", () => {
+    const s = setup();
+    const ev = (start: string, end: string) => ({ title: '치과', start, end, allDay: false, sourceId: 'keep1|x' });
+    importExternal(s.hub, [ev('2026-12-09T10:00:00+09:00[Asia/Seoul]', '2026-12-09T11:00:00+09:00[Asia/Seoul]')], 1, 'k:');
+    const [row] = s.kakaoRows(); expect(row).toBeTruthy();
+    s.hub.append('pc', [{ kind: 'put', collection: 'external', id: row!.id, fields: { outlookBusy: 'off' }, hlc: '000009000000000-00000-pc' }]);
+    expect(s.kakaoRows()[0]!.outlookBusy).toBe('off');
+    importExternal(s.hub, [ev('2026-12-09T13:00:00+09:00[Asia/Seoul]', '2026-12-09T14:00:00+09:00[Asia/Seoul]')], 2, 'k:');
+    const rows = s.kakaoRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.id).toBe(row!.id);
+    expect(rows[0]!.start).toBe('2026-12-09T13:00:00+09:00[Asia/Seoul]'); // the time really changed
+    expect(rows[0]!.outlookBusy).toBe('off');
+  });
+
   test('occurrences that share one id, and events without an id, all import', async () => {
     const base = fx('e1');
     const at = (start: string, extra: Partial<KakaoEvent> = {}): KakaoEvent => ({ ...base, ...extra, time: { ...base.time, start_at: start, end_at: start.replace('T01', 'T02') } });

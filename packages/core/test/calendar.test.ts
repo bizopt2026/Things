@@ -1,6 +1,7 @@
 import { newBlock, applyBlockToTodo, shouldMarkBusy, busyPayload, defaultDeadlineReminder, DEFAULT_WORK_HOURS } from '../src/calendar';
+import { wantedBusy } from '../src/busy';
 import type { CalendarEvent, TimeBlock } from '../src/model';
-import { todo, day } from './fixtures';
+import { todo, day, state } from './fixtures';
 
 const z = (s: string) => `${s}+09:00[Asia/Seoul]`;
 const wh = { ...DEFAULT_WORK_HOURS, zone: 'Asia/Seoul' };
@@ -41,4 +42,33 @@ test('busyPayload never contains event title', () => {
 test('defaultDeadlineReminder', () => {
   expect(defaultDeadlineReminder({ kind: 'at', at: z('2026-12-11T15:00:00') })).toBe(z('2026-12-11T14:00:00'));
   expect(defaultDeadlineReminder({ kind: 'date', date: '2026-12-11' })).toBeNull();
+});
+
+describe('wantedBusy for Kakao events', () => {
+  const ext = (id: string, start: string, end: string, extra: Record<string, unknown> = {}) =>
+    ({ id, title: '개인 일정', start: `${start}+09:00[Asia/Seoul]`, end: `${end}+09:00[Asia/Seoul]`, allDay: false, ...extra });
+  const run = (external: any[]) => wantedBusy(state({ external }), wh, '2026-12-07', '2026-12-13');
+
+  test('kakao event in work hours is wanted busy', () => {
+    expect(run([ext('k:abc', '2026-12-08T14:00:00', '2026-12-08T15:00:00')]))
+      .toEqual([{ key: 'kakao:k:abc', start: '2026-12-08T14:00:00+09:00[Asia/Seoul]', end: '2026-12-08T15:00:00+09:00[Asia/Seoul]' }]);
+  });
+  test('outlook external events are never wanted busy', () => {
+    expect(run([ext('o:abc', '2026-12-08T14:00:00', '2026-12-08T15:00:00')])).toEqual([]);
+  });
+  test('kakao event with outlookBusy off is skipped; on forces a weekend event', () => {
+    expect(run([ext('k:abc', '2026-12-08T14:00:00', '2026-12-08T15:00:00', { outlookBusy: 'off' })])).toEqual([]);
+    expect(run([ext('k:w', '2026-12-12T14:00:00', '2026-12-12T15:00:00')])).toEqual([]);
+    expect(run([ext('k:w', '2026-12-12T14:00:00', '2026-12-12T15:00:00', { outlookBusy: 'on' })]).map((w) => w.key)).toEqual(['kakao:k:w']);
+  });
+  test('kakao all-day event is not busy by default', () => {
+    expect(run([ext('k:d', '2026-12-08T00:00:00', '2026-12-09T00:00:00', { allDay: true })])).toEqual([]);
+  });
+  test('turning one occurrence off leaves the others busy', () => {
+    const keys = run([
+      ext('k:e_20261208T0500', '2026-12-08T14:00:00', '2026-12-08T15:00:00', { outlookBusy: 'off' }),
+      ext('k:e_20261209T0500', '2026-12-09T14:00:00', '2026-12-09T15:00:00', { outlookBusy: 'auto' }),
+    ]).map((w) => w.key);
+    expect(keys).toEqual(['kakao:k:e_20261209T0500']);
+  });
 });

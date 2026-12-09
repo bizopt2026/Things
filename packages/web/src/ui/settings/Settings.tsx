@@ -14,6 +14,7 @@ import { useUi } from '../uiState';
 import { OutlookSection } from './OutlookSection';
 import { KakaoSection } from './KakaoSection';
 import { SolboxSection } from './SolboxSection';
+import { QuickKeySection } from './QuickKeySection';
 import { Group, Row } from './Row';
 import './settings.css';
 
@@ -39,6 +40,7 @@ export function SettingsPage() {
         {conn ? <OutlookSection conn={conn} /> : <NeedsSync title="Outlook" what="회사 일정은 서버가 가져옵니다." />}
         {conn ? <KakaoSection conn={conn} /> : <NeedsSync title="카카오 톡캘린더" what="카카오 일정은 서버가 가져옵니다." />}
         <SolboxSection />
+        {conn ? <QuickKeySection conn={conn} /> : <NeedsSync title="단축어 입력" what="단축어 입력은 서버가 받습니다." />}
       </Group>
       <Group title="일반">
         {finePointer() && <KeysSection />}

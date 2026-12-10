@@ -62,6 +62,26 @@ Safari를 열지 않고 보내려면 설정 → 단축어 입력에서 열쇠를
 
 Windows 앱(Tauri 껍데기) 설치 파일은 `https://<주소>/download/ddingz-windows-setup.exe`나 GitHub Actions `windows-shell` 산출물입니다. 설치가 막히면 Chrome 웹앱만 씁니다. 자세한 확인 순서는 [M0 점검표](m0-company-environment-checklist.md).
 
+#### Windows 앱 업데이트 (0.2.0부터)
+
+앱 안 설정 → **버전과 업데이트**에서 새 버전을 확인하고 **업데이트** 버튼으로 올립니다. 앱은 하루에 한 번, 그리고 설정을 열 때 `https://<주소>/download/windows-latest.json`을 읽고, 설치 파일은 같은 서버의 `/download/ddingz-windows-setup.exe`에서만 받습니다. 받은 파일은 앱에 들어 있는 공개 열쇠로 서명을 확인한 뒤에만 실행합니다. `https` 서버에서만 동작합니다.
+
+0.1.x 앱에는 이 기능이 없어 0.2.0은 설치 파일을 받아 한 번 설치해야 합니다(설정에 안내와 링크가 뜹니다). 이전 버전으로 되돌리는 기능은 없습니다.
+
+**새 버전 내기**
+
+1. 버전을 세 곳에서 같게 올립니다: `apps/windows/src-tauri/tauri.conf.json`, `apps/windows/src-tauri/Cargo.toml`(`cargo check`로 `Cargo.lock`도 맞춤), `apps/windows/CHANGELOG.md` 맨 위 `## <버전>` 항목. 이 항목의 글이 앱에 “바뀐 내용”으로 보입니다. 셋이 다르면 CI가 실패합니다.
+2. main에 병합합니다. `windows-shell` 워크플로가 서명한 설치 파일을 만들고 `packages/web/public/download/`에 `ddingz-windows-setup.exe`, `.sig`, `windows-latest.json`을 `Release Windows app <버전>` 커밋으로 올립니다.
+3. Cloudflare가 그 커밋을 배포하면 앱에 새 버전이 뜹니다.
+
+버전이 이미 나간 것과 같거나 낮으면, 또는 서명 열쇠가 없으면 워크플로는 빌드만 하고 아무것도 올리지 않습니다. 열쇠를 나중에 넣었다면 Actions에서 `windows-shell`을 main으로 직접 실행(Run workflow)하세요.
+
+**서명 열쇠**
+
+- 비밀 열쇠는 GitHub 저장소 **Settings → Secrets and variables → Actions**의 `TAURI_SIGNING_PRIVATE_KEY`에만 둡니다(비밀번호 없음). 저장소·문서에 적지 않습니다. 비밀번호 관리자에도 한 벌 보관하세요.
+- 공개 열쇠는 `tauri.conf.json`의 `plugins.updater.pubkey`입니다.
+- 비밀 열쇠를 잃으면 새 열쇠 쌍을 만들어(`npx @tauri-apps/cli signer generate`) 공개 열쇠를 바꾸고, 그 버전을 한 번 더 손으로 설치해야 합니다. 이미 깔린 앱은 옛 열쇠의 서명만 믿기 때문입니다.
+
 ## 환경 변수 (선택)
 
 `TIME_ZONE`(`Asia/Seoul`)은 `wrangler.jsonc`의 `vars`에 들어 있습니다. 나머지는 대시보드 **Variables and Secrets**에서 **Secret**으로 넣으세요. 일반 변수로 넣으면 다음 배포 때 지워집니다.

@@ -8,8 +8,10 @@
 
 ## 1. Windows 껍데기 (Tauri 앱)
 
-- [ ] **설치:** Cloudflare 배포의 `https://<서버 주소>/download/ddingz-windows-setup.exe`(로그인 없이 받음)나 GitHub Actions `windows-shell` 실행 결과의 `띵즈-windows-installer`(NSIS `.exe`)를 받아 실행한다. 웹 쪽 파일은 `packages/web/public/download/`에 있으며, 새 빌드가 나오면 바꿔 넣는다. 관리자 권한 없이 사용자 폴더에 설치된다.
+- [ ] **설치:** Cloudflare 배포의 `https://<서버 주소>/download/ddingz-windows-setup.exe`(로그인 없이 받음)나 GitHub Actions `windows-shell` 실행 결과의 `띵즈-windows-installer`(NSIS `.exe`)를 받아 실행한다. 웹 쪽 파일은 `packages/web/public/download/`에 있으며, 버전을 올려 main에 병합하면 CI가 바꿔 넣는다([배포 문서](deploy.md)의 “Windows 앱 업데이트”). 관리자 권한 없이 사용자 폴더에 설치된다.
   - 확인: 시작 메뉴에 “할 일”이 생긴다. SmartScreen 경고가 뜨면 “추가 정보 → 실행”이 허용되는지 본다.
+- [ ] **업데이트 (0.2.0부터):** 설정 → 버전과 업데이트에 앱 버전이 보이고, 새 버전이 있으면 “업데이트” 버튼으로 올라간다.
+  - 확인: 버튼을 누르면 작은 설치 창이 지나가고 앱이 다시 켜진다. 서버 주소·단축키·로그인 시 실행 설정이 그대로다. V3나 SmartScreen이 막으면 그 화면을 적어 둔다.
 - [ ] **실행:** 첫 화면에서 서버 주소를 넣으면 오늘 화면이 뜬다.
   - 확인: 창을 닫아도 알림 영역(트레이)에 아이콘이 남는다.
 - [ ] **전역 단축키:** Chrome에서 아무 페이지를 연 채로 `Ctrl+Alt+T`.

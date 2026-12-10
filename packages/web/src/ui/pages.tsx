@@ -1,7 +1,7 @@
 import { Temporal } from '@js-temporal/polyfill';
 import { NAV } from './nav';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { buildToday, deadlineState, effectiveWhen, logbook, trash, type Todo, type When } from '@todo/core';
+import { buildToday, deadlineState, effectiveWhen, localDate, logbook, trash, type Todo, type When } from '@todo/core';
 import { useReplica, useStoreInstance } from '../store/useStore';
 import { archiveHeading, unarchiveHeading, createHeading, createTodo, deleteArea, deleteHeading, deleteProject, emptyTrash, restoreTodo, trashArea, trashHeading, trashProject, updateArea, updateHeading, updateProject } from '../store/actions';
 import { ConfirmSheet, NameInput, PageMenu } from './manage';
@@ -144,15 +144,16 @@ export function LogbookPage() {
     const today = Temporal.PlainDate.from(todayStr(ctx));
     const groups = new Map<string, Todo[]>();
     for (const t of todos) {
-      const d = t.completedAt ? Temporal.ZonedDateTime.from(t.completedAt).withTimeZone(ctx.zone).toPlainDate().toString() : '';
-      groups.set(d, [...(groups.get(d) ?? []), t]);
+      const d = t.completedAt ? localDate(t.completedAt, ctx.zone) : '';
+      const g = groups.get(d);
+      if (g) g.push(t); else groups.set(d, [t]);
     }
     const name = (d: string) => !d ? '날짜 없음' : d === today.toString() ? '오늘' : d === today.subtract({ days: 1 }).toString() ? '어제' : longDate(d);
     return [...groups].map(([d, list]) => ({ key: d || 'none', title: <>{name(d)}<span className="section-count">{list.length}</span></>, todos: list,
       rowOptions: (t: Todo) => ({ context: contextLabel(t, s) }) }));
   }, [todos, ctx, s]);
   return (
-    <div className="page">
+    <div className="page logbook">
       <PageHead icon={<LogbookIcon />} title={NAV[5]!.label} />
       <SectionedList sections={days}
         empty={<Empty icon={<LogbookIcon />} text="완료한 일이 여기에 기록됩니다" add={false} />} />

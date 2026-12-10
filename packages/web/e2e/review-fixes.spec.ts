@@ -70,12 +70,15 @@ test('/add?close=1 saves before the window closes', async ({ page, context }) =>
       w.__snap = new Promise((res) => {
         const r = indexedDB.open('keyval-store');
         r.onsuccess = () => {
-          const g = r.result.transaction('keyval').objectStore('keyval').get('todo.state');
-          g.onsuccess = () => res(((g.result?.replica.state.todos ?? []) as { title: string }[]).map((t) => t.title));
+          // The to-dos are stored in chunks (todo.state.c.todos.0 … .15); read them all in one transaction.
+          const st = r.result.transaction('keyval').objectStore('keyval');
+          const g = st.getAll(IDBKeyRange.bound('todo.state.c.todos.', 'todo.state.c.todos.\uffff'));
+          g.onsuccess = () => res((g.result as { rows: { title: string }[] }[]).flatMap((c) => c.rows).map((t) => t.title));
         };
       });
     };
   });
+  await expect(popup.locator('.qe-input')).toBeFocused(); // the dialog is up: a person types only once it is
   await popup.keyboard.press('Enter');
   await popup.waitForFunction(() => (window as unknown as { __snap?: unknown }).__snap);
   expect(await popup.evaluate(() => (window as unknown as { __snap: Promise<string[]> }).__snap)).toEqual(['빠른 입력']);
@@ -94,6 +97,7 @@ test('in the Windows app, /add?close=1 signals the shell to hide the window once
   await popup.goto('/add?title=%EC%B0%BD%20%EB%8B%AB%EA%B8%B0&close=1');
   await popup.waitForFunction(() => (window as unknown as { __todo?: unknown }).__todo);
   await popup.evaluate(() => { window.close = () => { (window as unknown as { __closed: boolean }).__closed = true; }; });
+  await expect(popup.locator('.qe-input')).toBeFocused(); // the dialog is up: a person types only once it is
   await popup.keyboard.press('Enter');
   await popup.waitForFunction(() => (window as unknown as { __calls: string[] }).__calls.includes('close_quick'));
   await expect(popup).toHaveTitle('todo:quick-saved'); // the shell hides the window on this title even if the call is refused

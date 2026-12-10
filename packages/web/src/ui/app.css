@@ -91,6 +91,8 @@
 .heading-title .icon-btn { width: 26px; height: 26px; opacity: 0; }
 .heading-title:hover .icon-btn, .heading-title:focus-within .icon-btn { opacity: 1; }
 @media (pointer: coarse) { .heading-title .icon-btn { opacity: 1; width: 44px; height: 44px; } }
+/* A long logbook: days off screen skip layout and paint until scrolled near (sizes are estimated until then). */
+.logbook section[data-section] { content-visibility: auto; contain-intrinsic-size: auto 400px; }
 .section-count { margin-left: 4px; font-weight: 400; color: var(--text-3); font-variant-numeric: tabular-nums; }
 /* Polish */
 /* Beats the phone rule that keeps fields at 16px (no zoom on focus): a title is already larger. */

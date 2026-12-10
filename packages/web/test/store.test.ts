@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { Store, memoryPersist } from '../src/store/store';
+import { Store, memoryPersist, idbPersist } from '../src/store/store';
 import { createTodo, updateTodo, completeTodo, setDeadline, createEvent, deleteEvent, deleteTodo } from '../src/store/actions';
 import type { Persist, Saved } from '../src/store/store';
 import { applyOps, emptyReplica, newClock } from '@todo/core';
@@ -269,4 +269,82 @@ test('idb storage: the version token changes on every save and a second store st
   createTodo(a, { title: 'w' });
   await a.flush();
   expect((await p.load())!.replica.state.todos.map((t) => t.title).sort()).toEqual(['w', 'x', 'y', 'z']);
+});
+
+describe('idb storage in chunks', () => {
+  const titles = (s: Saved | undefined) => s!.replica.state.todos.map((t) => t.title).sort();
+
+  test('round-trips the replica, pending ops and clock', async () => {
+    const p = idbPersist('todo.chunks-roundtrip');
+    const a = await Store.open(p, () => 1000);
+    for (let i = 0; i < 40; i++) createTodo(a, { title: `t${i}` });
+    createEvent(a, { title: '회의', start: '2026-12-10T09:00:00+09:00[Asia/Seoul]', end: '2026-12-10T10:00:00+09:00[Asia/Seoul]', allDay: false, notes: '', alertMinutes: null, outlookBusy: 'auto' });
+    await a.flush();
+    const back = (await p.load())!;
+    expect(back.replica).toEqual(a.replica);
+    expect(back.pending).toEqual(a.pending);
+    expect(back.clock).toEqual((a as unknown as { saved: Saved }).saved.clock);
+    expect(back.deviceId).toBe(a.deviceId);
+  });
+
+  test('a save writes only the chunks that changed', async () => {
+    const key = 'todo.chunks-incremental';
+    const p = idbPersist(key);
+    const a = await Store.open(p, () => 1000);
+    const ids = Array.from({ length: 64 }, (_, i) => createTodo(a, { title: `t${i}` }));
+    await a.flush();
+    const { get, set, keys } = await import('idb-keyval');
+    const db = (await import('idb-keyval')).createStore('keyval-store', 'keyval');
+    const chunkKeys = (await keys<string>(db)).filter((k) => k.startsWith(`${key}.c.todos.`));
+    // Mark every todos chunk; after editing one to-do only its chunk may be rewritten.
+    expect(chunkKeys.length).toBe(16);
+    for (const k of chunkKeys) await set(k, { ...(await get(k, db)), mark: true }, db);
+    updateTodo(a, ids[5]!, { title: 'changed' });
+    await a.flush();
+    const rewritten: string[] = [];
+    for (const k of chunkKeys) if (!(await get(k, db)).mark) rewritten.push(k);
+    expect(rewritten).toHaveLength(1);
+    expect((await p.load())!.replica.state.todos.find((t) => t.id === ids[5])!.title).toBe('changed');
+  });
+
+  test('moves the earlier single-value layout and removes it', async () => {
+    const key = 'todo.chunks-legacy';
+    const { set, get, createStore } = await import('idb-keyval');
+    const db = createStore('keyval-store', 'keyval');
+    const old = memoryPersist();
+    const s0 = await Store.open(old, () => 1000);
+    createTodo(s0, { title: 'old' });
+    await s0.flush();
+    await set(key, await old.load(), db);
+    const p = idbPersist(key);
+    const a = await Store.open(p, () => 2000);
+    expect(live(a)).toEqual(['old']);
+    createTodo(a, { title: 'new' });
+    await a.flush();
+    expect(await get(key, db)).toBeUndefined();
+    expect(titles(await p.load())).toEqual(['new', 'old']);
+  });
+
+  test('two tabs: each keeps the other\'s edits across chunked saves', async () => {
+    const key = 'todo.chunks-tabs';
+    const a = await Store.open(idbPersist(key), () => 1000);
+    const b = await Store.open(idbPersist(key), () => 1000);
+    createTodo(a, { title: 'a1' }); await a.flush();
+    createTodo(b, { title: 'b1' }); await b.flush();
+    createTodo(a, { title: 'a2' }); await a.flush();
+    createTodo(a, { title: 'a3' }); await a.flush();
+    createTodo(b, { title: 'b2' }); await b.flush();
+    expect(titles(await idbPersist(key).load())).toEqual(['a1', 'a2', 'a3', 'b1', 'b2']);
+  });
+
+  test('a deleted row leaves its chunk', async () => {
+    const p = idbPersist('todo.chunks-delete');
+    const a = await Store.open(p, () => 1000);
+    const id = createTodo(a, { title: 'gone' }); createTodo(a, { title: 'kept' });
+    await a.flush();
+    deleteTodo(a, id);
+    await a.flush();
+    expect(titles(await p.load())).toEqual(['kept']);
+    expect((await p.load())!.replica).toEqual(a.replica);
+  });
 });

@@ -2,7 +2,7 @@ import { Temporal } from '@js-temporal/polyfill';
 import type { CalendarEvent, Ctx, ExternalEvent, Project, State, TimeBlock, Todo } from './model';
 import { effectiveWhen, isEvening, isToday } from './lists';
 import { expandEventOccurrences, nextTodoOccurrence } from './recurrence';
-import { deadlineDate, todayIn, toZoned, type DateStr, type ZonedStr } from './time';
+import { dayEndMs, dayStartMs, deadlineDate, epochMs, todayIn, type DateStr, type ZonedStr } from './time';
 
 export type TimelineItem =
   | { kind: 'event'; event: CalendarEvent; start: ZonedStr; end: ZonedStr }
@@ -19,11 +19,9 @@ const byOrder = <T extends { order: string }>(a: T, b: T) => (a.order < b.order 
 
 /** True when [start, end) overlaps the local day `date` in `zone`. */
 export function overlapsDay(start: ZonedStr, end: ZonedStr, date: DateStr, zone: string): boolean {
-  const dayStart = Temporal.PlainDate.from(date).toZonedDateTime(zone);
-  const dayEnd = dayStart.add({ days: 1 });
-  const s = toZoned(start).epochMilliseconds;
-  const e = Math.max(toZoned(end).epochMilliseconds, s + 1);
-  return s < dayEnd.epochMilliseconds && e > dayStart.epochMilliseconds;
+  const s = epochMs(start);
+  const e = Math.max(epochMs(end), s + 1);
+  return s < dayEndMs(date, zone) && e > dayStartMs(date, zone);
 }
 
 
@@ -37,12 +35,12 @@ export function itemsOn(state: State, date: DateStr, zone: string): TimelineItem
   for (const ev of state.events)
     if (!ev.trashedAt) for (const o of tolerant(() => expandEventOccurrences(ev, date, date, zone), []))
       if (tolerant(() => overlapsDay(o.start, o.end, date, zone), false)) items.push({ kind: 'event', event: ev, start: o.start, end: o.end });
+  const todoById = state.blocks.length ? new Map(state.todos.map((t) => [t.id, t])) : undefined;
   for (const b of state.blocks) {
-    const t = state.todos.find((x) => x.id === b.todoId);
+    const t = todoById!.get(b.todoId);
     if (t && !t.trashedAt && !b.trashedAt && tolerant(() => overlapsDay(b.start, b.end, date, zone), false)) items.push({ kind: 'block', block: b, todo: t });
   }
-  return items.sort((a, b) =>
-    toZoned(itemStart(a)).epochMilliseconds - toZoned(itemStart(b)).epochMilliseconds || KIND_RANK[a.kind] - KIND_RANK[b.kind]);
+  return items.sort((a, b) => epochMs(itemStart(a)) - epochMs(itemStart(b)) || KIND_RANK[a.kind] - KIND_RANK[b.kind]);
 }
 
 /** Open projects whose deadline is today or already past, soonest first. They belong to Today and its count. */

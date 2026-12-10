@@ -6,7 +6,20 @@ import { saveTypedTitle } from './saveTitle';
 import { useUi } from '../uiState';
 import { TODO_MIME, setDragTodo } from '../dragState';
 import { deadlineLabel, hhmm, todayStr, useCtx } from '../time';
+import { epochMs, localDate, type TimeBlock } from '@todo/core';
 import { toZoned } from '@todo/core';
+
+/** Live time blocks by to-do, built once per blocks array (every row looks up its own). */
+const blockIndex = new WeakMap<TimeBlock[], Map<string, TimeBlock[]>>();
+function blocksOf(blocks: TimeBlock[], todoId: string): TimeBlock[] {
+  let m = blockIndex.get(blocks);
+  if (!m) {
+    m = new Map();
+    for (const b of blocks) if (!b.trashedAt) { const l = m.get(b.todoId); if (l) l.push(b); else m.set(b.todoId, [b]); }
+    blockIndex.set(blocks, m);
+  }
+  return m.get(todoId) ?? [];
+}
 import { CheckIcon, ChecklistIcon, ClockIcon, FlagIcon, MoonIcon, NoteIcon, RepeatIcon, StarIcon, LinkIcon } from '../icons';
 import './row.css';
 
@@ -86,8 +99,8 @@ export const TodoRow = forwardRef<HTMLDivElement, { todo: Todo } & RowOptions>(f
         {trailing}
         {!closed && (() => {
           // Today's next time block for this to-do: when it is scheduled to be worked on.
-          const b = blocks.filter((x) => x.todoId === todo.id && !x.trashedAt).map((x) => toZoned(x.start).withTimeZone(ctx.zone))
-            .filter((z) => z.toPlainDate().toString() === today).sort((x, y) => x.epochMilliseconds - y.epochMilliseconds)[0];
+          const first = blocksOf(blocks, todo.id).filter((x) => localDate(x.start, ctx.zone) === today).sort((x, y) => epochMs(x.start) - epochMs(y.start))[0];
+          const b = first && toZoned(first.start).withTimeZone(ctx.zone);
           return b && <span className="deadline block-time" aria-label={`시간 블록 ${hhmm(b)}`}><ClockIcon aria-hidden />{hhmm(b)}</span>;
         })()}
         {todo.deadline && !closed && (() => {

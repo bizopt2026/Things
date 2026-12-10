@@ -1,6 +1,6 @@
 import { Temporal } from '@js-temporal/polyfill';
 import type { CalendarEvent } from './model';
-import { toZoned, type DateStr, type Deadline, type ZonedStr } from './time';
+import { dayEndMs, dayStartMs, epochMs, toZoned, type DateStr, type Deadline, type ZonedStr } from './time';
 
 export type Freq = 'daily' | 'weekly' | 'monthly' | 'yearly';
 export interface DeadlineOffset { days: number; time?: string /* "HH:MM" */ }
@@ -54,8 +54,13 @@ const MAX_OCCURRENCES = 20000;
 
 /** Occurrences overlapping local days [from, to] in `zone`. Each keeps the event's own wall-clock time. */
 export function expandEventOccurrences(ev: CalendarEvent, from: DateStr, to: DateStr, zone: string): { start: ZonedStr; end: ZonedStr }[] {
-  const rangeStart = PD.from(from).toZonedDateTime(zone).epochMilliseconds;
-  const rangeEnd = PD.from(to).add({ days: 1 }).toZonedDateTime(zone).epochMilliseconds;
+  const rangeStart = dayStartMs(from, zone);
+  const rangeEnd = dayEndMs(to, zone);
+  if (!ev.repeat) {
+    // One occurrence: decide with cached numbers, and build Temporal values only for one that is in range.
+    const s = epochMs(ev.start), e = epochMs(ev.end);
+    if (!(s < rangeEnd && Math.max(e, s + 1) > rangeStart)) return [];
+  }
   const s0 = toZoned(ev.start);
   const dur = toZoned(ev.end).epochMilliseconds - s0.epochMilliseconds;
   const out: { start: ZonedStr; end: ZonedStr }[] = [];

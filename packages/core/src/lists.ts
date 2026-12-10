@@ -1,8 +1,8 @@
-import { Temporal } from '@js-temporal/polyfill';
 import type { Ctx, State, Todo, When } from './model';
-import { deadlineDate, todayIn, type DateStr } from './time';
+import { deadlineDate, epochMs, todayIn, type DateStr } from './time';
 
-const cmpDate = (a: DateStr, b: DateStr) => Temporal.PlainDate.compare(Temporal.PlainDate.from(a), Temporal.PlainDate.from(b));
+/** ISO dates (YYYY-MM-DD) order as strings; parsing each pair cost more than the lists it sorts. */
+const cmpDate = (a: DateStr, b: DateStr) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** A todo inherits its project's schedule: someday wins, and a later project date wins. */
 export function effectiveWhen(todo: Todo, state: State): When {
@@ -54,13 +54,13 @@ export function isSomeday(t: Todo, s: State, _ctx: Ctx): boolean {
 }
 
 export function logbook(s: State): Todo[] {
-  const ms = (t: Todo) => (t.completedAt ? Temporal.ZonedDateTime.from(t.completedAt).epochMilliseconds : 0);
+  const ms = (t: Todo) => (t.completedAt ? epochMs(t.completedAt) : 0);
   return s.todos.filter((t) => t.status !== 'open' && !isTrashed(t)).sort((a, b) => ms(b) - ms(a));
 }
 
 /** Trashed to-dos, most recently trashed first. */
 export function trash(s: State): Todo[] {
-  const ms = (t: Todo) => (t.trashedAt ? Temporal.ZonedDateTime.from(t.trashedAt).epochMilliseconds : 0);
+  const ms = (t: Todo) => (t.trashedAt ? epochMs(t.trashedAt) : 0);
   return s.todos.filter(isTrashed).sort((a, b) => ms(b) - ms(a));
 }
 

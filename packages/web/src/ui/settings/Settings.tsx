@@ -15,6 +15,7 @@ import { OutlookSection } from './OutlookSection';
 import { KakaoSection } from './KakaoSection';
 import { SolboxSection } from './SolboxSection';
 import { QuickKeySection } from './QuickKeySection';
+import { VersionSection } from './VersionSection';
 import { Group, Row } from './Row';
 import './settings.css';
 
@@ -45,6 +46,7 @@ export function SettingsPage() {
       <Group title="일반">
         {finePointer() && <KeysSection />}
         <DataSection />
+        <VersionSection />
       </Group>
     </div>
   );

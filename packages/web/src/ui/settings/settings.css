@@ -114,3 +114,7 @@
   .day-toggles { gap: 4px; justify-content: space-between; max-width: 320px; }
   .day-toggle span { width: 40px; height: 40px; }
 }
+
+/* 버전과 업데이트: what changed in the new Windows app, as written in its changelog. */
+.set-notes { margin: 0; padding: 10px 12px; border-radius: var(--radius); background: var(--bg-hover); color: var(--text-2); font: inherit; font-size: var(--fs-small); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 60ch; max-height: 40vh; overflow: auto; }
+a.set-btn { display: inline-flex; align-items: center; text-decoration: none; }

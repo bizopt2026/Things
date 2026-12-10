@@ -16,6 +16,8 @@ import { CalendarProvider } from './ui/today/EventEditor';
 import { startSync } from './sync/start';
 import { startDesktopOutlook } from './sync/desktopOutlook';
 import { startSolboxPush } from './sync/solboxPush';
+import { startShellUpdateWatch } from './sync/appUpdate';
+import { isQuickWindow } from './sync/desktopAlerts';
 import { registerSW } from 'virtual:pwa-register';
 import { watchForUpdates } from './swUpdate';
 
@@ -26,6 +28,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 startSync(store);
 startDesktopOutlook(store);
 startSolboxPush(store);
+if (!isQuickWindow(location.href)) startShellUpdateWatch();
 if (import.meta.env.PROD && 'serviceWorker' in navigator) registerSW({ immediate: true, onRegisteredSW: (_url, reg) => { if (reg) watchForUpdates(reg); } });
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

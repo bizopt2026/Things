@@ -52,6 +52,7 @@
 .toast button, .toast .toast-link { color: #8ab4ff; font-weight: var(--fw-medium); padding: 4px 8px; border-radius: 8px; text-decoration: none; }
 .pie { width: 16px; height: 16px; flex: none; }
 .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); display: inline-block; }
+.update-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; flex: none; }
 .sync-dot.idle { background: var(--done); } .sync-dot.offline { background: var(--star); } .sync-dot.error { background: var(--due); }
 .ghost-btn { color: var(--text-2); font-size: var(--fs-small); padding: 6px 10px; border-radius: 8px; }
 .ghost-btn:hover { background: var(--bg-hover); color: var(--text); }

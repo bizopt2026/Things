@@ -7,6 +7,7 @@ import { counts, byOrder, projectProgress } from './lists';
 import { useCtx } from './time';
 import { GearIcon, PieIcon, PlusIcon, AreaIcon, TrashIcon } from './icons';
 import { SYNC_TEXT, useSyncStatus } from './syncStatus';
+import { hasShellUpdate, useShellUpdate } from '../sync/appUpdate';
 
 export function NavGroups({ large = false }: { large?: boolean }) {
   const s = useReplica().state;
@@ -57,6 +58,7 @@ export function NewListButtons() {
 
 export function Sidebar() {
   const status = useSyncStatus();
+  const update = useShellUpdate();
   return (
     <aside className="sidebar">
       <NavGroups />
@@ -71,6 +73,7 @@ export function Sidebar() {
         {/* Keyboard users find the sheet with "?"; everyone else needs to see that it exists. */}
         <button type="button" className="side-keys" onClick={() => window.dispatchEvent(new Event('todo:shortcuts'))} title="단축키 (?)" aria-label="단축키"><kbd>?</kbd></button>
         <Link to="/settings" className="side-item side-settings" aria-label="설정">
+          {hasShellUpdate(update) && <span className="update-dot" role="img" aria-label="새 버전이 있습니다" title="새 버전이 있습니다" />}
           {(status === 'idle' || status === 'syncing') && <span className={`sync-dot ${status}`} aria-label={`동기화: ${SYNC_TEXT[status]}`} title={`동기화: ${SYNC_TEXT[status]}`} />}<GearIcon />
         </Link>
       </div>

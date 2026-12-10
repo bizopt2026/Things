@@ -1,7 +1,7 @@
 import { Temporal } from '@js-temporal/polyfill';
 import { NAV } from './nav';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { buildToday, deadlineState, effectiveWhen, localDate, logbook, trash, type Todo, type When } from '@todo/core';
+import { areaTagIds, buildToday, deadlineState, inArea, effectiveWhen, localDate, logbook, trash, type Todo, type When } from '@todo/core';
 import { useReplica, useStoreInstance } from '../store/useStore';
 import { archiveHeading, unarchiveHeading, createHeading, createTodo, deleteArea, deleteHeading, deleteProject, emptyTrash, restoreTodo, trashArea, trashHeading, trashProject, updateArea, updateHeading, updateProject } from '../store/actions';
 import { ConfirmSheet, NameInput, PageMenu } from './manage';
@@ -263,7 +263,9 @@ export function ProjectPage({ id }: { id: string }) {
 export function AreaPage({ id }: { id: string }) {
   const s = useReplica().state; const ctx = useCtx(); const store = useStoreInstance(); const ui = useUi();
   const a = s.areas.find((x) => x.id === id);
-  const allTodos = s.todos.filter((t) => t.location.kind === 'area' && t.location.areaId === id && t.status === 'open' && !t.trashedAt &&
+  // A to-do tagged with the area's name (e.g. 업무) is listed here too.
+  const tagIds = areaTagIds(s, id);
+  const allTodos = s.todos.filter((t) => t.status === 'open' && !t.trashedAt && inArea(t, id, s, tagIds) &&
     effectiveWhen(t, s).kind !== 'someday').sort(byOrder);
   const { bar, keep } = useTagFilter(allTodos);
   // Leaving an area that was never named and holds nothing discards it.
@@ -288,7 +290,8 @@ export function AreaPage({ id }: { id: string }) {
       </PageHead>
       {bar}
       <ProjectLinks projects={projects} label="프로젝트" />
-      <SectionedList sections={[{ key: 'todos', todos, rowOptions: (t) => ({ showStar: t.when.kind === 'date' && t.when.date <= today }) }]} />
+      <SectionedList sections={[{ key: 'todos', todos, rowOptions: (t) => ({ showStar: t.when.kind === 'date' && t.when.date <= today,
+        context: t.location.kind === 'area' && t.location.areaId === id ? undefined : contextLabel(t, s) }) }]} />
     </div>
   );
 }

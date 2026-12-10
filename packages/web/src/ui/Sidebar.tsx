@@ -1,22 +1,57 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import type { Todo } from '@todo/core';
 import { useReplica, useStoreInstance } from '../store/useStore';
-import { createArea, createProject } from '../store/actions';
+import { createArea, createProject, moveTodo, setWhen } from '../store/actions';
+import { TODO_MIME, getDragTodo, setDragTodo } from './dragState';
+import { useUi } from './uiState';
+import { withRo } from './korean';
 import { Link, navigate } from './Router';
 import { NAV, SIDEBAR_NAV } from './nav';
 import { counts, byOrder, projectProgress } from './lists';
-import { useCtx } from './time';
+import { todayStr, useCtx } from './time';
 import { GearIcon, PieIcon, PlusIcon, AreaIcon, TrashIcon } from './icons';
 import { SYNC_TEXT, useSyncStatus } from './syncStatus';
 import { hasShellUpdate, useShellUpdate } from '../sync/appUpdate';
+
+/** Where a row dropped on a sidebar item goes: a place (수신함, project, area) or 오늘. */
+type DropTarget = { kind: 'move'; location: Todo['location']; label: string } | { kind: 'today' };
+
+/** Drag-and-drop of list rows onto sidebar items. The dragged row moves with the rest of the selection when it is part of it. */
+function useSideDrop() {
+  const store = useStoreInstance(); const ui = useUi(); const ctx = useCtx();
+  const [over, setOver] = useState<string | null>(null);
+  return (key: string, target: DropTarget) => ({
+    'data-drop-over': over === key || undefined,
+    onDragOver: (e: React.DragEvent) => {
+      if (!getDragTodo() || !e.dataTransfer.types.includes(TODO_MIME)) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+      if (over !== key) setOver(key);
+    },
+    onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver((o) => (o === key ? null : o)); },
+    onDrop: (e: React.DragEvent) => {
+      const id = getDragTodo(); setOver(null);
+      if (!id) return;
+      e.preventDefault(); setDragTodo(null);
+      const selection = ui.selected ? [ui.selected, ...ui.multi] : [...ui.multi];
+      const ids = selection.includes(id) ? [...new Set(selection)] : [id];
+      if (target.kind === 'today') ids.forEach((t) => setWhen(store, t, { kind: 'date', date: todayStr(ctx), evening: false }));
+      else ids.forEach((t) => moveTodo(store, t, target.location));
+      const what = ids.length > 1 ? `${ids.length}개를 ` : '';
+      ui.showToast(target.kind === 'today' ? `${what}오늘로 옮겼습니다` : `${what}${withRo(target.label)} 옮겼습니다`);
+    },
+  });
+}
 
 export function NavGroups({ large = false }: { large?: boolean }) {
   const s = useReplica().state;
   const ctx = useCtx();
   const c = useMemo(() => counts(s, ctx), [s, ctx]);
+  const drop = useSideDrop();
   const projects = s.projects.filter((p) => p.status === 'open').sort(byOrder);
   const areas = [...s.areas].sort(byOrder);
   const projectLink = (p: (typeof projects)[number]) => (
-    <Link key={p.id} to={`/project/${p.id}`} className="side-item">
+    <Link key={p.id} to={`/project/${p.id}`} className="side-item"
+      {...drop(p.id, { kind: 'move', location: { kind: 'project', projectId: p.id }, label: p.title || '새 프로젝트' })}>
       <PieIcon value={projectProgress(s, p.id)} /><span>{p.title || '새 프로젝트'}</span>
     </Link>
   );
@@ -24,7 +59,8 @@ export function NavGroups({ large = false }: { large?: boolean }) {
     <>
       <nav className="side-group" aria-label="리스트">
         {NAV.slice(0, 2).map((n) => (
-          <Link key={n.key} to={n.path} className="side-item" data-drop={n.key === 'inbox' ? 'inbox' : undefined}>{n.icon}<span>{n.label}</span>
+          <Link key={n.key} to={n.path} className="side-item" data-drop={n.key === 'inbox' ? 'inbox' : undefined}
+            {...drop(n.key, n.key === 'inbox' ? { kind: 'move', location: { kind: 'inbox' }, label: '수신함' } : { kind: 'today' })}>{n.icon}<span>{n.label}</span>
             {(n.key === 'inbox' ? c.inbox : c.today) > 0 && <span className="count">{n.key === 'inbox' ? c.inbox : c.today}</span>}</Link>
         ))}
       </nav>
@@ -37,7 +73,8 @@ export function NavGroups({ large = false }: { large?: boolean }) {
       )}
       {areas.map((a) => (
         <nav key={a.id} className="side-group area" aria-label={a.title || '새 영역'}>
-          <Link to={`/area/${a.id}`} className="side-item side-area"><AreaIcon /><span>{a.title || '새 영역'}</span></Link>
+          <Link to={`/area/${a.id}`} className="side-item side-area"
+            {...drop(a.id, { kind: 'move', location: { kind: 'area', areaId: a.id }, label: a.title || '새 영역' })}><AreaIcon /><span>{a.title || '새 영역'}</span></Link>
           {projects.filter((p) => p.areaId === a.id).map(projectLink)}
         </nav>
       ))}

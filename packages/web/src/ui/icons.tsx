@@ -29,11 +29,15 @@ export const ChecklistIcon = (p: P) => <svg {...base(p)}><path d="M4 7l1.5 1.5L8
 export const TrashIcon = (p: P) => <svg {...base(p)}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>;
 export const MoveIcon = (p: P) => <svg {...base(p)}><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
 export const PieIcon = ({ value }: { value: number }) => {
-  const r = 6.5, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, value));
+  // Ring + a faint inner disc that the done share fills, with a gap between them, so even 0% reads as a progress pie, not a radio button.
+  const r = 4.75, v = Math.max(0, Math.min(100, value));
   return (
     <svg className="pie" viewBox="0 0 16 16" role="progressbar" aria-valuenow={v} aria-valuemin={0} aria-valuemax={100} aria-label={`진행률 ${v}%`}>
-      <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.3" opacity=".55" />
-      <circle cx="8" cy="8" r={r / 2} fill="none" stroke="currentColor" strokeWidth={r} strokeDasharray={`${(v / 100) * Math.PI * r} ${c}`} transform="rotate(-90 8 8)" opacity=".55" />
+      <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" opacity=".8" />
+      <circle cx="8" cy="8" r={r} fill="currentColor" opacity=".12" />
+      {v > 0 && (v >= 100
+        ? <circle cx="8" cy="8" r={r} fill="currentColor" />
+        : <circle cx="8" cy="8" r={r / 2} fill="none" stroke="currentColor" strokeWidth={r} strokeDasharray={`${(v / 100) * Math.PI * r} ${2 * Math.PI * r}`} transform="rotate(-90 8 8)" />)}
     </svg>
   );
 };

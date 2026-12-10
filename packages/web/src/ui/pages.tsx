@@ -135,10 +135,24 @@ export function TrashPage() {
   );
 }
 
+/** How many finished to-dos the logbook shows at first, and adds per 더 보기. */
+export const LOGBOOK_PAGE = 200;
+
 export function LogbookPage() {
   const s = useReplica().state;
   const ctx = useCtx();
-  const todos = useMemo(() => logbook(s), [s]);
+  const all = useMemo(() => logbook(s), [s]);
+  // A long logbook shows its newest LOGBOOK_PAGE to-dos first (ending on a whole day), and more on request.
+  const [limit, setLimit] = useState(LOGBOOK_PAGE);
+  const todos = useMemo(() => {
+    if (all.length <= limit) return all;
+    const day = (t: Todo) => (t.completedAt ? localDate(t.completedAt, ctx.zone) : '');
+    let n = limit;
+    const last = day(all[n - 1]!);
+    while (n < all.length && day(all[n]!) === last) n++;
+    return all.slice(0, n);
+  }, [all, limit, ctx.zone]);
+  const rest = all.length - todos.length;
   // One section per completion day, newest first: 오늘, 어제, then the date.
   const days = useMemo(() => {
     const today = Temporal.PlainDate.from(todayStr(ctx));
@@ -157,6 +171,11 @@ export function LogbookPage() {
       <PageHead icon={<LogbookIcon />} title={NAV[5]!.label} />
       <SectionedList sections={days}
         empty={<Empty icon={<LogbookIcon />} text="완료한 일이 여기에 기록됩니다" add={false} />} />
+      {rest > 0 && (
+        <button type="button" className="logbook-more" onClick={() => setLimit(todos.length + LOGBOOK_PAGE)}>
+          이전 기록 더 보기<span>{rest}개 남음</span>
+        </button>
+      )}
     </div>
   );
 }

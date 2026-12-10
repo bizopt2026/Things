@@ -61,3 +61,5 @@ li.lifted .row { box-shadow: var(--shadow-card); border-radius: 8px; background:
 .drop-slot[data-over] { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent-ink); font-weight: var(--fw-medium); }
 @keyframes tray-in { from { transform: translateY(16px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .drop-tray { animation: none; } }
+/* While a row is dragged, room under the list so the last rows can scroll up past the drop tray. */
+.row-dragging .page { padding-bottom: calc(220px + env(safe-area-inset-bottom)); }

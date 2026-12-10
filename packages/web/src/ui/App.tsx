@@ -20,6 +20,7 @@ import { TagPage } from './TagPage';
 import { SettingsPage } from './settings/Settings';
 import { WhenSheet } from './mobile/WhenSheet';
 import { SelectionBar } from './mobile/SelectionBar';
+import { DropTray } from './mobile/DropTray';
 import './mobile/mobile.css';
 import './app.css';
 
@@ -94,6 +95,7 @@ export function App() {
       {/* No ＋ on 설정: nothing to add there, and it covered the last rows. */}
       {!isWide && a !== 'settings' && !ui.selecting && !ui.openCard && !ui.whenSheet && <MagicPlus />}
       <SelectionBar />
+      <DropTray />
       {ui.whenSheet && <WhenSheet ids={ui.whenSheet} onClose={() => ui.setWhenSheet(null)} />}
       <QuickEntry />
       {overlay}

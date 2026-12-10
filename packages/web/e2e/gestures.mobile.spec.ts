@@ -87,3 +87,41 @@ test('tapping a row opens its card (mobile)', async ({ page }) => {
   await page.getByText('탭할 일').tap();
   await expect(page.getByRole('group', { name: '할 일 편집' })).toBeVisible();
 });
+
+/** Long-press a row, drag it onto a drop tray slot and let go. `check` runs while the finger is over the slot. */
+async function trayDrop(page: Page, text: string, slot: (tray: ReturnType<Page['getByRole']>) => ReturnType<Page['locator']>, check?: () => Promise<void>) {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const b = await rowBox(page, text); const x0 = b.x + 80, y0 = b.y + b.height / 2;
+  await send('touchStart', x0, y0);
+  await page.waitForTimeout(450);
+  await send('touchMove', x0, y0 + 20);
+  const tray = page.getByRole('group', { name: '여기에 놓아 옮기기' });
+  await expect(tray).toBeVisible();
+  const s = (await slot(tray).boundingBox())!; const x1 = s.x + s.width / 2, y1 = s.y + s.height / 2;
+  for (let i = 1; i <= 8; i++) await send('touchMove', x0 + ((x1 - x0) * i) / 8, y0 + ((y1 - y0) * i) / 8);
+  await check?.();
+  await send('touchEnd');
+  await expect(tray).toBeHidden();
+}
+
+test('long-press drag shows the drop tray; letting go on a project moves the todo there', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await seed(page, `a.createProject(store, { title: '이사' }); a.createTodo(store, { title: '짐 싸기' }); a.createTodo(store, { title: '남기' });`);
+  await trayDrop(page, '짐 싸기', (tray) => tray.locator('[data-tray^="project:"]').filter({ hasText: '이사' }),
+    () => expect(page.locator('.drop-slot[data-over]')).toHaveText('이사'));
+  await expect(page.getByText('이사로 옮겼습니다')).toBeVisible();
+  await expect.poll(() => titles(page)).toEqual(['남기']);
+});
+
+test('dropping on 오늘 in the tray schedules it for today; 더보기 opens the move finder', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await seed(page, `a.createTodo(store, { title: '오늘 할 일' }); a.createTodo(store, { title: '옮길 일' });`);
+  await trayDrop(page, '오늘 할 일', (tray) => tray.locator('[data-tray="today"]'));
+  await expect(page.getByText('오늘로 옮겼습니다')).toBeVisible();
+  const w = await page.evaluate(() => (window as any).__todo.store.replica.state.todos.find((x: any) => x.title === '오늘 할 일').when);
+  expect(w.kind).toBe('date');
+  await trayDrop(page, '옮길 일', (tray) => tray.locator('[data-tray="more"]'));
+  await expect(page.getByPlaceholder('어디로 옮길까요?')).toBeVisible();
+});

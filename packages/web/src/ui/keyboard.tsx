@@ -11,6 +11,7 @@ import { useUi } from './uiState';
 import { useQuick } from './quick/QuickEntry';
 import { useCalendar } from './today/EventEditor';
 import { Finder, moveItems, travelItems } from './finder/Finder';
+import { rememberProject } from './dropTo';
 
 export const isTyping = (e: KeyboardEvent) => { const t = e.target as HTMLElement; return t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName); };
 const rowIds = () => [...document.querySelectorAll<HTMLElement>('main li[data-todo-id]')].map((el) => el.dataset.todoId!);
@@ -102,6 +103,7 @@ export function useKeyboard(route: Route, createHere: () => string) {
   const travel = useMemo(() => travelItems(s, ctx, go), [s, ctx]); // eslint-disable-line react-hooks/exhaustive-deps
   const move = useMemo(() => finder?.kind === 'move' ? moveItems(s, (loc, label) => {
     finder.ids.forEach((id) => moveTodo(store, id, loc));
+    if (loc.kind === 'project') rememberProject(loc.projectId);
     ui.select(null); ui.setSelecting(false);
     ui.showToast(`${withRo(label)} 옮겼습니다`);
   }) : null, [s, finder, store, ui]);

@@ -5,6 +5,7 @@
 mod active_url;
 mod outlook;
 mod outlook_com;
+mod update;
 
 use std::path::PathBuf;
 use std::str::FromStr;
@@ -53,6 +54,15 @@ pub(crate) fn server(app: &AppHandle) -> Option<String> {
 /// The main window on the server's Today list, or the local setup page when no server is saved yet.
 fn show_main(app: &AppHandle) {
     open_main(app, true);
+}
+
+/// The main window on the server's settings page, where the version and the update button are.
+fn show_settings(app: &AppHandle) {
+    show_main(app);
+    let (Some(w), Some(url)) = (app.get_webview_window("main"), server(app).and_then(|s| Url::parse(&format!("{s}/settings")).ok())) else {
+        return;
+    };
+    let _ = w.navigate(url);
 }
 
 /// Creates the main window if needed. Hidden, it still runs the web app, which keeps Outlook's busy time up to date.
@@ -190,10 +200,11 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "열기", true, None::<&str>)?;
     let quick = MenuItem::with_id(app, "quick", "빠른 입력", true, None::<&str>)?;
     let autostart = CheckMenuItem::with_id(app, "autostart", "로그인 시 실행", true, app.autolaunch().is_enabled().unwrap_or(false), None::<&str>)?;
+    let update = MenuItem::with_id(app, "update", "업데이트 확인", true, None::<&str>)?;
     let reset = MenuItem::with_id(app, "reset", "서버 주소 바꾸기", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "종료", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&open, &quick, &sep, &autostart, &reset, &sep, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &quick, &sep, &autostart, &update, &reset, &sep, &quit])?;
     let toggle = autostart.clone();
     TrayIconBuilder::with_id("tray")
         .icon(app.default_window_icon().cloned().expect("bundled icon"))
@@ -209,6 +220,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                 let _ = if on { al.disable() } else { al.enable() };
                 let _ = toggle.set_checked(al.is_enabled().unwrap_or(!on));
             }
+            "update" => show_settings(app),
             "reset" => {
                 if let Ok(mut c) = app.state::<State>().0.lock() {
                     c.server = None;
@@ -235,6 +247,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -245,7 +258,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![set_server, outlook::outlook_busy_sync, outlook::outlook_read_events, notify, close_quick])
+        .invoke_handler(tauri::generate_handler![set_server, outlook::outlook_busy_sync, outlook::outlook_read_events, notify, close_quick, update::shell_version, update::update_check, update::update_install])
         .setup(|app| {
             let handle = app.handle().clone();
             let cfg = load_config(&handle);

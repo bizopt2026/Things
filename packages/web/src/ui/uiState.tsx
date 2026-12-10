@@ -24,6 +24,12 @@ export interface UiState {
 }
 const Ctx = createContext<UiState | null>(null);
 export const useUi = () => { const c = useContext(Ctx); if (!c) throw new Error('UiProvider missing'); return c; };
+/**
+ * The latest UI state without subscribing to it: list rows read it in event handlers and take what they show as props,
+ * so a change (a card opening, the selection moving) re-renders only the rows it concerns.
+ */
+const RefCtx = createContext<{ readonly current: UiState } | null>(null);
+export const useUiRef = () => { const c = useContext(RefCtx); if (!c) throw new Error('UiProvider missing'); return c; };
 
 export function UiProvider({ children }: { children: ReactNode }) {
   const store = useStoreInstance();
@@ -77,5 +83,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({ selected, select, multi, setMulti, selecting, setSelecting, whenSheet, setWhenSheet, openCard, setOpenCard, cardPanel, editingTitle, setEditingTitle, lingering, toggleComplete, tagFilters, setTagFilter, toast, showToast, hideToast }),
     [selected, select, multi, selecting, whenSheet, openCard, setOpenCard, cardPanel, editingTitle, lingering, toggleComplete, tagFilters, setTagFilter, toast, showToast, hideToast]);
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  const ref = useRef(value);
+  ref.current = value;
+  return <RefCtx.Provider value={ref}><Ctx.Provider value={value}>{children}</Ctx.Provider></RefCtx.Provider>;
 }

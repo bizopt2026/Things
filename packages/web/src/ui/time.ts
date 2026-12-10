@@ -1,5 +1,5 @@
 import { Temporal } from '@js-temporal/polyfill';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { deadlineDate, deadlineState, toZoned, todayIn, type Ctx, type Deadline } from '@todo/core';
 import { localZone } from '../store/actions';
 
@@ -7,7 +7,9 @@ import { localZone } from '../store/actions';
 export function useCtx(): Ctx {
   const [now, setNow] = useState(() => Temporal.Now.instant());
   useEffect(() => { const t = setInterval(() => setNow(Temporal.Now.instant()), 30_000); return () => clearInterval(t); }, []);
-  return { now, zone: localZone() };
+  // The same object until the clock ticks: screens memoize on it (a new one per render recomputed them every render).
+  const zone = localZone();
+  return useMemo(() => ({ now, zone }), [now, zone]);
 }
 export const todayStr = (ctx: Ctx) => todayIn(ctx.now, ctx.zone);
 const WD = ['월', '화', '수', '목', '금', '토', '일'];

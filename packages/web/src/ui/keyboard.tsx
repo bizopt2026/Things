@@ -1,5 +1,5 @@
 import { withRo } from './korean';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { moveTodo, setWhen, toggleTag, trashTodo } from '../store/actions';
 import { useReplica, useStoreInstance } from '../store/useStore';
 import { tagForShortcut } from '@todo/core';
@@ -98,8 +98,10 @@ export function useKeyboard(route: Route, createHere: () => string) {
     return () => window.removeEventListener('keydown', on);
   }, [createHere, ui, store, quick, cal, ctx, finder, s]);
 
-  const go = (path: string, select?: string) => { navigate(path); if (select) { ui.select(select); setTimeout(() => reveal(select), 50); } };
-  const travel = useMemo(() => travelItems(s, ctx, go), [s, ctx]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The latest `go` (it uses the current ui), read when an item is chosen.
+  const goRef = useRef<(path: string, select?: string) => void>(() => {});
+  goRef.current = (path, select) => { navigate(path); if (select) { ui.select(select); setTimeout(() => reveal(select), 50); } };
+  const travel = useMemo(() => travelItems(s, ctx, (p, sel) => goRef.current(p, sel)), [s, ctx]);
   const move = useMemo(() => finder?.kind === 'move' ? moveItems(s, (loc, label) => {
     finder.ids.forEach((id) => moveTodo(store, id, loc));
     ui.select(null); ui.setSelecting(false);

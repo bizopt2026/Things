@@ -55,8 +55,14 @@ export function dayEndMs(date: DateStr, zone: string): number {
 }
 export const toDate = (s: DateStr): Temporal.PlainDate => Temporal.PlainDate.from(s);
 
+const todayCache = new WeakMap<Temporal.Instant, Map<string, DateStr>>();
+/** Today's date at `now` in `zone`. Remembered per instant: lists ask once per to-do while the clock stands still. */
 export function todayIn(now: Temporal.Instant, zone: string): DateStr {
-  return now.toZonedDateTimeISO(zone).toPlainDate().toString();
+  let m = todayCache.get(now);
+  if (!m) { m = new Map(); todayCache.set(now, m); }
+  let v = m.get(zone);
+  if (v === undefined) { v = now.toZonedDateTimeISO(zone).toPlainDate().toString(); m.set(zone, v); }
+  return v;
 }
 
 export function deadlineDate(d: Deadline, zone: string): DateStr {

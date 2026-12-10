@@ -1,4 +1,4 @@
-import { get, set } from 'idb-keyval';
+import { get, setMany } from 'idb-keyval';
 import { Temporal } from '@js-temporal/polyfill';
 import { applyOp, applyOps, CLIENT_TOMBSTONE_DAYS, emptyReplica, hlcFloor, mergeReplicas, newClock, pruneTombstones, receive as clockReceive, tick, type Clock, type Collection, type Op, type Replica } from '@todo/core';
 
@@ -9,9 +9,13 @@ import { applyOp, applyOps, CLIENT_TOMBSTONE_DAYS, emptyReplica, hlcFloor, merge
 export interface Saved { replica: Replica; pending: Op[]; clock: Clock; seq: number; deviceId: string; epoch?: string; base?: number }
 /**
  * `channel` names a BroadcastChannel other tabs on the same storage listen on; `lock` runs a load-then-save
- * exclusively across every tab on the same storage.
+ * exclusively across every tab on the same storage. `version` cheaply reads a token that every `save` replaces (and
+ * returns): a store that wrote the token it reads back knows the disk holds its own last save and skips loading it.
  */
-export interface Persist { load(): Promise<Saved | undefined>; save(s: Saved): Promise<void>; channel?: string; lock?<T>(fn: () => Promise<T>): Promise<T> }
+export interface Persist {
+  load(): Promise<Saved | undefined>; save(s: Saved): Promise<string | void>; channel?: string; lock?<T>(fn: () => Promise<T>): Promise<T>;
+  version?(): Promise<string | undefined>;
+}
 export type OpDraft = Op extends infer O ? (O extends Op ? Omit<O, 'hlc'> : never) : never;
 
 /** In-process exclusive section (one chain per storage), used where Web Locks are missing. */
@@ -22,14 +26,23 @@ function chainLock() {
 export const idbPersist = (key = 'todo.state'): Persist => {
   const local = chainLock();
   const locks = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
+  const versionKey = `${key}.version`;
   return {
-    load: () => get<Saved>(key), save: (s) => set(key, s), channel: key,
+    load: () => get<Saved>(key), channel: key,
+    // One transaction: the token never names a state it was not written with.
+    save: async (s) => { const v = crypto.randomUUID(); await setMany([[key, s], [versionKey, v]]); return v; },
+    version: () => get<string>(versionKey),
     lock: <T,>(fn: () => Promise<T>) => (locks ? (locks.request(key, fn) as Promise<T>) : local(fn)),
   };
 };
 export function memoryPersist(): Persist {
   let saved: Saved | undefined;
-  return { load: async () => (saved ? structuredClone(saved) : undefined), save: async (s) => { saved = structuredClone(s); }, lock: chainLock() };
+  let version = 0;
+  return {
+    load: async () => (saved ? structuredClone(saved) : undefined),
+    save: async (s) => { saved = structuredClone(s); return String(++version); },
+    version: async () => (saved ? String(version) : undefined), lock: chainLock(),
+  };
 }
 
 /** Entries whose inverse deletes a row cannot be redone (tombstones win), so they skip the redo stack. */
@@ -78,6 +91,8 @@ export class Store {
   private saving: Promise<void> = Promise.resolve();
   private acks = new Set<string>();
   private channel: BroadcastChannel | null = null;
+  /** The disk's version token as of this store's last save: unchanged, the disk holds that save and need not be read. */
+  private diskVersion: string | undefined;
   /** Last save failure, if the latest save failed (cleared by the next good one). */
   saveError: unknown = null;
   private constructor(private persist: Persist, private now: () => number, private saved: Saved) {
@@ -287,8 +302,11 @@ export class Store {
     const run = async () => {
       try {
         const changed = await exclusive(async () => {
-          const c = this.absorb(await this.persist.load());
-          await this.persist.save(this.saved);
+          // Reading back the whole state is most of a save's cost: skip it when no other tab saved since this one did.
+          const same = this.diskVersion !== undefined && this.persist.version && (await this.persist.version()) === this.diskVersion;
+          const c = same ? false : this.absorb(await this.persist.load());
+          const v = await this.persist.save(this.saved);
+          this.diskVersion = typeof v === 'string' ? v : undefined;
           return c;
         });
         this.saveError = null;

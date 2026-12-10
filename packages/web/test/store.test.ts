@@ -229,3 +229,44 @@ describe('tombstone pruning and rebase', () => {
     expect(a.seq).toBe(60);
   });
 });
+
+test('a save skips reading the disk back when no other tab saved since, and reads it when one did', async () => {
+  const inner = memoryPersist();
+  let loads = 0;
+  const p: Persist = { ...inner, load: () => { loads++; return inner.load(); } };
+  const a = await Store.open(p, () => 1000);
+  const b = await Store.open(p, () => 1000);
+  createTodo(a, { title: 'a1' });
+  await a.flush();
+  loads = 0;
+  createTodo(a, { title: 'a2' });
+  await a.flush();
+  expect(loads).toBe(0);
+  createTodo(b, { title: 'b1' });
+  await b.flush(); // b has not saved before: it reads a's save
+  expect(loads).toBe(1);
+  createTodo(a, { title: 'a3' });
+  await a.flush(); // b saved since: a reads and keeps b's to-do
+  expect(loads).toBe(2);
+  expect((await inner.load())!.replica.state.todos.map((t) => t.title).sort()).toEqual(['a1', 'a2', 'a3', 'b1']);
+});
+
+test('idb storage: the version token changes on every save and a second store still merges', async () => {
+  const { idbPersist } = await import('../src/store/store');
+  const p = idbPersist('todo.version-test');
+  const a = await Store.open(p, () => 1000);
+  createTodo(a, { title: 'x' });
+  await a.flush();
+  const v1 = await p.version!();
+  createTodo(a, { title: 'y' });
+  await a.flush();
+  const v2 = await p.version!();
+  expect(v1).toBeTruthy();
+  expect(v2).not.toBe(v1);
+  const b = await Store.open(p, () => 1000);
+  createTodo(b, { title: 'z' });
+  await b.flush();
+  createTodo(a, { title: 'w' });
+  await a.flush();
+  expect((await p.load())!.replica.state.todos.map((t) => t.title).sort()).toEqual(['w', 'x', 'y', 'z']);
+});

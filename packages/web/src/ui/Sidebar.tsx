@@ -1,22 +1,18 @@
 import { useMemo, useState } from 'react';
-import type { Todo } from '@todo/core';
 import { useReplica, useStoreInstance } from '../store/useStore';
-import { createArea, createProject, moveTodo, setWhen } from '../store/actions';
+import { createArea, createProject } from '../store/actions';
 import { TODO_MIME, getDragTodo, setDragTodo } from './dragState';
 import { useUi } from './uiState';
-import { withRo } from './korean';
+import { dropTodos, type DropTarget } from './dropTo';
 import { Link, navigate } from './Router';
 import { NAV, SIDEBAR_NAV } from './nav';
 import { counts, byOrder, projectProgress } from './lists';
-import { todayStr, useCtx } from './time';
+import { useCtx } from './time';
 import { GearIcon, PieIcon, PlusIcon, AreaIcon, TrashIcon } from './icons';
 import { SYNC_TEXT, useSyncStatus } from './syncStatus';
 import { hasShellUpdate, useShellUpdate } from '../sync/appUpdate';
 
-/** Where a row dropped on a sidebar item goes: a place (수신함, project, area) or 오늘. */
-type DropTarget = { kind: 'move'; location: Todo['location']; label: string } | { kind: 'today' };
-
-/** Drag-and-drop of list rows onto sidebar items. The dragged row moves with the rest of the selection when it is part of it. */
+/** Drag-and-drop of list rows onto sidebar items. */
 function useSideDrop() {
   const store = useStoreInstance(); const ui = useUi(); const ctx = useCtx();
   const [over, setOver] = useState<string | null>(null);
@@ -32,12 +28,7 @@ function useSideDrop() {
       const id = getDragTodo(); setOver(null);
       if (!id) return;
       e.preventDefault(); setDragTodo(null);
-      const selection = ui.selected ? [ui.selected, ...ui.multi] : [...ui.multi];
-      const ids = selection.includes(id) ? [...new Set(selection)] : [id];
-      if (target.kind === 'today') ids.forEach((t) => setWhen(store, t, { kind: 'date', date: todayStr(ctx), evening: false }));
-      else ids.forEach((t) => moveTodo(store, t, target.location));
-      const what = ids.length > 1 ? `${ids.length}개를 ` : '';
-      ui.showToast(target.kind === 'today' ? `${what}오늘로 옮겼습니다` : `${what}${withRo(target.label)} 옮겼습니다`);
+      dropTodos(store, ui, ctx, id, target);
     },
   });
 }

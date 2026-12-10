@@ -3,6 +3,7 @@ import type { Todo } from '@todo/core';
 import { moveTodo, reorderTodo } from '../store/actions';
 import type { Store } from '../store/store';
 import { setDragTodo } from './dragState';
+import { TRAY_DROP, endTray, overTray, startTray, trayTarget } from './trayState';
 
 export const SWIPE_PX = 60, EDGE_PX = 20, HOLD_MS = 350, SLOP_PX = 10;
 
@@ -48,7 +49,8 @@ export interface RowGestureHandlers {
 
 /**
  * Touch gestures on a row: horizontal swipe (right ≥60px → multi-select, left ≥60px → When sheet),
- * long-press (350ms) then drag → reorder. Vertical movement first means scroll; edge starts are ignored.
+ * long-press (350ms) then drag → reorder, or move it by letting go over the drop tray that rises from the bottom.
+ * Vertical movement first means scroll; edge starts are ignored.
  */
 export function useRowGestures(todo: Todo, store: Store, on: { swipeRight(): void; swipeLeft(): void; timeBlock?(date: string, min: number): void }) {
   const [dx, setDx] = useState(0);
@@ -63,7 +65,7 @@ export function useRowGestures(todo: Todo, store: Store, on: { swipeRight(): voi
     return () => document.removeEventListener('touchmove', stop);
   }, [!!drag]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const reset = () => { const s = st.current; if (s?.timer) clearTimeout(s.timer); if (s?.phase === 'drag') setDragTodo(null); st.current = null; setDx(0); setDrag(null); };
+  const reset = () => { const s = st.current; if (s?.timer) clearTimeout(s.timer); if (s?.phase === 'drag') { setDragTodo(null); endTray(); } st.current = null; setDx(0); setDrag(null); };
   const handlers: RowGestureHandlers = {
     onPointerDown(e) {
       if (e.pointerType !== 'touch' || (e.target as HTMLElement).closest('button, input')) return;
@@ -75,6 +77,7 @@ export function useRowGestures(todo: Todo, store: Store, on: { swipeRight(): voi
         try { target.setPointerCapture(pid); } catch { /* pointer gone */ }
         navigator.vibrate?.(10);
         if (on.timeBlock) setDragTodo(todo.id); // Today's timeline opens its hours as a drop target
+        startTray(todo.id);
         setDrag({ y, line: rowTarget(y, todo.id) });
       }, HOLD_MS) };
     },
@@ -86,14 +89,19 @@ export function useRowGestures(todo: Todo, store: Store, on: { swipeRight(): voi
         if (Math.abs(mx) > SLOP_PX && Math.abs(mx) > Math.abs(my)) { clearTimeout(s.timer); s.phase = 'swipe'; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }
       }
       if (s.phase === 'swipe') setDx(Math.max(-120, Math.min(120, mx)));
-      if (s.phase === 'drag') setDrag({ y: e.clientY, line: on.timeBlock && timelineTarget(e.clientX, e.clientY) ? null : rowTarget(e.clientY, todo.id) });
+      if (s.phase === 'drag') {
+        const tray = trayTarget(e.clientX, e.clientY); overTray(tray);
+        setDrag({ y: e.clientY, line: tray || (on.timeBlock && timelineTarget(e.clientX, e.clientY)) ? null : rowTarget(e.clientY, todo.id) });
+      }
     },
     onPointerUp(e) {
       const s = st.current; if (!s || e.pointerId !== s.id) return;
       const mx = e.clientX - s.x;
       if (s.phase === 'swipe') { if (mx >= SWIPE_PX) on.swipeRight(); else if (mx <= -SWIPE_PX) on.swipeLeft(); }
-      const slot = s.phase === 'drag' && on.timeBlock ? timelineTarget(e.clientX, e.clientY) : null;
-      if (slot) on.timeBlock!(slot.date, slot.min);
+      const tray = s.phase === 'drag' ? trayTarget(e.clientX, e.clientY) : null;
+      const slot = s.phase === 'drag' && !tray && on.timeBlock ? timelineTarget(e.clientX, e.clientY) : null;
+      if (tray) window.dispatchEvent(new CustomEvent(TRAY_DROP, { detail: { id: todo.id, key: tray } }));
+      else if (slot) on.timeBlock!(slot.date, slot.min);
       else if (s.phase === 'drag' && drag?.line) dropRow(store, todo.id, drag.line.id, drag.line.before);
       if (s.phase === 'swipe' || s.phase === 'drag') e.preventDefault();
       const suppress = s.phase === 'swipe' || s.phase === 'drag';

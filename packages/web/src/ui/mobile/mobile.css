@@ -50,3 +50,14 @@ li.lifted .row { box-shadow: var(--shadow-card); border-radius: 8px; background:
   .back { min-height: 44px; padding-right: 8px; }
   .week-nav button { height: 44px; min-width: 44px; }
 }
+/* Touch drag: places to drop a long-pressed row on. Above the selection bar and ＋, under the finger's path from the list. */
+.drop-tray { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 50; display: flex; flex-wrap: wrap; gap: 6px;
+  background: var(--bg-card); border-radius: 16px; box-shadow: var(--shadow-card); padding: 8px; animation: tray-in .16s cubic-bezier(.2,.8,.2,1); }
+@media (prefers-color-scheme: dark) { .drop-tray { border: 1px solid var(--line); } }
+.drop-slot { flex: 1 1 calc(33.33% - 6px); min-width: 0; height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px;
+  border-radius: 10px; background: var(--bg-side); font-size: var(--fs-small); color: var(--text); }
+.drop-slot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drop-slot .icon { flex: none; width: 18px; height: 18px; color: var(--text-3); }
+.drop-slot[data-over] { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent-ink); font-weight: var(--fw-medium); }
+@keyframes tray-in { from { transform: translateY(16px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .drop-tray { animation: none; } }

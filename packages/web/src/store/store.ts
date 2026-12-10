@@ -1,6 +1,6 @@
-import { get, set } from 'idb-keyval';
+import { createStore, get, getMany, promisifyRequest } from 'idb-keyval';
 import { Temporal } from '@js-temporal/polyfill';
-import { applyOp, applyOps, CLIENT_TOMBSTONE_DAYS, emptyReplica, hlcFloor, mergeReplicas, newClock, pruneTombstones, receive as clockReceive, tick, type Clock, type Collection, type Op, type Replica } from '@todo/core';
+import { applyOp, applyOps, COLLECTIONS, CLIENT_TOMBSTONE_DAYS, emptyReplica, hlcFloor, mergeReplicas, newClock, pruneTombstones, receive as clockReceive, tick, type Clock, type Collection, type Meta, type Op, type Replica } from '@todo/core';
 
 /**
  * `epoch` is the server's sync epoch last seen. `base` counts rebases: a save with a higher `base` replaced the replica
@@ -9,9 +9,16 @@ import { applyOp, applyOps, CLIENT_TOMBSTONE_DAYS, emptyReplica, hlcFloor, merge
 export interface Saved { replica: Replica; pending: Op[]; clock: Clock; seq: number; deviceId: string; epoch?: string; base?: number }
 /**
  * `channel` names a BroadcastChannel other tabs on the same storage listen on; `lock` runs a load-then-save
- * exclusively across every tab on the same storage.
+ * exclusively across every tab on the same storage. `version` cheaply reads a token that every `save` replaces (and
+ * returns): a store that wrote the token it reads back knows the disk holds its own last save and skips loading it.
  */
-export interface Persist { load(): Promise<Saved | undefined>; save(s: Saved): Promise<void>; channel?: string; lock?<T>(fn: () => Promise<T>): Promise<T> }
+export interface Persist {
+  /** `version`, when given, is the token read with the state (in the same transaction). */
+  load(): Promise<(Saved & { version?: string }) | undefined>;
+  /** `unchangedSince`: the state this store last saved, when the disk still holds it (only what changed need be written). */
+  save(s: Saved, unchangedSince?: Saved): Promise<string | void>; channel?: string; lock?<T>(fn: () => Promise<T>): Promise<T>;
+  version?(): Promise<string | undefined>;
+}
 export type OpDraft = Op extends infer O ? (O extends Op ? Omit<O, 'hlc'> : never) : never;
 
 /** In-process exclusive section (one chain per storage), used where Web Locks are missing. */
@@ -19,17 +26,113 @@ function chainLock() {
   let tail: Promise<unknown> = Promise.resolve();
   return <T>(fn: () => Promise<T>): Promise<T> => { const run = tail.catch(() => {}).then(fn); tail = run; return run; };
 }
+/**
+ * Storage layout: a small head (pending ops, clock, seq…) and the replica cut into chunks, one per collection and, for
+ * the big collections, per bucket of row ids. A save writes the head and only the chunks whose rows or stamps changed
+ * since this tab's last save, so adding a to-do no longer re-serializes every event and finished to-do.
+ */
+const BUCKETS: Partial<Record<Collection, number>> = { todos: 16, events: 16, blocks: 8, external: 16 };
+interface Chunk { rows: Row[]; meta: Record<string, Meta> }
+type Row = { id: string };
+type Head = Omit<Saved, 'replica'>;
+const hashCache = new Map<string, number>();
+function bucketOf(c: Collection, id: string): number {
+  const n = BUCKETS[c] ?? 1;
+  if (n === 1) return 0;
+  let h = hashCache.get(id);
+  if (h === undefined) {
+    h = 0;
+    for (let i = 0; i < id.length; i++) h = (Math.imul(h, 31) + id.charCodeAt(i)) | 0;
+    h = h >>> 0;
+    if (hashCache.size > 200_000) hashCache.clear();
+    hashCache.set(id, h);
+  }
+  return h % n;
+}
+const chunkKeys = (key: string) => COLLECTIONS.flatMap((c) => Array.from({ length: BUCKETS[c] ?? 1 }, (_, b) => `${key}.c.${c}.${b}`));
+/** The chunks of one collection, keyed by storage key. */
+function chunksOf(key: string, r: Replica, c: Collection): Map<string, Chunk> {
+  const out = new Map<string, Chunk>();
+  const n = BUCKETS[c] ?? 1;
+  const at = (b: number) => { const k = `${key}.c.${c}.${b}`; let x = out.get(k); if (!x) { x = { rows: [], meta: {} }; out.set(k, x); } return x; };
+  for (let b = 0; b < n; b++) at(b);
+  for (const row of r.state[c] as unknown as Row[]) at(bucketOf(c, row.id)).rows.push(row);
+  const prefix = `${c}:`;
+  for (const [k, m] of Object.entries(r.meta)) if (k.startsWith(prefix)) at(bucketOf(c, k.slice(prefix.length))).meta[k] = m;
+  return out;
+}
+/** Same rows (in order) and the same stamps, compared by identity: unchanged rows keep their objects across ops. */
+function sameChunk(a: Chunk | undefined, b: Chunk): boolean {
+  if (!a || a.rows.length !== b.rows.length || !a.rows.every((x, i) => x === b.rows[i])) return false;
+  const ak = Object.keys(a.meta);
+  return ak.length === Object.keys(b.meta).length && ak.every((k) => a.meta[k] === b.meta[k]);
+}
+
 export const idbPersist = (key = 'todo.state'): Persist => {
   const local = chainLock();
   const locks = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
+  const db = createStore('keyval-store', 'keyval');
+  const versionKey = `${key}.version`, headKey = `${key}.head`, keys = chunkKeys(key);
+  /** What this tab last wrote: the replica, and each chunk as written. */
+  let written: { replica: Replica; chunks: Map<string, Chunk> } | undefined;
   return {
-    load: () => get<Saved>(key), save: (s) => set(key, s), channel: key,
+    channel: key,
+    load: async () => {
+      // One transaction: head and chunks are read as one save left them.
+      const [head, version, ...parts] = await getMany<unknown>([headKey, versionKey, ...keys], db);
+      if (!head) return get<Saved>(key, db); // the single-value layout of earlier versions
+      const state = emptyReplica().state as unknown as Record<Collection, Row[]>;
+      const meta: Record<string, Meta> = {};
+      const chunks = new Map<string, Chunk>();
+      keys.forEach((k, i) => {
+        const ch = parts[i] as Chunk | undefined;
+        if (!ch) return;
+        chunks.set(k, ch);
+        const c = k.slice(key.length + 3, k.lastIndexOf('.')) as Collection;
+        for (const r of ch.rows) state[c].push(r);
+        Object.assign(meta, ch.meta);
+      });
+      for (const c of COLLECTIONS) state[c].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      const replica = { state: state as unknown as Replica['state'], meta };
+      // A store that adopts this replica as read can save just what it then changes.
+      written = { replica, chunks };
+      return { ...(head as Head), replica, ...(typeof version === 'string' ? { version } : {}) };
+    },
+    save: async (s, unchangedSince) => {
+      const { replica, ...head } = s;
+      const prev = unchangedSince && written && written.replica === unchangedSince.replica ? written : undefined;
+      const chunks = new Map(prev?.chunks);
+      const put: [string, unknown][] = [[headKey, head]];
+      for (const c of COLLECTIONS) {
+        // A collection whose row array is the one last written is unchanged (every op on it replaces the array).
+        if (prev && prev.replica.state[c] === replica.state[c]) continue;
+        for (const [k, ch] of chunksOf(key, replica, c)) {
+          if (prev && sameChunk(prev.chunks.get(k), ch)) continue;
+          chunks.set(k, ch); put.push([k, ch]);
+        }
+      }
+      const v = crypto.randomUUID();
+      put.push([versionKey, v]);
+      await db('readwrite', (st) => {
+        for (const [k, val] of put) st.put(val, k);
+        st.delete(key); // the earlier single-value layout, once moved
+        return promisifyRequest(st.transaction);
+      });
+      written = { replica, chunks };
+      return v;
+    },
+    version: () => get<string>(versionKey, db),
     lock: <T,>(fn: () => Promise<T>) => (locks ? (locks.request(key, fn) as Promise<T>) : local(fn)),
   };
 };
 export function memoryPersist(): Persist {
   let saved: Saved | undefined;
-  return { load: async () => (saved ? structuredClone(saved) : undefined), save: async (s) => { saved = structuredClone(s); }, lock: chainLock() };
+  let version = 0;
+  return {
+    load: async () => (saved ? { ...structuredClone(saved), version: String(version) } : undefined),
+    save: async (s) => { saved = structuredClone(s); return String(++version); },
+    version: async () => (saved ? String(version) : undefined), lock: chainLock(),
+  };
 }
 
 /** Entries whose inverse deletes a row cannot be redone (tombstones win), so they skip the redo stack. */
@@ -78,6 +181,10 @@ export class Store {
   private saving: Promise<void> = Promise.resolve();
   private acks = new Set<string>();
   private channel: BroadcastChannel | null = null;
+  /** The disk's version token as of this store's last save: unchanged, the disk holds that save and need not be read. */
+  private diskVersion: string | undefined;
+  /** What this store last wrote. */
+  private lastSaved: Saved | undefined;
   /** Last save failure, if the latest save failed (cleared by the next good one). */
   saveError: unknown = null;
   private constructor(private persist: Persist, private now: () => number, private saved: Saved) {
@@ -88,14 +195,20 @@ export class Store {
   }
 
   static async open(persist: Persist, now: () => number = Date.now): Promise<Store> {
-    const loaded = (await persist.load()) ?? (() => {
+    const read = await persist.load();
+    const { version, ...fromDisk } = read ?? {};
+    const loaded: Saved = read ? (fromDisk as Saved) : (() => {
       const deviceId = crypto.randomUUID().slice(0, 8);
       return { replica: emptyReplica(), pending: [], clock: newClock(deviceId), seq: 0, deviceId };
     })();
     // Each open store (tab, window) stamps with its own clock node, so two tabs never mint the same HLC.
     const node = `${loaded.deviceId}-${crypto.randomUUID().slice(0, 4)}`;
     const replica = pruneTombstones(loaded.replica, hlcFloor(now() - CLIENT_TOMBSTONE_DAYS * DAY_MS));
-    return new Store(persist, now, { ...loaded, replica, clock: { ...loaded.clock, device: node } });
+    const store = new Store(persist, now, { ...loaded, replica, clock: { ...loaded.clock, device: node } });
+    // The disk holds what was just read: the first save need not read it again, and writes only what changed.
+    store.diskVersion = version;
+    if (version !== undefined) store.lastSaved = loaded;
+    return store;
   }
 
   get replica() { return this.saved.replica; }
@@ -287,8 +400,12 @@ export class Store {
     const run = async () => {
       try {
         const changed = await exclusive(async () => {
-          const c = this.absorb(await this.persist.load());
-          await this.persist.save(this.saved);
+          // Reading back the whole state is most of a save's cost: skip it when no other tab saved since this one did.
+          const same = this.diskVersion !== undefined && this.persist.version && (await this.persist.version()) === this.diskVersion;
+          const c = same ? false : this.absorb(await this.persist.load());
+          const v = await this.persist.save(this.saved, same ? this.lastSaved : undefined);
+          this.diskVersion = typeof v === 'string' ? v : undefined;
+          this.lastSaved = this.saved;
           return c;
         });
         this.saveError = null;

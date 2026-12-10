@@ -7,7 +7,13 @@ import { Temporal } from '@js-temporal/polyfill';
 import type { OpDraft, Store } from './store';
 
 const uid = () => crypto.randomUUID();
-export const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+/** The device's time zone. Building a DateTimeFormat costs far more than a render, so it is read at most once a minute. */
+let zoneCache: { zone: string; at: number } | undefined;
+export const localZone = () => {
+  const now = Date.now();
+  if (!zoneCache || now - zoneCache.at > 60_000) zoneCache = { zone: Intl.DateTimeFormat().resolvedOptions().timeZone, at: now };
+  return zoneCache.zone;
+};
 const nowZoned = (zone = localZone()) => Temporal.Now.zonedDateTimeISO(zone).toString({ smallestUnit: 'second' });
 const todo = (s: Store, id: string) => s.replica.state.todos.find((t) => t.id === id);
 

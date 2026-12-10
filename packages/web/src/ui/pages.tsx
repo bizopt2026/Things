@@ -1,7 +1,7 @@
 import { Temporal } from '@js-temporal/polyfill';
 import { NAV } from './nav';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { buildToday, deadlineState, effectiveWhen, logbook, trash, type Todo, type When } from '@todo/core';
+import { buildToday, deadlineState, effectiveWhen, localDate, logbook, trash, type Todo, type When } from '@todo/core';
 import { useReplica, useStoreInstance } from '../store/useStore';
 import { archiveHeading, unarchiveHeading, createHeading, createTodo, deleteArea, deleteHeading, deleteProject, emptyTrash, restoreTodo, trashArea, trashHeading, trashProject, updateArea, updateHeading, updateProject } from '../store/actions';
 import { ConfirmSheet, NameInput, PageMenu } from './manage';
@@ -135,27 +135,47 @@ export function TrashPage() {
   );
 }
 
+/** How many finished to-dos the logbook shows at first, and adds per 더 보기. */
+export const LOGBOOK_PAGE = 200;
+
 export function LogbookPage() {
   const s = useReplica().state;
   const ctx = useCtx();
-  const todos = useMemo(() => logbook(s), [s]);
+  const all = useMemo(() => logbook(s), [s]);
+  // A long logbook shows its newest LOGBOOK_PAGE to-dos first (ending on a whole day), and more on request.
+  const [limit, setLimit] = useState(LOGBOOK_PAGE);
+  const todos = useMemo(() => {
+    if (all.length <= limit) return all;
+    const day = (t: Todo) => (t.completedAt ? localDate(t.completedAt, ctx.zone) : '');
+    let n = limit;
+    const last = day(all[n - 1]!);
+    while (n < all.length && day(all[n]!) === last) n++;
+    return all.slice(0, n);
+  }, [all, limit, ctx.zone]);
+  const rest = all.length - todos.length;
   // One section per completion day, newest first: 오늘, 어제, then the date.
   const days = useMemo(() => {
     const today = Temporal.PlainDate.from(todayStr(ctx));
     const groups = new Map<string, Todo[]>();
     for (const t of todos) {
-      const d = t.completedAt ? Temporal.ZonedDateTime.from(t.completedAt).withTimeZone(ctx.zone).toPlainDate().toString() : '';
-      groups.set(d, [...(groups.get(d) ?? []), t]);
+      const d = t.completedAt ? localDate(t.completedAt, ctx.zone) : '';
+      const g = groups.get(d);
+      if (g) g.push(t); else groups.set(d, [t]);
     }
     const name = (d: string) => !d ? '날짜 없음' : d === today.toString() ? '오늘' : d === today.subtract({ days: 1 }).toString() ? '어제' : longDate(d);
     return [...groups].map(([d, list]) => ({ key: d || 'none', title: <>{name(d)}<span className="section-count">{list.length}</span></>, todos: list,
       rowOptions: (t: Todo) => ({ context: contextLabel(t, s) }) }));
   }, [todos, ctx, s]);
   return (
-    <div className="page">
+    <div className="page logbook">
       <PageHead icon={<LogbookIcon />} title={NAV[5]!.label} />
       <SectionedList sections={days}
         empty={<Empty icon={<LogbookIcon />} text="완료한 일이 여기에 기록됩니다" add={false} />} />
+      {rest > 0 && (
+        <button type="button" className="logbook-more" onClick={() => setLimit(todos.length + LOGBOOK_PAGE)}>
+          이전 기록 더 보기<span>{rest}개 남음</span>
+        </button>
+      )}
     </div>
   );
 }

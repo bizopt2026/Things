@@ -41,7 +41,7 @@ test('a project tag filters every to-do in that project', async ({ page }) => {
 test('tag page lists to-dos of child tags', async ({ page }) => {
   await freshApp(page, '/inbox');
   const id = await page.evaluate(`(async () => { const { store, actions: a } = window.__todo; const p = a.createTag(store, '업무'); const c = a.createTag(store, '회의', p);
-    a.createTodo(store, { title: '회의록', tagIds: [c] }); a.createTodo(store, { title: '청소' }); store.flush(); return p; })()`);
+    a.createTodo(store, { title: '회의록', tagIds: [c] }); a.createTodo(store, { title: '청소' }); await store.flush(); return p; })()`);
   await page.goto(`/tag/${id}`);
   await expect(page.getByText('회의록', { exact: true })).toBeVisible();
   await expect(page.getByText('청소', { exact: true })).toHaveCount(0);
@@ -73,7 +73,7 @@ const tagState = (page: import('@playwright/test').Page, title: string) =>
 
 test('tag menu sets a parent and the picker hides descendants', async ({ page }) => {
   await freshApp(page, '/inbox');
-  const ids = await page.evaluate(`(async () => { const { store, actions: a } = window.__todo; const p = a.createTag(store, '업무'); const c = a.createTag(store, '회의', p); const o = a.createTag(store, '집'); store.flush(); return { p, c, o }; })()`) as { p: string; c: string; o: string };
+  const ids = await page.evaluate(`(async () => { const { store, actions: a } = window.__todo; const p = a.createTag(store, '업무'); const c = a.createTag(store, '회의', p); const o = a.createTag(store, '집'); await store.flush(); return { p, c, o }; })()`) as { p: string; c: string; o: string };
   await page.goto(`/tag/${ids.p}`);
   await tagMenu(page, '상위 태그 정하기');
   const sheet = page.getByRole('dialog', { name: '상위 태그 정하기' });
@@ -87,7 +87,7 @@ test('tag menu sets a parent and the picker hides descendants', async ({ page })
 
 test('tag menu sets a one-letter shortcut and a second tag cannot take it', async ({ page }) => {
   await freshApp(page, '/inbox');
-  const ids = await page.evaluate(`(async () => { const { store, actions: a } = window.__todo; const w = a.createTag(store, '업무'); const h = a.createTag(store, '집'); store.flush(); return { w, h }; })()`) as { w: string; h: string };
+  const ids = await page.evaluate(`(async () => { const { store, actions: a } = window.__todo; const w = a.createTag(store, '업무'); const h = a.createTag(store, '집'); await store.flush(); return { w, h }; })()`) as { w: string; h: string };
   await page.goto(`/tag/${ids.w}`);
   await tagMenu(page, '단축키 정하기');
   await page.keyboard.press('Shift+KeyW'); // capturing: must not toggle or open anything else
@@ -107,7 +107,7 @@ test('tag menu sets a one-letter shortcut and a second tag cannot take it', asyn
 
 test('shortcut sheet still captures a key after clicking its title', async ({ page }) => {
   await freshApp(page, '/inbox');
-  const id = await page.evaluate(`(async () => { const { store, actions: a } = window.__todo; const w = a.createTag(store, '업무'); store.flush(); return w; })()`) as string;
+  const id = await page.evaluate(`(async () => { const { store, actions: a } = window.__todo; const w = a.createTag(store, '업무'); await store.flush(); return w; })()`) as string;
   await page.goto(`/tag/${id}`);
   await tagMenu(page, '단축키 정하기');
   await page.getByRole('heading', { name: '단축키 정하기' }).click();

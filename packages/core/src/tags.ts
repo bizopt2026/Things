@@ -46,3 +46,23 @@ export function tagForShortcut(state: State, key: string): Tag | undefined {
   if (!/^[a-z0-9]$/.test(key)) return undefined;
   return state.tags.find((t) => !t.trashedAt && t.shortcut === key);
 }
+
+/** The live tags named like the area (trimmed, case ignored), with their descendants: tagging a to-do 업무 files it under the 업무 area. */
+export function areaTagIds(state: State, areaId: Id): Set<Id> {
+  const area = state.areas.find((a) => a.id === areaId);
+  const name = area?.title.trim().toLowerCase();
+  const out = new Set<Id>();
+  if (!name) return out;
+  for (const t of state.tags) if (!t.trashedAt && t.title.trim().toLowerCase() === name) tagAndDescendants(state, t.id).forEach((id) => out.add(id));
+  return out;
+}
+
+/** Whether the to-do is listed loose in the area: it lives there, or it carries the area's tag and is not already in one of the area's projects. */
+export function inArea(todo: Todo, areaId: Id, state: State, tagIds = areaTagIds(state, areaId)): boolean {
+  if (todo.location.kind === 'area') return todo.location.areaId === areaId || todo.tagIds.some((id) => tagIds.has(id));
+  if (todo.location.kind === 'project') {
+    const { projectId } = todo.location;
+    if (state.projects.find((p) => p.id === projectId)?.areaId === areaId) return false;
+  }
+  return todo.tagIds.some((id) => tagIds.has(id));
+}

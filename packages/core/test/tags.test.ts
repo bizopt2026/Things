@@ -1,4 +1,4 @@
-import { canParent, effectiveTagIds, tagAndDescendants, tagForShortcut, todoHasTag } from '../src/tags';
+import { canParent, inArea, effectiveTagIds, tagAndDescendants, tagForShortcut, todoHasTag } from '../src/tags';
 import type { Area, Tag } from '../src/model';
 import { project, state, todo } from './fixtures';
 
@@ -48,4 +48,21 @@ test('tagForShortcut ignores trashed tags', () => {
   expect(tagForShortcut(s, 'W')).toBeUndefined();
   expect(tagForShortcut(s, 'ww')).toBeUndefined();
   expect(tagForShortcut(s, 'z')).toBeUndefined();
+});
+
+test('a to-do tagged with the area name is listed in that area', () => {
+  const s = state({
+    areas: [{ id: 'w', title: '업무', order: 'a', tagIds: [] }, area('home')],
+    tags: [tag('t1', { title: ' 업무 ' }), tag('t2', { title: '회의', parentId: 't1' }), tag('t3', { title: '개인' })],
+    projects: [project({ id: 'pw', areaId: 'w' }), project({ id: 'px' })],
+  });
+  expect(inArea(todo({ tagIds: ['t1'] }), 'w', s)).toBe(true);
+  expect(inArea(todo({ tagIds: ['t2'] }), 'w', s)).toBe(true);
+  expect(inArea(todo({ tagIds: ['t3'] }), 'w', s)).toBe(false);
+  expect(inArea(todo({ location: { kind: 'area', areaId: 'w' } }), 'w', s)).toBe(true);
+  expect(inArea(todo({ location: { kind: 'area', areaId: 'home' }, tagIds: ['t1'] }), 'w', s)).toBe(true);
+  expect(inArea(todo({ location: { kind: 'project', projectId: 'px' }, tagIds: ['t1'] }), 'w', s)).toBe(true);
+  // Already shown under the area's own project.
+  expect(inArea(todo({ location: { kind: 'project', projectId: 'pw' }, tagIds: ['t1'] }), 'w', s)).toBe(false);
+  expect(inArea(todo({ tagIds: ['t1'] }), 'home', s)).toBe(false);
 });

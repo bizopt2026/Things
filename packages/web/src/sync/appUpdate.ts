@@ -30,7 +30,12 @@ function channelCtor(): ChannelCtor | undefined {
 export async function checkShellUpdate(invoke: Invoke | null = desktopInvoke()): Promise<ShellUpdate> {
   if (!invoke) return { kind: 'none' };
   let current: string;
-  try { current = String(await invoke('shell_version')); } catch { return { kind: 'old' }; }
+  try { current = String(await invoke('shell_version')); } catch (e) {
+    // The shell's own refusals are in Korean (page is not the saved server); anything else means the command
+    // does not exist, which is a shell from before the update button.
+    const why = text(e, '');
+    return /[가-힣]/.test(why) ? { kind: 'failed', current: '', error: why } : { kind: 'old' };
+  }
   try {
     const r = (await invoke('update_check')) as { current?: string; available?: { version?: unknown; notes?: unknown; date?: unknown } | null } | null;
     if (!r || typeof r !== 'object') return { kind: 'failed', current, error: CHECK_FAILED };

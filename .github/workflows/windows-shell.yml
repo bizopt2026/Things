@@ -7,13 +7,16 @@ on:
     paths: ["apps/windows/**", ".github/workflows/windows-shell.yml"]
   workflow_dispatch:
 
-# A release commits the installer back to main (see "Publish" below).
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: windows-shell-${{ github.ref }}
   cancel-in-progress: false
+
+env:
+  # Pinned: this tool is handed the signing key, and it writes the app version into the signature.
+  TAURI_CLI: "@tauri-apps/cli@2.13.0"
 
 jobs:
   build:
@@ -24,6 +27,9 @@ jobs:
     env:
       # Secrets cannot be read in `if:`; this says only whether the signing key is set.
       HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+    outputs:
+      release: ${{ steps.decide.outputs.release }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -48,6 +54,7 @@ jobs:
         id: decide
         shell: bash
         run: |
+          test -n "${{ steps.version.outputs.version }}" || { echo "version check wrote no version"; exit 1; }
           if [ "$HAS_KEY" = "true" ] && [ "${{ github.ref }}" = "refs/heads/main" ] && [ "${{ github.event_name }}" != "pull_request" ] && [ "${{ steps.version.outputs.release }}" = "true" ]; then
             echo "release=true" >> "$GITHUB_OUTPUT"
           else
@@ -59,12 +66,13 @@ jobs:
       - name: Build installer (unsigned, no updater files)
         if: steps.decide.outputs.release != 'true'
         shell: bash
-        run: npx --yes @tauri-apps/cli@2 build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
+        run: npx --yes "$TAURI_CLI" build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
         working-directory: apps/windows/src-tauri
 
       - name: Build installer (signed)
         if: steps.decide.outputs.release == 'true'
-        run: npx --yes @tauri-apps/cli@2 build --bundles nsis
+        shell: bash
+        run: npx --yes "$TAURI_CLI" build --bundles nsis
         working-directory: apps/windows/src-tauri
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -76,24 +84,65 @@ jobs:
           path: apps/windows/target/release/bundle/nsis/*.exe
           if-no-files-found: error
 
-      # The web server hands out the installer and the version file the app's updater reads; Cloudflare deploys
-      # main after this commit. A push made with GITHUB_TOKEN does not start another workflow run.
-      - name: Publish (commit the installer and version file to main)
+      - name: Collect the release files
         if: steps.decide.outputs.release == 'true'
         shell: bash
-        working-directory: ${{ github.workspace }}
         run: |
           set -euo pipefail
-          out=packages/web/public/download
-          exe=$(ls apps/windows/target/release/bundle/nsis/*-setup.exe)
+          exe=$(ls target/release/bundle/nsis/*-setup.exe)
           test "$(echo "$exe" | wc -l)" = 1
           test -s "$exe.sig"
-          cp "$exe" "$out/ddingz-windows-setup.exe"
-          cp "$exe.sig" "$out/ddingz-windows-setup.exe.sig"
-          node apps/windows/release-manifest.mjs write "$exe.sig" "$out/windows-latest.json"
+          mkdir release
+          cp "$exe" release/ddingz-windows-setup.exe
+          cp "$exe.sig" release/ddingz-windows-setup.exe.sig
+      - uses: actions/upload-artifact@v4
+        if: steps.decide.outputs.release == 'true'
+        with:
+          name: release
+          path: apps/windows/release/
+          if-no-files-found: error
+
+  # The web server hands out the installer and the version file the app's updater reads; Cloudflare deploys main
+  # after this commit. A push made with GITHUB_TOKEN does not start another workflow run. Only this job may write.
+  publish:
+    needs: build
+    if: needs.build.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: windows-shell-publish
+      cancel-in-progress: false
+    steps:
+      # main as it is now, which may be ahead of the commit that was built.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      - name: Commit the installer and version file to main
+        env:
+          BUILT: ${{ needs.build.outputs.version }}
+          FILES: ${{ runner.temp }}/release
+        run: |
+          set -euo pipefail
+          # Skip when main already has this version published, or has moved on to another version.
+          GITHUB_OUTPUT=now.txt node apps/windows/release-manifest.mjs check
+          if ! grep -qx "release=true" now.txt || ! grep -qx "version=$BUILT" now.txt; then
+            echo "main no longer needs $BUILT published: nothing to do."
+            exit 0
+          fi
+          rm now.txt
+          out=packages/web/public/download
+          cp "$FILES/ddingz-windows-setup.exe" "$FILES/ddingz-windows-setup.exe.sig" "$out/"
+          node apps/windows/release-manifest.mjs write "$out/ddingz-windows-setup.exe.sig" "$out/windows-latest.json"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$out/ddingz-windows-setup.exe" "$out/ddingz-windows-setup.exe.sig" "$out/windows-latest.json"
-          git commit -m "Release Windows app ${{ steps.version.outputs.version }}"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          git commit -m "Release Windows app $BUILT"
+          git push origin HEAD:main || { git pull --rebase origin main && git push origin HEAD:main; }

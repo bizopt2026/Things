@@ -4,7 +4,9 @@
 
 use serde::Serialize;
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Url, Webview};
+use std::path::PathBuf;
+
+use tauri::{AppHandle, Manager, Url, Webview};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 const CHECK_FAILED: &str = "업데이트를 확인하지 못했습니다";
@@ -28,14 +30,31 @@ pub struct Progress {
     total: Option<u64>,
 }
 
+fn after_update_marker(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|d| d.join("updated"))
+}
+
+/// True once after an update installed from the button: the app should show its window even when started hidden.
+pub fn just_updated(app: &AppHandle) -> bool {
+    after_update_marker(app).is_some_and(|p| std::fs::remove_file(p).is_ok())
+}
+
 /// The newest version on the saved server, if it is newer than this app. The installer address is always rebuilt
 /// on the saved server: the listed one only says which file.
 async fn newest(app: &AppHandle) -> Result<Option<Update>, String> {
     let server = crate::server(app).ok_or("서버가 연결되어 있지 않습니다")?;
     let manifest = shell_core::update::manifest_url(&server).map_err(|e| format!("{CHECK_FAILED} ({e})"))?;
     let endpoint = Url::parse(&manifest).map_err(|_| CHECK_FAILED.to_string())?;
+    let marker = after_update_marker(app);
     let updater = app
         .updater_builder()
+        // The installer restarts the app with the arguments it was started with; at login that is --hidden,
+        // which would bring the new version back in the tray only. The marker makes the next start show its window.
+        .on_before_exit(move || {
+            if let Some(p) = &marker {
+                let _ = std::fs::write(p, "");
+            }
+        })
         .endpoints(vec![endpoint])
         .and_then(|b| b.build())
         .map_err(|e| format!("{CHECK_FAILED}: {e}"))?;

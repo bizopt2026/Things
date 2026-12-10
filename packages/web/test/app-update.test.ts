@@ -17,6 +17,9 @@ describe('checkShellUpdate', () => {
   test('a shell without the version command is an old one', async () => {
     expect(await checkShellUpdate(shell({}))).toEqual({ kind: 'old' });
   });
+  test('a shell that has the command but refuses this page is not called old', async () => {
+    expect(await checkShellUpdate(shell({ shell_version: fail('이 페이지는 Outlook을 쓸 수 없습니다') }))).toEqual({ kind: 'failed', current: '', error: '이 페이지는 Outlook을 쓸 수 없습니다' });
+  });
   test('no newer version: latest', async () => {
     const invoke = shell({ shell_version: () => '0.2.0', update_check: () => ({ current: '0.2.0', available: null }) });
     expect(await checkShellUpdate(invoke)).toEqual({ kind: 'latest', current: '0.2.0' });

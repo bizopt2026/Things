@@ -10,7 +10,7 @@ function statusOf(s: ShellUpdate): { text: string; tone?: Tone } {
     case 'old': return { text: 'Windows 앱을 한 번 다시 설치해야 합니다', tone: 'offline' };
     case 'checking': return { text: `Windows 앱 ${s.current} · 확인하는 중…`, tone: 'syncing' };
     case 'latest': return { text: `Windows 앱 ${s.current} · 최신 버전입니다`, tone: 'idle' };
-    case 'failed': return { text: `Windows 앱 ${s.current} · 확인하지 못했습니다`, tone: 'error' };
+    case 'failed': return { text: `Windows 앱${s.current ? ` ${s.current}` : ''} · 확인하지 못했습니다`, tone: 'error' };
     case 'available': case 'installing': return { text: `Windows 앱 ${s.current} → ${s.version} 새 버전이 있습니다`, tone: 'offline' };
   }
 }

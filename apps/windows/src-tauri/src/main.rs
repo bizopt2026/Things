@@ -271,7 +271,8 @@ fn main() {
             build_tray(&handle)?;
             // Started at login with --hidden: stay in the tray until asked, but load the app in a hidden window so
             // Outlook's busy time keeps up (only once a server is saved; the setup page has nothing to run).
-            if !std::env::args().any(|a| a == "--hidden") {
+            let updated = update::just_updated(&handle);
+            if updated || !std::env::args().any(|a| a == "--hidden") {
                 show_main(&handle);
             } else if server(&handle).is_some() {
                 open_main(&handle, false);

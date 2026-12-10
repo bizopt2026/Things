@@ -125,3 +125,27 @@ test('dropping on 오늘 in the tray schedules it for today; 더보기 opens the
   await trayDrop(page, '옮길 일', (tray) => tray.locator('[data-tray="more"]'));
   await expect(page.getByPlaceholder('어디로 옮길까요?')).toBeVisible();
 });
+
+test('holding a dragged row just above the drop tray scrolls the list down to its last row', async ({ page }) => {
+  await freshApp(page, '/inbox');
+  await seed(page, Array.from({ length: 30 }, (_, i) => `a.createTodo(store, { title: '항목 ${String(i + 1).padStart(2, '0')}' });`).join(' '));
+  const main = page.locator('main.main');
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const b = await rowBox(page, '항목 01'); const x = b.x + 80;
+  await send('touchStart', x, b.y + b.height / 2);
+  await page.waitForTimeout(450);
+  await send('touchMove', x, b.y + b.height / 2 + 20);
+  const tray = (await page.getByRole('group', { name: '여기에 놓아 옮기기' }).boundingBox())!;
+  for (let i = 1; i <= 6; i++) await send('touchMove', x, b.y + ((tray.y - 12 - b.y) * i) / 6);
+  // Held still: the list keeps scrolling until it reaches the end, and the last row clears the tray.
+  await expect.poll(() => main.evaluate((m) => m.scrollTop + m.clientHeight >= m.scrollHeight - 1), { timeout: 8000 }).toBe(true);
+  const last = (await rowBox(page, '항목 30'));
+  expect(last.y + last.height).toBeLessThan(tray.y);
+  await send('touchEnd');
+  // Let go between rows (not on the tray): only the order changes, the to-do stays in 수신함.
+  await expect(page.getByRole('group', { name: '여기에 놓아 옮기기' })).toBeHidden();
+  await expect.poll(() => titles(page).then((t) => t.length)).toBe(30);
+  await expect.poll(() => titles(page).then((t) => t.at(-1))).toBe('항목 01');
+});

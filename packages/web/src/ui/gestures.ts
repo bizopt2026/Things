@@ -41,6 +41,18 @@ export function timelineTarget(clientX: number, clientY: number): { date: string
   return { date: seg.dataset.date!, min: Math.max(0, Math.min(1425, min)) };
 }
 
+const EDGE_ZONE = 64, MAX_STEP = 16;
+/**
+ * How far to scroll the list this frame while a row is dragged at clientY: down when the finger nears the drop tray
+ * (or the bottom of the screen), up when it nears the top. Faster the deeper into the band; nothing over the tray itself.
+ */
+export function autoScrollStep(clientY: number, top: number, bottom: number): number {
+  if (clientY >= bottom) return 0;
+  if (clientY > bottom - EDGE_ZONE) return Math.ceil(((clientY - (bottom - EDGE_ZONE)) / EDGE_ZONE) * MAX_STEP);
+  if (clientY < top + EDGE_ZONE) return -Math.ceil(((top + EDGE_ZONE - clientY) / EDGE_ZONE) * MAX_STEP);
+  return 0;
+}
+
 type Phase = 'idle' | 'pending' | 'swipe' | 'drag' | 'scroll';
 export interface RowGestureHandlers {
   onPointerDown(e: React.PointerEvent): void; onPointerMove(e: React.PointerEvent): void;
@@ -56,6 +68,12 @@ export function useRowGestures(todo: Todo, store: Store, on: { swipeRight(): voi
   const [dx, setDx] = useState(0);
   const [drag, setDrag] = useState<{ y: number; line: ReturnType<typeof rowTarget> } | null>(null);
   const st = useRef<{ phase: Phase; x: number; y: number; timer?: ReturnType<typeof setTimeout>; id: number } | null>(null);
+  const finger = useRef({ x: 0, y: 0 });
+  // Where the row would land with the finger at (x, y): a tray slot, a timeline slot, or a line between rows.
+  const aim = (x: number, y: number) => {
+    const tray = trayTarget(x, y); overTray(tray);
+    setDrag({ y, line: tray || (on.timeBlock && timelineTarget(x, y)) ? null : rowTarget(y, todo.id) });
+  };
 
   // While dragging, stop the page from scrolling under the finger.
   useEffect(() => {
@@ -65,12 +83,32 @@ export function useRowGestures(todo: Todo, store: Store, on: { swipeRight(): voi
     return () => document.removeEventListener('touchmove', stop);
   }, [!!drag]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // While dragging, scroll the list when the finger rests near the drop tray or the top, so no row stays hidden.
+  useEffect(() => {
+    if (!drag) return;
+    document.documentElement.classList.add('row-dragging');
+    let frame = requestAnimationFrame(function tick() {
+      const main = document.querySelector<HTMLElement>('main.main');
+      if (main) {
+        const tray = document.querySelector('.drop-tray')?.getBoundingClientRect().top ?? window.innerHeight;
+        const box = main.getBoundingClientRect();
+        const { x, y } = finger.current;
+        const step = trayTarget(x, y) ? 0 : autoScrollStep(y, box.top, Math.min(tray, box.bottom));
+        const before = main.scrollTop;
+        if (step) main.scrollTop += step;
+        if (main.scrollTop !== before) aim(x, y);
+      }
+      frame = requestAnimationFrame(tick);
+    });
+    return () => { cancelAnimationFrame(frame); document.documentElement.classList.remove('row-dragging'); };
+  }, [!!drag]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const reset = () => { const s = st.current; if (s?.timer) clearTimeout(s.timer); if (s?.phase === 'drag') { setDragTodo(null); endTray(); } st.current = null; setDx(0); setDrag(null); };
   const handlers: RowGestureHandlers = {
     onPointerDown(e) {
       if (e.pointerType !== 'touch' || (e.target as HTMLElement).closest('button, input')) return;
       if (e.clientX < EDGE_PX || e.clientX > window.innerWidth - EDGE_PX) return;
-      const target = e.currentTarget as HTMLElement; const pid = e.pointerId; const y = e.clientY;
+      const target = e.currentTarget as HTMLElement; const pid = e.pointerId; const y = e.clientY, x = e.clientX;
       st.current = { phase: 'pending', x: e.clientX, y, id: pid, timer: setTimeout(() => {
         if (st.current?.phase !== 'pending') return;
         st.current.phase = 'drag';
@@ -78,6 +116,7 @@ export function useRowGestures(todo: Todo, store: Store, on: { swipeRight(): voi
         navigator.vibrate?.(10);
         if (on.timeBlock) setDragTodo(todo.id); // Today's timeline opens its hours as a drop target
         startTray(todo.id);
+        finger.current = { x, y };
         setDrag({ y, line: rowTarget(y, todo.id) });
       }, HOLD_MS) };
     },
@@ -89,10 +128,7 @@ export function useRowGestures(todo: Todo, store: Store, on: { swipeRight(): voi
         if (Math.abs(mx) > SLOP_PX && Math.abs(mx) > Math.abs(my)) { clearTimeout(s.timer); s.phase = 'swipe'; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }
       }
       if (s.phase === 'swipe') setDx(Math.max(-120, Math.min(120, mx)));
-      if (s.phase === 'drag') {
-        const tray = trayTarget(e.clientX, e.clientY); overTray(tray);
-        setDrag({ y: e.clientY, line: tray || (on.timeBlock && timelineTarget(e.clientX, e.clientY)) ? null : rowTarget(e.clientY, todo.id) });
-      }
+      if (s.phase === 'drag') { finger.current = { x: e.clientX, y: e.clientY }; aim(e.clientX, e.clientY); }
     },
     onPointerUp(e) {
       const s = st.current; if (!s || e.pointerId !== s.id) return;

@@ -23,7 +23,14 @@ async function call<T>(conn: Conn, path: string, init: RequestInit = {}): Promis
   return body;
 }
 
-export const refreshOutlook = async (conn: Conn) => { set(await call<OutlookStatus>(conn, '')); return current!; };
+/** The status last read, without subscribing (for event handlers). */
+export const outlookStatus = (): OutlookStatus | null => current;
+let inflight: Promise<OutlookStatus> | null = null;
+/** Reads the status from the server. Calls made while one is in flight share it (many screens ask on mount). */
+export const refreshOutlook = (conn: Conn): Promise<OutlookStatus> => {
+  inflight ??= call<OutlookStatus>(conn, '').then((s) => { set(s); return s; }).finally(() => { inflight = null; });
+  return inflight;
+};
 export async function connectGraph(conn: Conn, access: 'write' | 'read'): Promise<string> {
   return (await call<{ url: string }>(conn, '/connect', { method: 'POST', body: JSON.stringify({ access }) })).url;
 }

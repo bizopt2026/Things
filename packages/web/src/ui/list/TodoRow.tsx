@@ -3,7 +3,7 @@ import type { Todo } from '@todo/core';
 import { useStoreInstance, useReplica } from '../../store/useStore';
 import { deleteTodo, reopenTodo } from '../../store/actions';
 import { saveTypedTitle } from './saveTitle';
-import { useUi } from '../uiState';
+import { useUi, useUiRef, type UiState } from '../uiState';
 import { TODO_MIME, setDragTodo } from '../dragState';
 import { deadlineLabel, hhmm, todayStr, useCtx } from '../time';
 import { epochMs, localDate, type TimeBlock } from '@todo/core';
@@ -23,11 +23,16 @@ function blocksOf(blocks: TimeBlock[], todoId: string): TimeBlock[] {
 import { CheckIcon, ChecklistIcon, ClockIcon, FlagIcon, MoonIcon, NoteIcon, RepeatIcon, StarIcon, LinkIcon } from '../icons';
 import './row.css';
 
-/** HTML drag-and-drop only with a mouse or pen: on touch, long-press gestures reorder instead. */
-const finePointer = () => typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
+/** HTML drag-and-drop only with a mouse or pen: on touch, long-press gestures reorder instead. Read once per second at most (every row asks). */
+let pointerCache: { fine: boolean; at: number } | undefined;
+const finePointer = () => {
+  const now = Date.now();
+  if (!pointerCache || now - pointerCache.at > 1000) pointerCache = { fine: typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches, at: now };
+  return pointerCache.fine;
+};
 
 /** Shift-click: select the run between the focus row and this one; Ctrl/⌘-click: toggle this one. */
-export function extendSelection(ui: ReturnType<typeof useUi>, id: string, range: boolean) {
+export function extendSelection(ui: UiState, id: string, range: boolean) {
   const ids = [...document.querySelectorAll<HTMLElement>('main li[data-todo-id]')].map((el) => el.dataset.todoId!);
   const set = new Set(ui.multi);
   if (ui.selected) set.add(ui.selected);
@@ -43,15 +48,16 @@ export function extendSelection(ui: ReturnType<typeof useUi>, id: string, range:
 
 export interface RowOptions { showStar?: boolean; /** Replaces the deadline's date text (e.g. under that very day). */ deadlineText?: string; context?: string; trailing?: React.ReactNode; style?: React.CSSProperties }
 
-export const TodoRow = forwardRef<HTMLDivElement, { todo: Todo } & RowOptions>(function TodoRow({ todo, showStar, context, trailing, style, deadlineText }, ref) {
+/** What a row shows of the UI state, given by its list so that a row re-renders only when its own part changes. */
+export interface RowState { selected: boolean; editing: boolean; lingering: boolean; selecting: boolean }
+
+export const TodoRow = forwardRef<HTMLDivElement, { todo: Todo } & RowOptions & RowState>(function TodoRow({ todo, showStar, context, trailing, style, deadlineText, selected, editing, lingering, selecting }, ref) {
   const store = useStoreInstance();
   const { tags, blocks } = useReplica().state;
-  const ui = useUi();
+  const uiRef = useUiRef();
   const ctx = useCtx();
-  const lingering = ui.lingering.has(todo.id);
   const closed = todo.status !== 'open';
   const checked = closed ? !lingering : lingering;
-  const editing = ui.editingTitle === todo.id;
   const today = todayStr(ctx);
   const tagNames = todo.tagIds.map((id) => tags.find((t) => t.id === id)?.title).filter(Boolean) as string[];
   const checklistDone = todo.checklist.filter((c) => c.done).length;
@@ -59,25 +65,27 @@ export const TodoRow = forwardRef<HTMLDivElement, { todo: Todo } & RowOptions>(f
   const lastPointer = useRef<string>('mouse');
   const onCheck = (e: React.MouseEvent | React.KeyboardEvent) => {
     e.stopPropagation();
+    const ui = uiRef.current;
     if (closed) { reopenTodo(store, todo.id); ui.showToast('다시 열었습니다'); return; }
     ui.toggleComplete(todo.id);
   };
 
   return (
-    <div ref={ref} className={`row${ui.selected === todo.id || ui.multi.has(todo.id) ? ' selected' : ''}${checked ? ' done' : ''}`} data-id={todo.id}
+    <div ref={ref} className={`row${selected ? ' selected' : ''}${checked ? ' done' : ''}`} data-id={todo.id}
       draggable={!editing && !closed && finePointer()}
       onDragStart={(e) => { e.dataTransfer.setData(TODO_MIME, todo.id); e.dataTransfer.setData('text/plain', todo.title); e.dataTransfer.effectAllowed = 'move'; setDragTodo(todo.id); }}
       onDragEnd={() => setDragTodo(null)}
       style={style}
       onPointerDown={(e) => { lastPointer.current = e.pointerType; }}
       onClick={(e) => {
+        const ui = uiRef.current;
         if (ui.selecting) return extendSelection(ui, todo.id, false);
         if (e.shiftKey || e.metaKey || e.ctrlKey) return extendSelection(ui, todo.id, e.shiftKey);
         ui.select(todo.id);
         if (lastPointer.current === 'touch') ui.setOpenCard(todo.id); // tap opens the card, as on iPhone
-      }} onDoubleClick={() => { ui.select(todo.id); ui.setOpenCard(todo.id); }}>
-      {ui.selecting && <span className="sel-dot" aria-hidden><CheckIcon /></span>}
-      {!ui.selecting && <button role="checkbox" tabIndex={-1} aria-checked={checked} aria-label={`${todo.title || '새 할 일'} 완료로 표시`}
+      }} onDoubleClick={() => { const ui = uiRef.current; ui.select(todo.id); ui.setOpenCard(todo.id); }}>
+      {selecting && <span className="sel-dot" aria-hidden><CheckIcon /></span>}
+      {!selecting && <button role="checkbox" tabIndex={-1} aria-checked={checked} aria-label={`${todo.title || '새 할 일'} 완료로 표시`}
         className={`check${todo.status === 'canceled' ? ' canceled' : ''}`} onClick={onCheck} onDoubleClick={(e) => e.stopPropagation()}>
         <CheckIcon />
       </button>}

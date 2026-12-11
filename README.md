@@ -16,6 +16,7 @@
 | `packages/core` | 모델, 리스트 규칙, 날짜 해석, 반복, 동기화(복제본·HLC) |
 | `packages/server` | Hono + SQLite 동기화 서버, 웹 푸시, Outlook·카카오 가져오기·바쁨 쓰기 |
 | `packages/web` | React PWA |
+| `packages/mcp` | 회사 PC Claude Code용 로컬 MCP 서버(stdio, 기본 조회 전용): 등록과 사용은 [CLAUDE.md](CLAUDE.md#띵즈-mcp-packagesmcp) |
 | `apps/windows` | Tauri 2 Windows 껍데기(트레이, 전역 단축키, 설정 › 버전과 업데이트의 버튼으로 앱 업데이트: [docs/deploy.md](docs/deploy.md)) |
 | `docs/` | 설계, 구현 계획, [배포 안내(Cloudflare 무료)](docs/deploy.md), [M0 회사 환경 점검표](docs/m0-company-environment-checklist.md) |
 

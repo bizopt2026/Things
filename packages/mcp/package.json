@@ -1,0 +1,23 @@
+{
+  "name": "@todo/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": { "things-mcp": "bin/things-mcp.mjs" },
+  "scripts": {
+    "test": "vitest run",
+    "start": "node bin/things-mcp.mjs"
+  },
+  "dependencies": {
+    "@js-temporal/polyfill": "^0.5.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@todo/core": "*",
+    "fractional-indexing": "^4.0.0",
+    "tsx": "^4.23.15",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@todo/server": "*",
+    "@types/node": "^26.6.11"
+  }
+}
